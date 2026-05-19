@@ -1,0 +1,163 @@
+// Enums modeled as String columns: SQLite enum support landed in Prisma 6.7;
+// this project pins 5.18 and validates values at the app layer via Zod + TS unions.
+// Postgres swap can later promote these to real enums.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  role          String   // "ADMIN" | "FACULTY" | "STUDENT"
+  createdAt     DateTime @default(now())
+
+  faculty       FacultyProfile?
+  student       StudentProfile?
+  notifications Notification[]
+}
+
+model FacultyProfile {
+  id         String  @id @default(cuid())
+  userId     String  @unique
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName  String
+  lastName   String
+  employeeId String  @unique
+
+  classes         Class[]
+  enteredAttempts ExamAttempt[] @relation("enteredBy")
+}
+
+model StudentProfile {
+  id            String  @id @default(cuid())
+  userId        String  @unique
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName     String
+  lastName      String
+  studentNumber String  @unique
+  yearLevel     Int
+
+  enrollments ClassEnrollment[]
+  attempts    ExamAttempt[]
+}
+
+model AcademicYear {
+  id       String   @id @default(cuid())
+  label    String   @unique
+  startsOn DateTime
+  endsOn   DateTime
+  isActive Boolean  @default(false)
+  classes  Class[]
+}
+
+model Class {
+  id             String         @id @default(cuid())
+  name           String
+  code           String
+  facultyId      String
+  faculty        FacultyProfile @relation(fields: [facultyId], references: [id])
+  academicYearId String
+  academicYear   AcademicYear   @relation(fields: [academicYearId], references: [id])
+  createdAt      DateTime       @default(now())
+
+  enrollments ClassEnrollment[]
+  exams       Exam[]
+
+  @@index([facultyId])
+}
+
+model ClassEnrollment {
+  classId   String
+  studentId String
+  class     Class          @relation(fields: [classId], references: [id], onDelete: Cascade)
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([classId, studentId])
+}
+
+model Exam {
+  id             String   @id @default(cuid())
+  classId        String
+  class          Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  title          String
+  instructions   String   @default("")
+  totalItems     Int      @default(75)
+  passingPercent Int      @default(75)
+  status         String   @default("DRAFT") // "DRAFT" | "PUBLISHED" | "CLOSED"
+  createdAt      DateTime @default(now())
+
+  questions Question[]
+  attempts  ExamAttempt[]
+
+  @@index([classId])
+}
+
+model Question {
+  id            String @id @default(cuid())
+  examId        String
+  exam          Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  number        Int
+  prompt        String
+  choiceA       String
+  choiceB       String
+  choiceC       String
+  choiceD       String
+  choiceE       String
+  correctChoice String // "A" | "B" | "C" | "D" | "E"
+
+  attemptAnswers AttemptAnswer[]
+
+  @@unique([examId, number])
+}
+
+model ExamAttempt {
+  id                 String          @id @default(cuid())
+  examId             String
+  exam               Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentId          String
+  student            StudentProfile  @relation(fields: [studentId], references: [id])
+  score              Int?
+  percent            Float?
+  passed             Boolean?
+  enteredByFacultyId String?
+  enteredBy          FacultyProfile? @relation("enteredBy", fields: [enteredByFacultyId], references: [id])
+  enteredAt          DateTime?
+  status             String          @default("IN_PROGRESS") // "IN_PROGRESS" | "SUBMITTED"
+
+  answers AttemptAnswer[]
+
+  @@unique([examId, studentId])
+  @@index([examId])
+}
+
+model AttemptAnswer {
+  id         String      @id @default(cuid())
+  attemptId  String
+  attempt    ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId String
+  question   Question    @relation(fields: [questionId], references: [id])
+  chosen     String?     // "A" | "B" | "C" | "D" | "E" | null
+  isCorrect  Boolean     @default(false)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  payload   String // JSON-encoded; SQLite has no native JSON
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
