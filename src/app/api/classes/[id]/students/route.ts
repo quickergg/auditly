@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireRole, jsonError } from "@/lib/rbac";
 import { addStudentSchema } from "@/lib/validation/student";
-import { hashPassword } from "@/lib/auth";
+import { hashPassword } from "@/lib/password";
 
 export const runtime = "nodejs";
 

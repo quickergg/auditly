@@ -8,4 +8,5 @@ out
 prisma/migrations/dev.db*
 coverage
 tmp
+tsconfig.tsbuildinfo
 .DS_Store

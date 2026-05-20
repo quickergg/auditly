@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { verifyPassword, signSessionToken, type Role } from "@/lib/auth";
+import { signSessionToken, type Role } from "@/lib/auth";
+import { verifyPassword } from "@/lib/password";
 import { loginSchema } from "@/lib/validation/auth";
 import { SESSION_COOKIE } from "@/lib/session";
 

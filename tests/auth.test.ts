@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { hashPassword, verifyPassword, signSessionToken, verifySessionToken } from "@/lib/auth";
+import { signSessionToken, verifySessionToken } from "@/lib/auth";
+import { hashPassword, verifyPassword } from "@/lib/password";
 
 describe("password hashing", () => {
   it("round-trips a password", async () => {

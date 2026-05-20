@@ -1,7 +1,7 @@
 import { describe, it, beforeAll, expect } from "vitest";
 import { PrismaClient } from "@prisma/client";
 import { jsonReq, captureSessionCookie, clearTestCookies } from "./_helpers";
-import { hashPassword } from "@/lib/auth";
+import { hashPassword } from "@/lib/password";
 
 import { POST as loginPOST } from "@/app/api/auth/login/route";
 import { GET as classesGET, POST as classesPOST } from "@/app/api/classes/route";

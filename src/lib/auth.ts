@@ -1,4 +1,3 @@
-import argon2 from "argon2";
 import { SignJWT, jwtVerify } from "jose";
 
 const SECRET = new TextEncoder().encode(
@@ -9,18 +8,6 @@ const TOKEN_TTL = "7d";
 
 export type Role = "ADMIN" | "FACULTY" | "STUDENT";
 export type SessionPayload = { sub: string; role: Role };
-
-export async function hashPassword(pw: string): Promise<string> {
-  return argon2.hash(pw);
-}
-
-export async function verifyPassword(pw: string, hash: string): Promise<boolean> {
-  try {
-    return await argon2.verify(hash, pw);
-  } catch {
-    return false;
-  }
-}
 
 export async function signSessionToken(payload: SessionPayload): Promise<string> {
   return await new SignJWT({ sub: payload.sub, role: payload.role })
