@@ -6,6 +6,7 @@ export default defineConfig({
     environment: "node",
     globals: false,
     include: ["tests/**/*.test.ts"],
+    setupFiles: ["tests/api/setup.ts"],
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },
