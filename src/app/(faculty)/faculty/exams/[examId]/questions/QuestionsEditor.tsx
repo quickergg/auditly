@@ -10,10 +10,15 @@ type Q = {
   prompt: string;
   choiceA: string; choiceB: string; choiceC: string; choiceD: string; choiceE: string;
   correctChoice: Choice;
+  topic: string;
 };
 
 function blankQuestion(n: number): Q {
-  return { number: n, prompt: "", choiceA: "", choiceB: "", choiceC: "", choiceD: "", choiceE: "", correctChoice: "A" };
+  return {
+    number: n, prompt: "",
+    choiceA: "", choiceB: "", choiceC: "", choiceD: "", choiceE: "",
+    correctChoice: "A", topic: "",
+  };
 }
 
 export function QuestionsEditor({
@@ -62,7 +67,12 @@ export function QuestionsEditor({
     const res = await fetch(`/api/exams/${examId}/questions`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questions: rows }),
+      body: JSON.stringify({
+        questions: rows.map((r) => ({
+          ...r,
+          topic: r.topic.trim() || undefined,
+        })),
+      }),
     });
     setPending(false);
     if (!res.ok) {
@@ -97,25 +107,43 @@ export function QuestionsEditor({
 
       <div className="space-y-3">
         {pageRows.map((q) => {
-          const idx = (q.number - 1);
+          const idx = q.number - 1;
           return (
             <div key={q.number} className="rounded-md border border-slate-200 bg-white p-3">
               <div className="flex items-center gap-3 mb-2">
-                <span className="font-medium w-10">#{q.number}</span>
-                <Input value={q.prompt} placeholder="Question prompt"
+                <span className="font-medium w-10 shrink-0">#{q.number}</span>
+                <Input
+                  value={q.prompt}
+                  placeholder="Question prompt"
                   disabled={readOnly}
-                  onChange={(e) => update(idx, { prompt: e.target.value })} />
+                  onChange={(e) => update(idx, { prompt: e.target.value })}
+                  className="flex-1"
+                />
+                <Input
+                  value={q.topic}
+                  placeholder="Topic (optional)"
+                  disabled={readOnly}
+                  onChange={(e) => update(idx, { topic: e.target.value })}
+                  className="w-36 shrink-0 text-sm"
+                />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-                {(["A","B","C","D","E"] as const).map((c) => (
+                {(["A", "B", "C", "D", "E"] as const).map((c) => (
                   <label key={c} className="flex items-center gap-2 text-sm">
-                    <input type="radio" name={`q-${q.number}-correct`} checked={q.correctChoice === c}
+                    <input
+                      type="radio"
+                      name={`q-${q.number}-correct`}
+                      checked={q.correctChoice === c}
                       disabled={readOnly}
-                      onChange={() => update(idx, { correctChoice: c })} />
+                      onChange={() => update(idx, { correctChoice: c })}
+                    />
                     <span className="w-4">{c}</span>
-                    <Input value={q[`choice${c}` as `choice${Choice}`]} placeholder={`Choice ${c}`}
+                    <Input
+                      value={q[`choice${c}` as `choice${Choice}`]}
+                      placeholder={`Choice ${c}`}
                       disabled={readOnly}
-                      onChange={(e) => update(idx, { [`choice${c}`]: e.target.value } as Partial<Q>)} />
+                      onChange={(e) => update(idx, { [`choice${c}`]: e.target.value } as Partial<Q>)}
+                    />
                   </label>
                 ))}
               </div>

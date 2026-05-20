@@ -28,6 +28,7 @@ export default async function QuestionsPage({ params }: { params: { examId: stri
           number: q.number, prompt: q.prompt,
           choiceA: q.choiceA, choiceB: q.choiceB, choiceC: q.choiceC, choiceD: q.choiceD, choiceE: q.choiceE,
           correctChoice: q.correctChoice as Choice,
+          topic: q.topic ?? "",
         }))}
       />
     </div>

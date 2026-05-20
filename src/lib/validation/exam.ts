@@ -26,5 +26,17 @@ export const bulkQuestionsSchema = z.object({
     choiceD: z.string().min(1).max(500),
     choiceE: z.string().min(1).max(500),
     correctChoice: choiceEnum,
+    topic: z.string().max(100).optional(),
   })).min(1).max(200),
+});
+
+export const patchQuestionSchema = z.object({
+  prompt: z.string().min(1).max(2000).optional(),
+  choiceA: z.string().min(1).max(500).optional(),
+  choiceB: z.string().min(1).max(500).optional(),
+  choiceC: z.string().min(1).max(500).optional(),
+  choiceD: z.string().min(1).max(500).optional(),
+  choiceE: z.string().min(1).max(500).optional(),
+  correctChoice: choiceEnum.optional(),
+  topic: z.string().max(100).nullable().optional(),
 });

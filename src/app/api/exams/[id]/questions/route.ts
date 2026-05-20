@@ -30,6 +30,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         choiceA: q.choiceA, choiceB: q.choiceB, choiceC: q.choiceC,
         choiceD: q.choiceD, choiceE: q.choiceE,
         correctChoice: q.correctChoice,
+        topic: q.topic ?? null,
       })),
     }),
   ]);
