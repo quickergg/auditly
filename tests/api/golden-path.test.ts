@@ -101,7 +101,7 @@ describe("golden path", () => {
       jsonReq(`/api/exams/${examId}`, "PATCH", { status: "PUBLISHED" }, cookie),
       { params: { id: examId } }
     );
-    expect(pubRes.status).toBe(200);
+    expect(pubRes!.status).toBe(200);
 
     const attRes = await attemptsPOST(
       jsonReq(`/api/exams/${examId}/attempts`, "POST", { studentId }, cookie),
