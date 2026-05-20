@@ -32,7 +32,8 @@ model FacultyProfile {
   employeeId String  @unique
 
   classes         Class[]
-  enteredAttempts ExamAttempt[] @relation("enteredBy")
+  enteredAttempts ExamAttempt[]    @relation("enteredBy")
+  feedbacks       AttemptFeedback[]
 }
 
 model StudentProfile {
@@ -100,9 +101,9 @@ model Exam {
 }
 
 model Question {
-  id            String @id @default(cuid())
+  id            String  @id @default(cuid())
   examId        String
-  exam          Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam          Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
   number        Int
   prompt        String
   choiceA       String
@@ -110,7 +111,8 @@ model Question {
   choiceC       String
   choiceD       String
   choiceE       String
-  correctChoice String // "A" | "B" | "C" | "D" | "E"
+  correctChoice String  // "A" | "B" | "C" | "D" | "E"
+  topic         String?
 
   attemptAnswers AttemptAnswer[]
 
@@ -131,7 +133,8 @@ model ExamAttempt {
   enteredAt          DateTime?
   status             String          @default("IN_PROGRESS") // "IN_PROGRESS" | "SUBMITTED"
 
-  answers AttemptAnswer[]
+  answers  AttemptAnswer[]
+  feedback AttemptFeedback?
 
   @@unique([examId, studentId])
   @@index([examId])
@@ -160,4 +163,17 @@ model Notification {
   createdAt DateTime  @default(now())
 
   @@index([userId, readAt])
+}
+
+model AttemptFeedback {
+  id              String         @id @default(cuid())
+  attemptId       String         @unique
+  attempt         ExamAttempt    @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  facultyId       String
+  faculty         FacultyProfile @relation(fields: [facultyId], references: [id])
+  remarks         String?
+  recommendations String?
+  remediation     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
 }
