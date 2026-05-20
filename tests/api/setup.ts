@@ -10,7 +10,7 @@ const url = `file:${file.replace(/\\/g, "/")}`;
 process.env.DATABASE_URL = url;
 execSync("npx prisma migrate deploy", {
   env: { ...process.env, DATABASE_URL: url },
-  stdio: "ignore",
+  stdio: "pipe",
 });
 
 // 2) Mock next/headers cookies() to read from a per-test global.
