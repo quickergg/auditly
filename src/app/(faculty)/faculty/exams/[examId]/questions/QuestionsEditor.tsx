@@ -52,6 +52,21 @@ export function QuestionsEditor({
     return Array.from({ length: totalItems }, (_, i) => byNum.get(i + 1) ?? blankQuestion(i + 1));
   });
 
+  // ── Focused row (collapse/expand) ──────────────────────────────
+  const [focusedRow, setFocusedRow] = useState<number | null>(null);
+  const tableRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (focusedRow === null) return;
+    function onMouseDown(e: MouseEvent) {
+      if (tableRef.current && !tableRef.current.contains(e.target as Node)) {
+        setFocusedRow(null);
+      }
+    }
+    document.addEventListener("mousedown", onMouseDown);
+    return () => document.removeEventListener("mousedown", onMouseDown);
+  }, [focusedRow]);
+
   // ── Row overflow menu ──────────────────────────────────────────
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -100,10 +115,7 @@ export function QuestionsEditor({
 
   function applyBulkTopic() {
     setBulkError(null);
-    if (!bulkTopic.trim()) {
-      setBulkError("Topic name is required.");
-      return;
-    }
+    if (!bulkTopic.trim()) { setBulkError("Topic name is required."); return; }
     const from = Math.round(bulkFrom);
     const to = Math.round(bulkTo);
     if (from < 1 || to > totalItems || from > to) {
@@ -111,9 +123,7 @@ export function QuestionsEditor({
       return;
     }
     setRows((rs) =>
-      rs.map((r) =>
-        r.number >= from && r.number <= to ? { ...r, topic: bulkTopic.trim() } : r
-      )
+      rs.map((r) => r.number >= from && r.number <= to ? { ...r, topic: bulkTopic.trim() } : r)
     );
     setDirty(true);
     setBulkOpen(false);
@@ -183,12 +193,10 @@ export function QuestionsEditor({
   function onDragStart(pageRowIdx: number) {
     dragIdxRef.current = page * PAGE_SIZE + pageRowIdx;
   }
-
   function onDragOver(e: React.DragEvent, pageRowIdx: number) {
     e.preventDefault();
     setDragOverIdx(pageRowIdx);
   }
-
   function onDrop(e: React.DragEvent, pageRowIdx: number) {
     e.preventDefault();
     setDragOverIdx(null);
@@ -236,29 +244,24 @@ export function QuestionsEditor({
   }
 
   // ── Render ─────────────────────────────────────────────────────
+  // Grid: drag(20px) | #(44px) | prompt(1fr) | answer(108px) | topic(120px) | menu(20px)
+  const GRID = "20px 44px 1fr 108px 120px 20px";
+
   return (
     <div className="space-y-3">
 
       {/* ── Toolbar ─────────────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-
-        {/* Left: status + page switcher */}
         <div className="flex items-center gap-3 flex-wrap text-sm">
           <div className="flex items-center gap-1.5">
-            <span
-              className={`w-2 h-2 rounded-full ${
-                completeCount === totalItems ? "bg-green-500" : "bg-amber-400"
-              }`}
-            />
+            <span className={`w-2 h-2 rounded-full ${completeCount === totalItems ? "bg-green-500" : "bg-amber-400"}`} />
             <span className="text-slate-500">{completeCount}/{totalItems} complete</span>
           </div>
-
           {dirty && (
             <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 font-medium">
               Unsaved changes
             </span>
           )}
-
           {pageCount > 1 && (
             <div className="flex items-center gap-1">
               <span className="text-slate-400 text-xs">Page:</span>
@@ -286,17 +289,13 @@ export function QuestionsEditor({
           )}
         </div>
 
-        {/* Right: actions */}
         {!readOnly && (
           <div className="flex items-center gap-2 flex-wrap">
-            {/* Dev shortcut */}
             {process.env.NODE_ENV !== "production" && (
-              <Button variant="ghost" size="sm" onClick={fillBlanks}>
-                Fill blanks (dev)
-              </Button>
+              <Button variant="ghost" size="sm" onClick={fillBlanks}>Fill blanks (dev)</Button>
             )}
 
-            {/* ── Bulk Topic Assign popover ── */}
+            {/* Bulk Topic Assign popover */}
             <div className="relative" ref={bulkRef}>
               <button
                 type="button"
@@ -313,17 +312,11 @@ export function QuestionsEditor({
               {bulkOpen && (
                 <div className="absolute right-0 top-full mt-2 w-72 bg-white rounded-xl shadow-dropdown border border-slate-100 z-30 p-4 space-y-3">
                   <p className="text-sm font-semibold text-slate-800">Assign Topic Range</p>
-
                   {bulkError && (
-                    <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                      {bulkError}
-                    </p>
+                    <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{bulkError}</p>
                   )}
-
                   <div>
-                    <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
-                      Topic Name
-                    </label>
+                    <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Topic Name</label>
                     <input
                       type="text"
                       value={bulkTopic}
@@ -333,36 +326,24 @@ export function QuestionsEditor({
                       className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors"
                     />
                   </div>
-
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
-                        From Item
-                      </label>
+                      <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">From Item</label>
                       <input
-                        type="number"
-                        min={1}
-                        max={totalItems}
-                        value={bulkFrom}
+                        type="number" min={1} max={totalItems} value={bulkFrom}
                         onChange={(e) => { setBulkFrom(Number(e.target.value)); setBulkError(null); }}
                         className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">
-                        To Item
-                      </label>
+                      <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">To Item</label>
                       <input
-                        type="number"
-                        min={1}
-                        max={totalItems}
-                        value={bulkTo}
+                        type="number" min={1} max={totalItems} value={bulkTo}
                         onChange={(e) => { setBulkTo(Number(e.target.value)); setBulkError(null); }}
                         className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors"
                       />
                     </div>
                   </div>
-
                   <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
@@ -391,24 +372,21 @@ export function QuestionsEditor({
       </div>
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          {error}
-        </p>
+        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>
       )}
 
       {/* ── Question table ────────────────────────────────────── */}
-      <div className="rounded-xl bg-white shadow-card overflow-hidden">
+      <div ref={tableRef} className="rounded-xl bg-white shadow-card overflow-hidden">
 
         {/* Column header */}
         <div
           className="hidden md:grid items-center gap-x-2 px-3 py-2 bg-slate-50 border-b border-slate-100 text-[10px] font-semibold text-slate-400 uppercase tracking-wider select-none"
-          style={{ gridTemplateColumns: "20px 44px 1fr 132px 168px 120px 32px" }}
+          style={{ gridTemplateColumns: GRID }}
         >
           <div />
           <div>#</div>
           <div>Question</div>
           <div>Answer</div>
-          <div>Correct Text</div>
           <div>Topic</div>
           <div />
         </div>
@@ -419,12 +397,13 @@ export function QuestionsEditor({
           const complete = isComplete(q);
           const isDragTarget = dragOverIdx === pageRowIdx;
           const isMenuOpen = menuFor === q.number;
-          const correctText = q[`choice${q.correctChoice}` as `choice${Choice}`];
+          const isFocused = focusedRow === globalIdx;
+          const hasContent = q.prompt.trim().length > 0;
 
           return (
             <div
               key={q.number}
-              className={`border-b border-slate-50 last:border-0 transition-colors ${
+              className={`group border-b border-slate-50 last:border-0 transition-colors ${
                 isDragTarget ? "bg-indigo-50/70 border-indigo-200" : "hover:bg-slate-50/40"
               }`}
               draggable={!readOnly}
@@ -432,14 +411,15 @@ export function QuestionsEditor({
               onDragOver={(e) => onDragOver(e, pageRowIdx)}
               onDrop={(e) => onDrop(e, pageRowIdx)}
               onDragEnd={() => { setDragOverIdx(null); dragIdxRef.current = null; }}
+              onClick={() => { if (!readOnly) setFocusedRow(globalIdx); }}
             >
               <div
                 className="grid items-center gap-x-2 px-3 py-1.5"
-                style={{ gridTemplateColumns: "20px 44px 1fr 132px 168px 120px 32px" }}
+                style={{ gridTemplateColumns: GRID }}
               >
-                {/* Drag handle */}
+                {/* Drag handle — hover-reveal */}
                 {!readOnly ? (
-                  <div className="flex items-center justify-center text-slate-200 hover:text-slate-400 cursor-grab active:cursor-grabbing transition-colors">
+                  <div className="flex items-center justify-center text-transparent group-hover:text-slate-300 cursor-grab active:cursor-grabbing transition-colors">
                     <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor">
                       <circle cx="3" cy="2.5"  r="1.1" />
                       <circle cx="9" cy="2.5"  r="1.1" />
@@ -453,11 +433,7 @@ export function QuestionsEditor({
 
                 {/* # + status dot */}
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      complete ? "bg-green-500" : "bg-amber-400"
-                    }`}
-                  />
+                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${complete ? "bg-green-500" : "bg-amber-400"}`} />
                   <span className="text-xs font-mono text-slate-500 tabular-nums">{q.number}</span>
                 </div>
 
@@ -467,58 +443,62 @@ export function QuestionsEditor({
                   value={q.prompt}
                   disabled={readOnly}
                   onChange={(e) => update(globalIdx, { prompt: e.target.value })}
+                  onClick={(e) => e.stopPropagation()}
                   placeholder="Question prompt…"
-                  className="flex-1 min-w-0 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700"
+                  className="flex-1 min-w-0 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700 cursor-text"
                 />
 
-                {/* A–E pills → correct answer selector */}
-                <div className="flex items-center gap-0.5">
-                  {CHOICES.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      disabled={readOnly}
-                      onClick={() => update(globalIdx, { correctChoice: c })}
-                      className={`w-5 h-5 rounded text-[10px] font-bold transition-colors ${
-                        q.correctChoice === c
-                          ? "bg-green-500 text-white shadow-sm"
-                          : "bg-slate-100 text-slate-400 hover:bg-slate-200 disabled:cursor-default"
-                      }`}
-                    >
-                      {c}
-                    </button>
-                  ))}
+                {/* Answer column — collapsed at rest, expanded on focus */}
+                <div onClick={(e) => e.stopPropagation()}>
+                  {isFocused ? (
+                    <div className="flex items-center gap-0.5">
+                      {CHOICES.map((c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          disabled={readOnly}
+                          onClick={() => update(globalIdx, { correctChoice: c })}
+                          className={`w-5 h-5 rounded text-[10px] font-bold transition-colors ${
+                            q.correctChoice === c
+                              ? "bg-green-500 text-white shadow-sm"
+                              : "bg-slate-100 text-slate-400 hover:bg-slate-200 disabled:cursor-default"
+                          }`}
+                        >
+                          {c}
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex items-center">
+                      {hasContent ? (
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded text-[10px] font-bold bg-indigo-600 text-white">
+                          {q.correctChoice}
+                        </span>
+                      ) : (
+                        <span className="text-slate-200 text-xs">—</span>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Correct text — bound to the selected choice's text */}
-                <input
-                  type="text"
-                  value={correctText}
-                  disabled={readOnly}
-                  onChange={(e) =>
-                    update(globalIdx, { [`choice${q.correctChoice}`]: e.target.value } as Partial<Q>)
-                  }
-                  placeholder="Correct choice text…"
-                  className="text-xs bg-transparent border-none outline-none focus:ring-0 p-0 min-w-0 text-slate-600 placeholder:text-slate-300 disabled:text-slate-600"
-                />
-
-                {/* Topic */}
+                {/* Topic — quiet at rest, visible on hover/focus */}
                 <input
                   type="text"
                   value={q.topic}
                   disabled={readOnly}
                   onChange={(e) => update(globalIdx, { topic: e.target.value })}
+                  onClick={(e) => e.stopPropagation()}
                   placeholder="Topic…"
-                  className="text-xs bg-transparent border-none outline-none focus:ring-0 p-0 min-w-0 text-slate-500 placeholder:text-slate-300"
+                  className="text-xs bg-transparent border-none outline-none focus:ring-0 p-0 min-w-0 text-slate-300 group-hover:text-slate-500 focus:text-slate-600 placeholder:text-transparent group-hover:placeholder:text-slate-300 focus:placeholder:text-slate-300 transition-colors cursor-text"
                 />
 
-                {/* ⋯ overflow menu */}
+                {/* ⋯ overflow menu — hover-reveal */}
                 {!readOnly ? (
-                  <div className="relative flex items-center justify-center">
+                  <div className="relative flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
                       onClick={() => setMenuFor(isMenuOpen ? null : q.number)}
-                      className="flex items-center justify-center w-6 h-6 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                      className="flex items-center justify-center w-6 h-6 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-100 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all"
                     >
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
                         <circle cx="12" cy="5"  r="1.5" />
@@ -581,7 +561,6 @@ export function QuestionsEditor({
           onClick={(e) => { if (e.target === e.currentTarget) setChoicesFor(null); }}
         >
           <div className="w-full max-w-sm bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
-            {/* Modal header */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Edit Choices</h3>
@@ -598,8 +577,6 @@ export function QuestionsEditor({
                 </svg>
               </button>
             </div>
-
-            {/* Choice inputs */}
             <div className="px-5 py-4 space-y-2">
               {CHOICES.map((c, i) => {
                 const globalIdx = editingRow.number - 1;
@@ -611,11 +588,9 @@ export function QuestionsEditor({
                       isCorrect ? "border-green-200 bg-green-50" : "border-slate-100 hover:border-slate-200"
                     }`}
                   >
-                    <span
-                      className={`flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold shrink-0 ${
-                        isCorrect ? "bg-green-500 text-white" : "bg-slate-100 text-slate-400"
-                      }`}
-                    >
+                    <span className={`flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold shrink-0 ${
+                      isCorrect ? "bg-green-500 text-white" : "bg-slate-100 text-slate-400"
+                    }`}>
                       {c}
                     </span>
                     <input
@@ -624,9 +599,7 @@ export function QuestionsEditor({
                       // eslint-disable-next-line jsx-a11y/no-autofocus
                       autoFocus={i === 0}
                       disabled={readOnly}
-                      onChange={(e) =>
-                        update(globalIdx, { [`choice${c}`]: e.target.value } as Partial<Q>)
-                      }
+                      onChange={(e) => update(globalIdx, { [`choice${c}`]: e.target.value } as Partial<Q>)}
                       placeholder={`Choice ${c}…`}
                       className="flex-1 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800"
                     />
@@ -634,8 +607,6 @@ export function QuestionsEditor({
                 );
               })}
             </div>
-
-            {/* Footer */}
             <div className="px-5 py-4 border-t border-slate-100 flex justify-end">
               <button
                 type="button"
