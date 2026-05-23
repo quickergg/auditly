@@ -52,20 +52,27 @@ export function QuestionsEditor({
     return Array.from({ length: totalItems }, (_, i) => byNum.get(i + 1) ?? blankQuestion(i + 1));
   });
 
-  // ── Focused row (collapse/expand) ──────────────────────────────
-  const [focusedRow, setFocusedRow] = useState<number | null>(null);
-  const tableRef = useRef<HTMLDivElement | null>(null);
+  // ── Answer dropdown ────────────────────────────────────────────
+  const [openDropdown, setOpenDropdown] = useState<number | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (focusedRow === null) return;
+    if (openDropdown === null) return;
     function onMouseDown(e: MouseEvent) {
-      if (tableRef.current && !tableRef.current.contains(e.target as Node)) {
-        setFocusedRow(null);
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
       }
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenDropdown(null);
+    }
     document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [focusedRow]);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [openDropdown]);
 
   // ── Row overflow menu ──────────────────────────────────────────
   const [menuFor, setMenuFor] = useState<number | null>(null);
@@ -244,8 +251,8 @@ export function QuestionsEditor({
   }
 
   // ── Render ─────────────────────────────────────────────────────
-  // Grid: drag(20px) | #(44px) | prompt(1fr) | answer(108px) | topic(120px) | menu(20px)
-  const GRID = "20px 44px 1fr 108px 120px 20px";
+  // Grid: drag(20px) | #(44px) | prompt(1fr) | answer(56px) | topic(120px) | menu(20px)
+  const GRID = "20px 44px 1fr 56px 120px 20px";
 
   return (
     <div className="space-y-3">
@@ -376,7 +383,7 @@ export function QuestionsEditor({
       )}
 
       {/* ── Question table ────────────────────────────────────── */}
-      <div ref={tableRef} className="rounded-xl bg-white shadow-card overflow-hidden">
+      <div className="rounded-xl bg-white shadow-card overflow-hidden">
 
         {/* Column header */}
         <div
@@ -397,7 +404,6 @@ export function QuestionsEditor({
           const complete = isComplete(q);
           const isDragTarget = dragOverIdx === pageRowIdx;
           const isMenuOpen = menuFor === q.number;
-          const isFocused = focusedRow === globalIdx;
           const hasContent = q.prompt.trim().length > 0;
 
           return (
@@ -411,7 +417,6 @@ export function QuestionsEditor({
               onDragOver={(e) => onDragOver(e, pageRowIdx)}
               onDrop={(e) => onDrop(e, pageRowIdx)}
               onDragEnd={() => { setDragOverIdx(null); dragIdxRef.current = null; }}
-              onClick={() => { if (!readOnly) setFocusedRow(globalIdx); }}
             >
               <div
                 className="grid items-center gap-x-2 px-3 py-1.5"
@@ -448,35 +453,44 @@ export function QuestionsEditor({
                   className="flex-1 min-w-0 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700 cursor-text"
                 />
 
-                {/* Answer column — collapsed at rest, expanded on focus */}
-                <div onClick={(e) => e.stopPropagation()}>
-                  {isFocused ? (
-                    <div className="flex items-center gap-0.5">
+                {/* Answer column — compact dropdown */}
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    disabled={readOnly}
+                    onClick={() => setOpenDropdown(openDropdown === globalIdx ? null : globalIdx)}
+                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-bold transition-colors disabled:cursor-default ${
+                      hasContent
+                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
+                        : "bg-slate-100 text-slate-300"
+                    }`}
+                  >
+                    {hasContent ? q.correctChoice : "—"}
+                    {!readOnly && hasContent && (
+                      <svg className="w-2 h-2 shrink-0" fill="none" viewBox="0 0 8 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>
+                        <path d="M1 1l3 3 3-3" />
+                      </svg>
+                    )}
+                  </button>
+                  {openDropdown === globalIdx && (
+                    <div
+                      ref={dropdownRef}
+                      className="absolute left-0 top-full mt-0.5 z-20 bg-white rounded-lg shadow-dropdown border border-slate-100 py-1 min-w-[40px]"
+                    >
                       {CHOICES.map((c) => (
                         <button
                           key={c}
                           type="button"
-                          disabled={readOnly}
-                          onClick={() => update(globalIdx, { correctChoice: c })}
-                          className={`w-5 h-5 rounded text-[10px] font-bold transition-colors ${
+                          onClick={() => { update(globalIdx, { correctChoice: c }); setOpenDropdown(null); }}
+                          className={`flex items-center justify-center w-full h-7 text-[11px] font-bold transition-colors ${
                             q.correctChoice === c
-                              ? "bg-green-500 text-white shadow-sm"
-                              : "bg-slate-100 text-slate-400 hover:bg-slate-200 disabled:cursor-default"
+                              ? "bg-indigo-600 text-white"
+                              : "text-slate-600 hover:bg-slate-50"
                           }`}
                         >
                           {c}
                         </button>
                       ))}
-                    </div>
-                  ) : (
-                    <div className="flex items-center">
-                      {hasContent ? (
-                        <span className="inline-flex items-center justify-center w-6 h-6 rounded text-[10px] font-bold bg-indigo-600 text-white">
-                          {q.correctChoice}
-                        </span>
-                      ) : (
-                        <span className="text-slate-200 text-xs">—</span>
-                      )}
                     </div>
                   )}
                 </div>
