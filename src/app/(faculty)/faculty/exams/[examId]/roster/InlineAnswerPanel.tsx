@@ -1,0 +1,300 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+
+type Choice = "A" | "B" | "C" | "D" | "E";
+type Cell = { questionId: string; number: number; chosen: Choice | null };
+const CHOICES: Choice[] = ["A", "B", "C", "D", "E"];
+
+interface Props {
+  examId: string;
+  studentId: string;
+  questions: { id: string; number: number }[];
+  existingAttemptId?: string;
+  existingAnswers?: { questionId: string; chosen: string | null }[];
+  existingStatus?: "IN_PROGRESS" | "SUBMITTED";
+  existingScore?: number | null;
+  existingPercent?: number | null;
+  existingPassed?: boolean | null;
+  passingPercent: number;
+  totalItems: number;
+  onSubmitted: (attemptId: string, score: number, percent: number, passed: boolean) => void;
+}
+
+export function InlineAnswerPanel({
+  examId,
+  studentId,
+  questions,
+  existingAttemptId,
+  existingAnswers = [],
+  existingStatus,
+  existingScore,
+  existingPercent,
+  existingPassed,
+  passingPercent,
+  totalItems,
+  onSubmitted,
+}: Props) {
+  const [attemptId, setAttemptId] = useState<string | null>(existingAttemptId ?? null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+
+  const [rows, setRows] = useState<Cell[]>(() => {
+    const answerMap = new Map(existingAnswers.map((a) => [a.questionId, a.chosen as Choice | null]));
+    return questions.map((q) => ({
+      questionId: q.id,
+      number: q.number,
+      chosen: answerMap.get(q.id) ?? null,
+    }));
+  });
+
+  const [active, setActive] = useState<number | null>(null);
+  const [pending, setPending] = useState<"save" | "submit" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const submitted = existingStatus === "SUBMITTED";
+  const blankCount = rows.filter((r) => r.chosen === null).length;
+
+  // Create attempt on mount if none exists
+  useEffect(() => {
+    if (existingAttemptId || submitted) return;
+    setCreating(true);
+    fetch(`/api/exams/${examId}/attempts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId }),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.attempt?.id) {
+          setAttemptId(d.attempt.id);
+        } else {
+          setCreateError(d.error ?? "Failed to start attempt");
+        }
+        setCreating(false);
+      })
+      .catch(() => {
+        setCreateError("Network error — could not start attempt");
+        setCreating(false);
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-focus and set first question active
+  useEffect(() => {
+    if (!submitted && !creating) {
+      containerRef.current?.focus();
+      setActive(0);
+    }
+  }, [submitted, creating]);
+
+  function pick(idx: number, c: Choice | null) {
+    if (submitted) return;
+    setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, chosen: c } : r)));
+  }
+
+  const handleKeyDown = useCallback(
+    (e: KeyboardEvent) => {
+      if (submitted || active === null) return;
+      const key = e.key.toUpperCase();
+      if (CHOICES.includes(key as Choice)) {
+        e.preventDefault();
+        pick(active, key as Choice);
+        if (active < rows.length - 1) setActive(active + 1);
+        return;
+      }
+      if (key === "BACKSPACE" || key === "DELETE") {
+        e.preventDefault();
+        pick(active, null);
+        return;
+      }
+      if (key === "ARROWDOWN" || key === "ARROWRIGHT") {
+        e.preventDefault();
+        setActive(Math.min(rows.length - 1, active + 1));
+      } else if (key === "ARROWUP" || key === "ARROWLEFT") {
+        e.preventDefault();
+        setActive(Math.max(0, active - 1));
+      }
+    },
+    [active, rows.length, submitted] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.addEventListener("keydown", handleKeyDown);
+    return () => el.removeEventListener("keydown", handleKeyDown);
+  }, [handleKeyDown]);
+
+  async function saveDraft() {
+    if (!attemptId) return;
+    setPending("save");
+    setError(null);
+    const res = await fetch(`/api/attempts/${attemptId}/answers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: rows.map((r) => ({ questionId: r.questionId, chosen: r.chosen })) }),
+    });
+    setPending(null);
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setError(d.error ?? "Save failed");
+      return;
+    }
+    setSavedAt(new Date().toLocaleTimeString());
+  }
+
+  async function submitAnswers() {
+    if (!attemptId) return;
+    const confirmMsg =
+      blankCount > 0
+        ? `${blankCount} question${blankCount > 1 ? "s" : ""} left blank. Submit anyway? Scoring is final.`
+        : "Submit this attempt? Scoring is final.";
+    if (!confirm(confirmMsg)) return;
+
+    setPending("submit");
+    setError(null);
+
+    const put = await fetch(`/api/attempts/${attemptId}/answers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: rows.map((r) => ({ questionId: r.questionId, chosen: r.chosen })) }),
+    });
+    if (!put.ok) {
+      const d = await put.json().catch(() => ({}));
+      setError(d.error ?? "Save failed");
+      setPending(null);
+      return;
+    }
+
+    const sub = await fetch(`/api/attempts/${attemptId}/submit`, { method: "POST" });
+    setPending(null);
+    if (!sub.ok) {
+      const d = await sub.json().catch(() => ({}));
+      setError(d.error ?? "Submit failed");
+      return;
+    }
+    const { score, percent, passed } = await sub.json();
+    onSubmitted(attemptId, score, percent, passed);
+  }
+
+  if (creating) {
+    return (
+      <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 text-sm text-slate-500">
+        Setting up attempt…
+      </div>
+    );
+  }
+
+  if (createError) {
+    return (
+      <div className="px-6 py-4 border-t border-slate-200 bg-red-50 text-sm text-red-700">
+        {createError}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      tabIndex={-1}
+      className="border-t border-slate-200 bg-slate-50 outline-none"
+    >
+      <div className="px-4 py-3 space-y-3">
+        {/* Submitted summary */}
+        {submitted && (
+          <div className="flex items-center gap-3 text-sm">
+            <span className="font-semibold">
+              {existingScore}/{totalItems} &nbsp;({existingPercent?.toFixed(1)}%)
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                existingPassed
+                  ? "bg-green-100 text-green-800"
+                  : "bg-red-100 text-red-700"
+              }`}
+            >
+              {existingPassed ? "PASSED" : "FAILED"}
+            </span>
+            <span className="text-xs text-slate-400">passing: {passingPercent}%</span>
+          </div>
+        )}
+
+        {/* Blank count warning */}
+        {!submitted && blankCount > 0 && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
+            {blankCount} unanswered · click any cell then press <kbd className="font-mono bg-white border rounded px-1">A</kbd>–<kbd className="font-mono bg-white border rounded px-1">E</kbd> to encode fast · arrows navigate
+          </p>
+        )}
+
+        {/* Compact answer grid */}
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+          {rows.map((r, idx) => (
+            <div
+              key={r.questionId}
+              onClick={() => !submitted && setActive(idx)}
+              className={`flex items-center gap-1 rounded border px-2 py-1.5 cursor-pointer transition-colors select-none ${
+                active === idx && !submitted
+                  ? "border-blue-400 bg-blue-50 shadow-sm"
+                  : r.chosen !== null
+                  ? "border-slate-300 bg-white"
+                  : submitted
+                  ? "border-slate-200 bg-white"
+                  : "border-amber-200 bg-white"
+              }`}
+            >
+              <span className="w-5 text-slate-400 text-[10px] font-semibold shrink-0 text-right pr-0.5">
+                {r.number}
+              </span>
+              {CHOICES.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  disabled={submitted}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    pick(idx, r.chosen === c ? null : c);
+                    if (!submitted && idx < rows.length - 1) setActive(idx + 1);
+                  }}
+                  className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
+                    r.chosen === c
+                      ? "bg-slate-800 text-white"
+                      : "text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                  } disabled:cursor-default`}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {/* Action bar */}
+        {!submitted && (
+          <div className="flex items-center gap-2 flex-wrap pt-1">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={saveDraft}
+              disabled={!attemptId || pending !== null}
+            >
+              {pending === "save" ? "Saving…" : "Save draft"}
+            </Button>
+            <Button
+              size="sm"
+              onClick={submitAnswers}
+              disabled={!attemptId || pending !== null}
+            >
+              {pending === "submit" ? "Submitting…" : "Submit & score"}
+            </Button>
+            {savedAt && (
+              <span className="text-xs text-slate-400">Saved {savedAt}</span>
+            )}
+            {error && <span className="text-xs text-red-600">{error}</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

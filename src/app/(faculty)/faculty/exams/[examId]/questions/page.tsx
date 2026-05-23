@@ -17,9 +17,22 @@ export default async function QuestionsPage({ params }: { params: { examId: stri
 
   return (
     <div className="space-y-4">
-      <Link href={`/faculty/exams/${exam.id}`} className="text-sm text-slate-500 hover:underline">← {exam.title}</Link>
-      <h1 className="text-xl font-semibold">Questions — {exam.title}</h1>
-      <p className="text-sm text-slate-500">{exam.totalItems} items. {exam.status === "DRAFT" ? "Editable." : "Read-only (exam not in DRAFT)."}</p>
+      <div className="flex items-center gap-2 text-sm">
+        <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/faculty/exams/${exam.id}`} className="text-slate-400 hover:text-slate-600 transition-colors">
+          {exam.title}
+        </Link>
+        <span className="text-slate-300">/</span>
+        <span className="text-slate-600 font-medium">Questions</span>
+      </div>
+      <div>
+        <h1 className="page-title">Questions</h1>
+        <p className="body-text mt-1">
+          {exam.title} · {exam.totalItems} items ·{" "}
+          {exam.status === "DRAFT" ? "editable" : "read-only — exam is not in DRAFT"}
+        </p>
+      </div>
       <QuestionsEditor
         examId={exam.id}
         readOnly={exam.status !== "DRAFT"}

@@ -7,6 +7,8 @@ export default defineConfig({
     globals: false,
     include: ["tests/**/*.test.ts"],
     setupFiles: ["tests/api/setup.ts"],
+    pool: "forks",
+    poolOptions: { forks: { minForks: 1, maxForks: 1 } },
   },
   resolve: {
     alias: { "@": path.resolve(__dirname, "./src") },

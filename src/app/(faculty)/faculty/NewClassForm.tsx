@@ -7,7 +7,13 @@ import { Label } from "@/components/ui/Label";
 
 type Year = { id: string; label: string };
 
-export function NewClassForm({ years }: { years: Year[] }) {
+export function NewClassForm({
+  years,
+  onSuccess,
+}: {
+  years: Year[];
+  onSuccess?: () => void;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -32,6 +38,7 @@ export function NewClassForm({ years }: { years: Year[] }) {
     }
     setName(""); setCode("");
     router.refresh();
+    onSuccess?.();
   }
 
   return (
@@ -46,8 +53,12 @@ export function NewClassForm({ years }: { years: Year[] }) {
       </div>
       <div>
         <Label htmlFor="year">Academic year</Label>
-        <select id="year" value={yearId} onChange={(e) => setYearId(e.target.value)}
-          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm bg-white">
+        <select
+          id="year"
+          value={yearId}
+          onChange={(e) => setYearId(e.target.value)}
+          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 transition-colors hover:border-slate-300"
+        >
           {years.map((y) => <option key={y.id} value={y.id}>{y.label}</option>)}
         </select>
       </div>

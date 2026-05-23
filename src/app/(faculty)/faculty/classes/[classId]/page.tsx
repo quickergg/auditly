@@ -14,7 +14,17 @@ export default async function ClassDetail({ params }: { params: { classId: strin
     include: {
       academicYear: true,
       enrollments: { include: { student: { include: { user: true } } } },
-      exams: { orderBy: { createdAt: "desc" } },
+      exams: {
+        orderBy: { createdAt: "desc" },
+        include: {
+          _count: {
+            select: {
+              questions: true,
+              attempts: { where: { status: "SUBMITTED" } },
+            },
+          },
+        },
+      },
     },
   });
   if (!klass) notFound();
@@ -23,7 +33,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/faculty" className="text-sm text-slate-500 hover:underline">← Back to classes</Link>
+        <Link href="/faculty/classes" className="text-sm text-slate-500 hover:underline">← Back to classes</Link>
         <h1 className="text-2xl font-semibold mt-1">{klass.name}</h1>
         <p className="text-sm text-slate-500">{klass.code} · {klass.academicYear.label}</p>
       </div>
@@ -70,14 +80,47 @@ export default async function ClassDetail({ params }: { params: { classId: strin
             <p className="text-sm text-slate-500">No exams yet.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {klass.exams.map((ex) => (
-                <li key={ex.id} className="py-2 flex items-center justify-between">
-                  <div>
-                    <Link href={`/faculty/exams/${ex.id}`} className="font-medium hover:underline">{ex.title}</Link>
-                    <div className="text-xs text-slate-500">{ex.totalItems} items · pass at {ex.passingPercent}% · {ex.status}</div>
-                  </div>
-                </li>
-              ))}
+              {klass.exams.map((ex) => {
+                const qCount = ex._count.questions;
+                const scoredCount = ex._count.attempts;
+                const enrolledCount = klass.enrollments.length;
+                const qComplete = qCount >= ex.totalItems;
+                return (
+                  <li key={ex.id} className="py-3 flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Link href={`/faculty/exams/${ex.id}`} className="font-medium hover:underline">
+                          {ex.title}
+                        </Link>
+                        <span
+                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
+                            ex.status === "PUBLISHED"
+                              ? "bg-green-100 text-green-800"
+                              : ex.status === "CLOSED"
+                              ? "bg-slate-300 text-slate-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {ex.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                        <span>{ex.totalItems} items · pass {ex.passingPercent}%</span>
+                        <span
+                          className={`${qComplete ? "text-green-700" : "text-amber-600"}`}
+                        >
+                          {qCount}/{ex.totalItems} questions
+                        </span>
+                        {enrolledCount > 0 && (
+                          <span className="text-slate-400">
+                            {scoredCount}/{enrolledCount} scored
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </CardBody>

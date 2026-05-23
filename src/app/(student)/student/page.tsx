@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { TrendChart } from "@/components/TrendChart";
 
 export default async function StudentDashboard() {
@@ -14,10 +15,6 @@ export default async function StudentDashboard() {
     where: { studentId, status: "SUBMITTED" },
     include: { exam: { include: { class: true } } },
     orderBy: { enteredAt: "asc" },
-  });
-
-  const unreadCount = await prisma.notification.count({
-    where: { userId: user.id, readAt: null },
   });
 
   const passCount = attempts.filter((a) => a.passed).length;
@@ -34,118 +31,94 @@ export default async function StudentDashboard() {
     passed: a.passed ?? false,
   }));
 
+  const stats = [
+    {
+      label: "Overall Average",
+      value: overallAvg !== null ? `${overallAvg.toFixed(1)}%` : "—",
+      color: overallAvg !== null && overallAvg >= 75 ? "text-green-600" : "text-slate-900",
+    },
+    { label: "Exams Taken", value: attempts.length.toString(), color: "text-slate-900" },
+    { label: "Passed", value: passCount.toString(), color: "text-green-600" },
+    { label: "Failed", value: failCount.toString(), color: failCount > 0 ? "text-red-500" : "text-slate-400" },
+  ];
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <div>
-          <h1 className="text-xl font-semibold">
-            Welcome, {user.firstName ?? user.email}
-          </h1>
-          <p className="text-sm text-slate-500">Student Dashboard</p>
-        </div>
-        {unreadCount > 0 && (
-          <Link
-            href="/student/notifications"
-            className="flex items-center gap-1.5 text-sm text-blue-600 border border-blue-200 px-3 py-1.5 rounded-full hover:bg-blue-50"
-          >
-            <span className="inline-flex items-center justify-center w-5 h-5 bg-blue-600 text-white text-xs rounded-full">
-              {unreadCount}
-            </span>
-            Notifications
-          </Link>
-        )}
+    <div className="space-y-6">
+      {/* Header */}
+      <div>
+        <h1 className="page-title">
+          Welcome back, {user.firstName ?? user.email.split("@")[0]}
+        </h1>
+        <p className="body-text mt-1">Here's your academic performance overview.</p>
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Overall Average</div>
-            <div className="text-2xl font-bold">
-              {overallAvg !== null ? `${overallAvg.toFixed(1)}%` : "—"}
-            </div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Exams Taken</div>
-            <div className="text-2xl font-bold">{attempts.length}</div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Passed</div>
-            <div className="text-2xl font-bold text-green-600">{passCount}</div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Failed</div>
-            <div className="text-2xl font-bold text-red-500">{failCount}</div>
-          </CardBody>
-        </Card>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {stats.map((s) => (
+          <div key={s.label} className="rounded-xl bg-white shadow-card p-5">
+            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">{s.label}</p>
+            <p className={`text-3xl font-bold tabular-nums ${s.color}`}>{s.value}</p>
+          </div>
+        ))}
       </div>
 
-      {/* Latest exam */}
+      {/* Latest result */}
       {latest ? (
         <Card>
           <CardHeader>
-            <h2 className="font-medium">Latest Result</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-700">Latest Result</h2>
+              <Link href={`/student/exams/${latest.id}`} className="text-xs text-indigo-600 hover:underline font-medium">
+                View full result →
+              </Link>
+            </div>
           </CardHeader>
           <CardBody>
-            <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <p className="font-medium">{latest.exam.title}</p>
-                <p className="text-xs text-slate-500">
+                <p className="font-semibold text-slate-900">{latest.exam.title}</p>
+                <p className="text-xs text-slate-400 mt-0.5">
                   {latest.exam.class.code}
                   {latest.enteredAt
                     ? ` · ${new Date(latest.enteredAt).toLocaleDateString("en-PH", {
-                        year: "numeric",
-                        month: "short",
-                        day: "numeric",
+                        year: "numeric", month: "short", day: "numeric",
                       })}`
                     : ""}
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-lg font-bold">{latest.percent?.toFixed(1)}%</span>
-                <span
-                  className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                    latest.passed
-                      ? "bg-green-100 text-green-800"
-                      : "bg-red-100 text-red-800"
-                  }`}
-                >
-                  {latest.passed ? "PASS" : "FAIL"}
+                <span className="text-2xl font-bold text-slate-900 tabular-nums">
+                  {latest.percent?.toFixed(1)}%
                 </span>
-                <Link
-                  href={`/student/exams/${latest.id}`}
-                  className="text-xs text-blue-600 hover:underline"
-                >
-                  View →
-                </Link>
+                <Badge variant={latest.passed ? "success" : "danger"}>
+                  {latest.passed ? "PASSED" : "FAILED"}
+                </Badge>
               </div>
             </div>
           </CardBody>
         </Card>
       ) : (
-        <Card>
-          <CardBody>
-            <p className="text-sm text-slate-500 text-center py-6">
-              No exam results yet. Results will appear here once your faculty submits your scores.
-            </p>
-          </CardBody>
-        </Card>
+        <div className="rounded-xl bg-white shadow-card p-10 text-center">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100">
+            <svg className="h-6 w-6 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+          </div>
+          <p className="text-sm font-medium text-slate-600">No results yet</p>
+          <p className="text-xs text-slate-400 mt-1">Results will appear once your faculty submits your scores.</p>
+        </div>
       )}
 
-      {/* Score trend chart */}
+      {/* Score trend */}
       {scoreTrend.length > 1 && (
         <Card>
           <CardHeader>
-            <h2 className="font-medium">Score Trend</h2>
-            <p className="text-xs text-slate-400">
-              Last {scoreTrend.length} exams · dashed line = 75% passing mark
-            </p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-700">Score Trend</h2>
+                <p className="text-xs text-slate-400 mt-0.5">Last {scoreTrend.length} exams · dashed line = 75% passing mark</p>
+              </div>
+            </div>
           </CardHeader>
           <CardBody>
             <TrendChart data={scoreTrend} />
@@ -153,12 +126,20 @@ export default async function StudentDashboard() {
         </Card>
       )}
 
-      <Link
-        href="/student/exams"
-        className="block text-center text-sm text-blue-600 hover:underline"
-      >
-        View all exam history →
-      </Link>
+      {/* View all link */}
+      {attempts.length > 0 && (
+        <div className="text-center">
+          <Link
+            href="/student/exams"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+          >
+            View all exam history
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+            </svg>
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

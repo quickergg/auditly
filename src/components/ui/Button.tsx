@@ -11,14 +11,19 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variants: Record<Variant, string> = {
-  primary: "bg-slate-900 text-white hover:bg-slate-800",
-  secondary: "bg-white text-slate-900 border border-slate-300 hover:bg-slate-100",
-  ghost: "bg-transparent text-slate-700 hover:bg-slate-100",
-  danger: "bg-red-600 text-white hover:bg-red-700",
+  primary:
+    "bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500 shadow-sm",
+  secondary:
+    "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 focus:ring-slate-400 shadow-sm",
+  ghost:
+    "bg-transparent text-slate-600 hover:bg-slate-100 focus:ring-slate-400",
+  danger:
+    "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 shadow-sm",
 };
+
 const sizes: Record<Size, string> = {
-  sm: "px-3 py-1.5 text-sm",
-  md: "px-4 py-2 text-sm",
+  sm: "px-3 py-1.5 text-xs font-medium",
+  md: "px-4 py-2 text-sm font-medium",
 };
 
 export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
@@ -29,7 +34,9 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
     <button
       ref={ref}
       className={clsx(
-        "rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
+        "inline-flex items-center justify-center rounded-lg transition-colors",
+        "focus:outline-none focus:ring-2 focus:ring-offset-1",
+        "disabled:opacity-50 disabled:cursor-not-allowed",
         variants[variant],
         sizes[size],
         className

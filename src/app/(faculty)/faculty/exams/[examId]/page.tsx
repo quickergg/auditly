@@ -2,66 +2,210 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { ExamHeader } from "./ExamHeader";
 
 type Status = "DRAFT" | "PUBLISHED" | "CLOSED";
 
-export default async function ExamPage({
-  params, searchParams,
-}: {
-  params: { examId: string };
-  searchParams: { tab?: string };
-}) {
+export default async function ExamPage({ params }: { params: { examId: string } }) {
   const user = (await getCurrentUser())!;
   const exam = await prisma.exam.findUnique({
     where: { id: params.examId },
-    include: { class: true, questions: { orderBy: { number: "asc" } } },
+    include: {
+      class: {
+        include: { _count: { select: { enrollments: true } } },
+      },
+      _count: { select: { questions: true } },
+      attempts: { select: { status: true, score: true, percent: true } },
+    },
   });
   if (!exam) notFound();
   if (exam.class.facultyId !== user.facultyId) redirect("/faculty");
 
-  const tab = searchParams.tab ?? "questions";
+  const questionCount = exam._count.questions;
+  const enrollmentCount = exam.class._count.enrollments;
+  const submittedAttempts = exam.attempts.filter((a) => a.status === "SUBMITTED");
+  const submittedCount = submittedAttempts.length;
+
+  const avgScore =
+    submittedCount > 0
+      ? submittedAttempts.reduce((s, a) => s + (a.percent ?? 0), 0) / submittedCount
+      : null;
+
+  const passCount = submittedAttempts.filter((a) => {
+    const pct = a.percent ?? 0;
+    return pct >= exam.passingPercent;
+  }).length;
+
+  const statusVariant: Record<Status, "draft" | "published" | "closed"> = {
+    DRAFT: "draft",
+    PUBLISHED: "published",
+    CLOSED: "closed",
+  };
 
   return (
-    <div className="space-y-4">
-      <Link href={`/faculty/classes/${exam.classId}`} className="text-sm text-slate-500 hover:underline">← {exam.class.name}</Link>
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">{exam.title}</h1>
-          <p className="text-sm text-slate-500">{exam.totalItems} items · pass at {exam.passingPercent}%</p>
-        </div>
-        <ExamHeader examId={exam.id} status={exam.status as Status} />
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2 text-sm">
+        <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/faculty/classes/${exam.classId}`} className="text-slate-400 hover:text-slate-600 transition-colors">
+          {exam.class.name}
+        </Link>
+        <span className="text-slate-300">/</span>
+        <span className="text-slate-600 font-medium">{exam.title}</span>
       </div>
 
-      <nav className="border-b border-slate-200 flex gap-4 text-sm">
-        <Link href={`/faculty/exams/${exam.id}?tab=questions`}
-          className={`pb-2 -mb-px ${tab === "questions" ? "border-b-2 border-slate-900 font-medium" : "text-slate-500"}`}>
-          Questions ({exam.questions.length}/{exam.totalItems})
-        </Link>
-        <Link href={`/faculty/exams/${exam.id}?tab=roster`}
-          className={`pb-2 -mb-px ${tab === "roster" ? "border-b-2 border-slate-900 font-medium" : "text-slate-500"}`}>
-          Roster & answers
-        </Link>
-        <Link href={`/faculty/exams/${exam.id}/results`} className="pb-2 -mb-px text-slate-500">Results</Link>
-      </nav>
+      {/* Exam header */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <div className="flex items-center gap-2.5 mb-1">
+            <h1 className="page-title">{exam.title}</h1>
+            <Badge variant={statusVariant[exam.status as Status]}>
+              {exam.status}
+            </Badge>
+          </div>
+          <p className="body-text">
+            {exam.totalItems} items · pass at {exam.passingPercent}%
+          </p>
+        </div>
+        <ExamHeader
+          examId={exam.id}
+          status={exam.status as Status}
+          questionCount={questionCount}
+          totalItems={exam.totalItems}
+        />
+      </div>
 
-      {tab === "questions" && (
-        <Card>
-          <CardHeader><h2 className="font-medium">Questions editor</h2></CardHeader>
-          <CardBody>
-            <p className="text-sm text-slate-500">Question editor lives at <Link className="underline" href={`/faculty/exams/${exam.id}/questions`}>this page</Link>.</p>
-          </CardBody>
-        </Card>
+      {/* Stats row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {[
+          {
+            label: "Questions",
+            value: questionCount,
+            suffix: `/${exam.totalItems}`,
+            accent: questionCount < exam.totalItems ? "text-amber-600" : "text-green-600",
+          },
+          { label: "Enrolled", value: enrollmentCount, suffix: "", accent: "text-slate-900" },
+          {
+            label: "Scored",
+            value: submittedCount,
+            suffix: `/${enrollmentCount}`,
+            accent: submittedCount === enrollmentCount && enrollmentCount > 0 ? "text-green-600" : "text-slate-900",
+          },
+          {
+            label: "Avg Score",
+            value: avgScore !== null ? `${avgScore.toFixed(1)}%` : "—",
+            suffix: "",
+            accent: avgScore !== null && avgScore >= exam.passingPercent ? "text-green-600" : "text-slate-900",
+          },
+        ].map((s) => (
+          <div key={s.label} className="rounded-xl bg-white shadow-card p-5">
+            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">{s.label}</p>
+            <p className={`text-2xl font-bold tabular-nums ${s.accent}`}>
+              {s.value}
+              {s.suffix && <span className="text-base font-normal text-slate-400">{s.suffix}</span>}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      {/* Action cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {/* Questions */}
+        <Link
+          href={`/faculty/exams/${exam.id}/questions`}
+          className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
+        >
+          <div className="flex items-start justify-between mb-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </div>
+            <Badge variant={questionCount === exam.totalItems ? "success" : "warning"}>
+              {questionCount === exam.totalItems ? "Complete" : `${exam.totalItems - questionCount} missing`}
+            </Badge>
+          </div>
+          <p className="font-semibold text-slate-900 group-hover:text-indigo-700 transition-colors">Edit Questions</p>
+          <p className="text-sm text-slate-400 mt-1">{questionCount}/{exam.totalItems} entered</p>
+        </Link>
+
+        {/* Roster */}
+        <Link
+          href={`/faculty/exams/${exam.id}/roster`}
+          className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
+        >
+          <div className="flex items-start justify-between mb-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 group-hover:bg-sky-100 transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+              </svg>
+            </div>
+            <Badge
+              variant={
+                submittedCount === enrollmentCount && enrollmentCount > 0
+                  ? "success"
+                  : submittedCount > 0
+                  ? "info"
+                  : "default"
+              }
+            >
+              {submittedCount === enrollmentCount && enrollmentCount > 0
+                ? "All scored"
+                : submittedCount > 0
+                ? `${submittedCount}/${enrollmentCount}`
+                : "Not started"}
+            </Badge>
+          </div>
+          <p className="font-semibold text-slate-900 group-hover:text-sky-700 transition-colors">Encode Answers</p>
+          <p className="text-sm text-slate-400 mt-1">{enrollmentCount} student{enrollmentCount !== 1 ? "s" : ""}</p>
+        </Link>
+
+        {/* Results */}
+        <Link
+          href={`/faculty/exams/${exam.id}/results`}
+          className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
+        >
+          <div className="flex items-start justify-between mb-5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600 group-hover:bg-green-100 transition-colors">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+              </svg>
+            </div>
+            {avgScore !== null && (
+              <Badge variant={avgScore >= exam.passingPercent ? "success" : "danger"}>
+                avg {avgScore.toFixed(1)}%
+              </Badge>
+            )}
+          </div>
+          <p className="font-semibold text-slate-900 group-hover:text-green-700 transition-colors">View Results</p>
+          <p className="text-sm text-slate-400 mt-1">
+            {submittedCount > 0 ? `${passCount}/${submittedCount} passed` : "No results yet"}
+          </p>
+        </Link>
+      </div>
+
+      {/* Guidance */}
+      {exam.status === "DRAFT" && questionCount < exam.totalItems && (
+        <div className="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 px-5 py-4">
+          <svg className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <p className="text-sm text-amber-800">
+            <strong>Before publishing:</strong> complete all {exam.totalItems} questions in the editor above.
+          </p>
+        </div>
       )}
-
-      {tab === "roster" && (
-        <Card>
-          <CardHeader><h2 className="font-medium">Roster</h2></CardHeader>
-          <CardBody>
-            <p className="text-sm text-slate-500">Roster + answer entry lives at <Link className="underline" href={`/faculty/exams/${exam.id}/roster`}>this page</Link>.</p>
-          </CardBody>
-        </Card>
+      {exam.status === "DRAFT" && questionCount === exam.totalItems && questionCount > 0 && (
+        <div className="flex items-start gap-3 rounded-xl bg-indigo-50 border border-indigo-200 px-5 py-4">
+          <svg className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <p className="text-sm text-indigo-800">
+            Questions complete. Use the <strong>Publish</strong> button above to open this exam for answer encoding.
+          </p>
+        </div>
       )}
     </div>
   );

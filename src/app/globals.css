@@ -2,5 +2,42 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: light; }
-body { @apply bg-slate-50 text-slate-900; }
+:root {
+  color-scheme: light;
+  --page-bg: #F0F4FA;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  @apply text-slate-900;
+  background-color: var(--page-bg);
+}
+
+/* Scrollbar: thin + brand-tinted track */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply bg-slate-300 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-slate-400; }
+
+/* Modal entrance animation */
+@keyframes modal-in {
+  from { opacity: 0; transform: scale(0.97) translateY(4px); }
+  to   { opacity: 1; transform: scale(1)    translateY(0); }
+}
+.animate-in {
+  animation: modal-in 0.15s ease-out both;
+}
+
+/* Typography utilities */
+@layer components {
+  .page-title   { @apply text-2xl font-semibold tracking-tight text-slate-900; }
+  .section-title { @apply text-lg font-semibold text-slate-800; }
+  .card-title   { @apply text-sm font-semibold text-slate-700 uppercase tracking-wide; }
+  .metric-value { @apply text-3xl font-bold text-slate-900 tabular-nums; }
+  .body-text    { @apply text-sm text-slate-600 leading-relaxed; }
+  .caption-text { @apply text-xs text-slate-400; }
+}

@@ -1,76 +1,253 @@
 "use client";
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
+import { InlineAnswerPanel } from "./InlineAnswerPanel";
+
+type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
 
 type Row = {
   studentId: string;
   studentNumber: string;
   firstName: string;
   lastName: string;
-  attempt: { id: string; status: "IN_PROGRESS"|"SUBMITTED"; score: number|null; percent: number|null; passed: boolean|null } | null;
+  attempt: {
+    id: string;
+    status: AttemptStatus;
+    score: number | null;
+    percent: number | null;
+    passed: boolean | null;
+    answers: { questionId: string; chosen: string | null }[];
+  } | null;
 };
 
-export function RosterTable({ examId, examStatus, rows }: { examId: string; examStatus: "DRAFT"|"PUBLISHED"|"CLOSED"; rows: Row[] }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+type Question = { id: string; number: number };
 
-  async function startAttempt(studentId: string) {
-    setBusy(studentId); setErr(null);
-    const res = await fetch(`/api/exams/${examId}/attempts`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ studentId }),
-    });
-    setBusy(null);
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setErr(d.error ?? "Failed");
-      return;
-    }
-    const { attempt } = await res.json();
-    router.push(`/faculty/attempts/${attempt.id}`);
+interface Props {
+  examId: string;
+  examStatus: "DRAFT" | "PUBLISHED" | "CLOSED";
+  passingPercent: number;
+  totalItems: number;
+  questions: Question[];
+  rows: Row[];
+}
+
+export function RosterTable({
+  examId,
+  examStatus,
+  passingPercent,
+  totalItems,
+  questions,
+  rows: initialRows,
+}: Props) {
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [unscoredOnly, setUnscoredOnly] = useState(false);
+  // Optimistic results after inline submission (until page refresh)
+  const [localResults, setLocalResults] = useState<
+    Map<string, { attemptId: string; score: number; percent: number; passed: boolean }>
+  >(new Map());
+
+  function mergedRow(r: Row): Row {
+    const local = localResults.get(r.studentId);
+    if (!local) return r;
+    return {
+      ...r,
+      attempt: {
+        id: local.attemptId,
+        status: "SUBMITTED",
+        score: local.score,
+        percent: local.percent,
+        passed: local.passed,
+        answers: r.attempt?.answers ?? [],
+      },
+    };
   }
 
+  function handleSubmitted(
+    studentId: string,
+    attemptId: string,
+    score: number,
+    percent: number,
+    passed: boolean
+  ) {
+    const updated = new Map(localResults).set(studentId, { attemptId, score, percent, passed });
+    setLocalResults(updated);
+    setExpandedId(null);
+
+    // Auto-advance: open next unscored student after a brief pause
+    const currentIdx = initialRows.findIndex((r) => r.studentId === studentId);
+    for (let i = currentIdx + 1; i < initialRows.length; i++) {
+      const r = initialRows[i];
+      const alreadyScored =
+        updated.has(r.studentId) || r.attempt?.status === "SUBMITTED";
+      if (!alreadyScored) {
+        setTimeout(() => setExpandedId(r.studentId), 450);
+        break;
+      }
+    }
+  }
+
+  const allRows = initialRows.map(mergedRow);
+  const submittedCount = allRows.filter((r) => r.attempt?.status === "SUBMITTED").length;
+  const total = allRows.length;
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allRows.filter((r) => {
+      if (unscoredOnly && r.attempt?.status === "SUBMITTED") return false;
+      if (!q) return true;
+      return (
+        r.studentNumber.toLowerCase().includes(q) ||
+        r.firstName.toLowerCase().includes(q) ||
+        r.lastName.toLowerCase().includes(q)
+      );
+    });
+  }, [allRows, search, unscoredOnly]);
+
   return (
-    <div className="space-y-2">
-      {err && <p className="text-sm text-red-600">{err}</p>}
-      <div className="overflow-x-auto">
-        <Table>
-          <THead>
-            <TR>
-              <TH>Student #</TH><TH>Name</TH><TH>Status</TH><TH>Score</TH><TH>Action</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {rows.map((r) => (
-              <TR key={r.studentId}>
-                <TD>{r.studentNumber}</TD>
-                <TD>{r.lastName}, {r.firstName}</TD>
-                <TD>
-                  {r.attempt
-                    ? <span className={`text-xs px-2 py-0.5 rounded-full ${r.attempt.status === "SUBMITTED" ? "bg-green-100 text-green-800" : "bg-slate-200"}`}>{r.attempt.status}</span>
-                    : <span className="text-xs text-slate-400">No attempt</span>}
-                </TD>
-                <TD>
-                  {r.attempt?.status === "SUBMITTED"
-                    ? <>{r.attempt.score}/{75} ({r.attempt.percent?.toFixed(1)}%) {r.attempt.passed ? <span className="text-green-700">PASS</span> : <span className="text-red-700">FAIL</span>}</>
-                    : <span className="text-slate-400">—</span>}
-                </TD>
-                <TD>
-                  {r.attempt
-                    ? <Link href={`/faculty/attempts/${r.attempt.id}`}><Button size="sm" variant="secondary">{r.attempt.status === "SUBMITTED" ? "Review" : "Continue"}</Button></Link>
-                    : <Button size="sm" disabled={examStatus !== "PUBLISHED" || busy === r.studentId} onClick={() => startAttempt(r.studentId)}>
-                        {busy === r.studentId ? "Starting…" : "Enter answers"}
-                      </Button>}
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+    <div className="space-y-3">
+      {/* Progress summary */}
+      <div className="flex items-center justify-between text-sm">
+        <span className="text-slate-500">
+          <span className="font-semibold text-slate-900">{submittedCount}</span> of {total} scored
+        </span>
+        {submittedCount === total && total > 0 && (
+          <span className="text-green-700 font-medium text-xs">All students scored ✓</span>
+        )}
+        {submittedCount > 0 && submittedCount < total && (
+          <span className="text-xs text-slate-400">
+            {total - submittedCount} remaining
+          </span>
+        )}
+      </div>
+
+      {/* Search + filter toolbar */}
+      <div className="flex items-center gap-2 flex-wrap">
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search by name or student #…"
+          className="flex-1 min-w-0 text-sm border border-slate-300 rounded-md px-3 py-1.5 outline-none focus:ring-2 focus:ring-slate-400 focus:border-transparent"
+        />
+        <button
+          onClick={() => setUnscoredOnly((v) => !v)}
+          className={`text-xs px-3 py-1.5 rounded-md border font-medium transition-colors ${
+            unscoredOnly
+              ? "bg-amber-100 border-amber-300 text-amber-800"
+              : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          Unscored only
+        </button>
+      </div>
+
+      {/* Roster list */}
+      <div className="rounded-lg border border-slate-200 overflow-hidden divide-y divide-slate-100 bg-white">
+        {rows.length === 0 ? (
+          <p className="text-sm text-slate-500 p-6 text-center">
+            No students enrolled in this class yet.
+          </p>
+        ) : (
+          rows.map((r) => {
+            const isExpanded = expandedId === r.studentId;
+            const scored = r.attempt?.status === "SUBMITTED";
+            const inProgress = r.attempt?.status === "IN_PROGRESS";
+            const canEncode = examStatus === "PUBLISHED" || examStatus === "CLOSED";
+
+            return (
+              <div key={r.studentId}>
+                {/* Row header */}
+                <div
+                  className={`flex items-center gap-3 px-4 py-3 transition-colors ${
+                    isExpanded
+                      ? "bg-blue-50"
+                      : "bg-white hover:bg-slate-50"
+                  }`}
+                >
+                  {/* Left: student info */}
+                  <div className="flex-1 min-w-0 flex items-center gap-3 flex-wrap">
+                    <span className="text-xs font-mono text-slate-400 shrink-0">
+                      {r.studentNumber}
+                    </span>
+                    <span className="font-medium text-sm truncate">
+                      {r.lastName}, {r.firstName}
+                    </span>
+                    {/* Status badge */}
+                    {scored && (
+                      <span
+                        className={`text-xs px-2 py-0.5 rounded-full font-medium shrink-0 ${
+                          r.attempt!.passed
+                            ? "bg-green-100 text-green-800"
+                            : "bg-red-100 text-red-700"
+                        }`}
+                      >
+                        {r.attempt!.score}/{totalItems} &nbsp;·&nbsp;
+                        {r.attempt!.percent?.toFixed(1)}% &nbsp;·&nbsp;
+                        {r.attempt!.passed ? "PASS" : "FAIL"}
+                      </span>
+                    )}
+                    {inProgress && (
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 shrink-0">
+                        In progress
+                      </span>
+                    )}
+                    {!r.attempt && (
+                      <span className="text-xs text-slate-400 shrink-0">Not started</span>
+                    )}
+                  </div>
+
+                  {/* Right: action button */}
+                  <div className="shrink-0">
+                    {!canEncode && !r.attempt ? (
+                      <span className="text-xs text-slate-400">Publish first</span>
+                    ) : scored ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setExpandedId(isExpanded ? null : r.studentId)}
+                      >
+                        {isExpanded ? "Close" : "Review"}
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant={isExpanded ? "secondary" : "primary"}
+                        onClick={() => setExpandedId(isExpanded ? null : r.studentId)}
+                      >
+                        {isExpanded
+                          ? "Close"
+                          : inProgress
+                          ? "Continue"
+                          : "Encode answers"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Accordion: inline answer panel */}
+                {isExpanded && (
+                  <InlineAnswerPanel
+                    examId={examId}
+                    studentId={r.studentId}
+                    questions={questions}
+                    existingAttemptId={r.attempt?.id}
+                    existingAnswers={r.attempt?.answers ?? []}
+                    existingStatus={r.attempt?.status}
+                    existingScore={r.attempt?.score}
+                    existingPercent={r.attempt?.percent}
+                    existingPassed={r.attempt?.passed}
+                    passingPercent={passingPercent}
+                    totalItems={totalItems}
+                    onSubmitted={(attemptId, score, percent, passed) =>
+                      handleSubmitted(r.studentId, attemptId, score, percent, passed)
+                    }
+                  />
+                )}
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );

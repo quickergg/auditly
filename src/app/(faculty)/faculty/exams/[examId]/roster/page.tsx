@@ -12,12 +12,20 @@ export default async function RosterPage({ params }: { params: { examId: string 
   const exam = await prisma.exam.findUnique({
     where: { id: params.examId },
     include: {
+      questions: {
+        orderBy: { number: "asc" },
+        select: { id: true, number: true },
+      },
       class: {
         include: {
           enrollments: { include: { student: { include: { user: true } } } },
         },
       },
-      attempts: true,
+      attempts: {
+        include: {
+          answers: { select: { questionId: true, chosen: true } },
+        },
+      },
     },
   });
   if (!exam) notFound();
@@ -38,21 +46,63 @@ export default async function RosterPage({ params }: { params: { examId: string 
             score: a.score,
             percent: a.percent,
             passed: a.passed,
+            answers: a.answers.map((ans) => ({
+              questionId: ans.questionId,
+              chosen: ans.chosen,
+            })),
           }
         : null,
     };
   });
 
+  const submittedCount = exam.attempts.filter((a) => a.status === "SUBMITTED").length;
+
   return (
     <div className="space-y-4">
-      <Link href={`/faculty/exams/${exam.id}`} className="text-sm text-slate-500 hover:underline">← {exam.title}</Link>
-      <h1 className="text-xl font-semibold">Roster & answer entry</h1>
+      <Link
+        href={`/faculty/exams/${exam.id}`}
+        className="text-sm text-slate-500 hover:underline"
+      >
+        ← {exam.class.name} / {exam.title}
+      </Link>
+
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold">Roster &amp; Answer Entry</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            {exam.class.enrollments.length} students · {exam.totalItems} questions · pass at {exam.passingPercent}%
+          </p>
+        </div>
+        <div className="text-right text-sm text-slate-500">
+          <div className="font-semibold text-slate-900 text-lg">{submittedCount}/{exam.class.enrollments.length}</div>
+          <div>scored</div>
+        </div>
+      </div>
+
       {exam.status === "DRAFT" && (
-        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
-          Exam is still in DRAFT. Publish it before creating attempts.
+        <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-4 py-2.5">
+          This exam is still a <strong>DRAFT</strong>. Publish it first before encoding student answers.
         </p>
       )}
-      <RosterTable examId={exam.id} examStatus={exam.status as Status} rows={rows} />
+
+      {exam.class.enrollments.length === 0 ? (
+        <p className="text-sm text-slate-500 bg-slate-50 border border-slate-200 rounded-md px-4 py-2.5">
+          No students enrolled yet.{" "}
+          <Link href={`/faculty/classes/${exam.classId}`} className="underline hover:text-slate-800">
+            Go to the class page
+          </Link>{" "}
+          to add students.
+        </p>
+      ) : (
+        <RosterTable
+          examId={exam.id}
+          examStatus={exam.status as Status}
+          passingPercent={exam.passingPercent}
+          totalItems={exam.totalItems}
+          questions={exam.questions}
+          rows={rows}
+        />
+      )}
     </div>
   );
 }

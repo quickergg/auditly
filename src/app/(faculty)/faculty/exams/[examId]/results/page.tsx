@@ -3,13 +3,13 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 
-// Score distribution buckets: 0-49, 50-74, 75-84, 85-100
 const BUCKETS = [
-  { label: "0–49%", min: 0, max: 49 },
-  { label: "50–74%", min: 50, max: 74 },
-  { label: "75–84%", min: 75, max: 84 },
+  { label: "0–49%",   min: 0,  max: 49  },
+  { label: "50–74%",  min: 50, max: 74  },
+  { label: "75–84%",  min: 75, max: 84  },
   { label: "85–100%", min: 85, max: 100 },
 ];
 
@@ -18,7 +18,9 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const exam = await prisma.exam.findUnique({
     where: { id: params.examId },
     include: {
-      class: true,
+      class: {
+        include: { enrollments: { include: { student: true } } },
+      },
       attempts: {
         include: {
           student: true,
@@ -34,20 +36,25 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const submitted = exam.attempts.filter((a) => a.status === "SUBMITTED");
   const passed = submitted.filter((a) => a.passed).length;
   const total = submitted.length;
-  const avg =
-    total > 0 ? submitted.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
+  const enrollmentCount = exam.class.enrollments.length;
+  const avg = total > 0 ? submitted.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
 
-  // Score distribution
+  const submittedStudentIds = new Set(submitted.map((a) => a.studentId));
+  const pendingStudents = exam.class.enrollments
+    .filter((e) => !submittedStudentIds.has(e.student.id))
+    .map((e) => e.student);
+
   const distribution = BUCKETS.map((b) => ({
     label: b.label,
     count: submitted.filter((a) => {
       const p = a.percent ?? 0;
       return p >= b.min && p <= b.max;
     }).length,
+    passing: b.min >= exam.passingPercent || (exam.passingPercent <= b.max && exam.passingPercent >= b.min),
+    isPassBucket: b.min >= exam.passingPercent,
   }));
   const maxCount = Math.max(...distribution.map((d) => d.count), 1);
 
-  // Class-wide topic breakdown
   const topicMap = new Map<string, { correct: number; total: number }>();
   for (const attempt of submitted) {
     for (const ans of attempt.answers) {
@@ -59,114 +66,140 @@ export default async function ResultsPage({ params }: { params: { examId: string
     }
   }
   const topicBreakdown = Array.from(topicMap.entries())
-    .map(([topic, { correct, total }]) => ({
-      topic,
-      correct,
-      total,
-      rate: total > 0 ? (correct / total) * 100 : 0,
+    .map(([topic, { correct, total: t }]) => ({
+      topic, correct, total: t,
+      rate: t > 0 ? (correct / t) * 100 : 0,
     }))
-    .sort((a, b) => a.rate - b.rate); // worst first → highlight weaknesses
-
+    .sort((a, b) => a.rate - b.rate);
   const hasTopics = topicBreakdown.some((t) => t.topic !== "Uncategorised");
 
   return (
-    <div className="space-y-4">
-      <Link
-        href={`/faculty/exams/${exam.id}`}
-        className="text-sm text-slate-500 hover:underline"
-      >
-        ← {exam.title}
-      </Link>
-      <div className="flex items-start justify-between flex-wrap gap-2">
-        <h1 className="text-xl font-semibold">Results — {exam.title}</h1>
+    <div className="space-y-6">
+      {/* Breadcrumb */}
+      <div className="flex items-center gap-2 text-sm">
+        <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/faculty/exams/${exam.id}`} className="text-slate-400 hover:text-slate-600 transition-colors">
+          {exam.title}
+        </Link>
+        <span className="text-slate-300">/</span>
+        <span className="text-slate-600 font-medium">Results</span>
+      </div>
+
+      {/* Header */}
+      <div className="flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <h1 className="page-title">Results</h1>
+          <p className="body-text mt-1">{exam.title} · passing at {exam.passingPercent}%</p>
+        </div>
         <Link
           href={`/api/exams/${exam.id}/results/export`}
-          className="text-xs border border-slate-300 px-3 py-1.5 rounded hover:bg-slate-50 text-slate-600"
+          className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
         >
-          Download CSV
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export CSV
         </Link>
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card>
-          <CardBody>
-            <div className="text-sm text-slate-500">Submitted</div>
-            <div className="text-2xl font-semibold">{total}</div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-sm text-slate-500">Pass rate</div>
-            <div className="text-2xl font-semibold">
-              {total ? Math.round((passed / total) * 100) : 0}%
-            </div>
-            <div className="text-xs text-slate-500">{passed} of {total}</div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-sm text-slate-500">Class average</div>
-            <div className="text-2xl font-semibold">{avg.toFixed(1)}%</div>
-          </CardBody>
-        </Card>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {[
+          {
+            label: "Submitted",
+            value: total,
+            sub: `of ${enrollmentCount} enrolled`,
+            color: "text-slate-900",
+          },
+          {
+            label: "Pass Rate",
+            value: total ? `${Math.round((passed / total) * 100)}%` : "—",
+            sub: `${passed} of ${total} students`,
+            color: total && (passed / total) >= 0.5 ? "text-green-600" : "text-red-500",
+          },
+          {
+            label: "Class Average",
+            value: total ? `${avg.toFixed(1)}%` : "—",
+            sub: `passing at ${exam.passingPercent}%`,
+            color: avg >= exam.passingPercent ? "text-green-600" : "text-slate-900",
+          },
+          {
+            label: "Pending",
+            value: pendingStudents.length,
+            sub: "not yet submitted",
+            color: pendingStudents.length > 0 ? "text-amber-600" : "text-slate-400",
+          },
+        ].map((s) => (
+          <div key={s.label} className="rounded-xl bg-white shadow-card p-5">
+            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">{s.label}</p>
+            <p className={`text-3xl font-bold tabular-nums ${s.color}`}>{s.value}</p>
+            <p className="text-xs text-slate-400 mt-1">{s.sub}</p>
+          </div>
+        ))}
       </div>
 
-      {/* Score distribution */}
+      {/* Distribution chart */}
       {total > 0 && (
         <Card>
           <CardHeader>
-            <h2 className="font-medium">Score Distribution</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-700">Score Distribution</h2>
+              <div className="flex items-center gap-3 text-xs text-slate-400">
+                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-indigo-500" />Passing</span>
+                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-slate-300" />Failing</span>
+              </div>
+            </div>
           </CardHeader>
           <CardBody>
-            <div className="flex items-end gap-3 h-24">
+            <div className="flex items-end gap-3 h-28">
               {distribution.map((d) => {
-                const heightPct = maxCount > 0 ? (d.count / maxCount) * 100 : 0;
-                const isPassBracket = d.label.startsWith("75") || d.label.startsWith("85");
+                const heightPct = (d.count / maxCount) * 100;
+                const isPass = d.isPassBucket;
                 return (
-                  <div key={d.label} className="flex-1 flex flex-col items-center gap-1">
-                    <span className="text-xs text-slate-500">{d.count}</span>
-                    <div
-                      className={`w-full rounded-t transition-all ${
-                        isPassBracket ? "bg-green-400" : "bg-red-300"
-                      }`}
-                      style={{ height: `${Math.max(heightPct, d.count > 0 ? 4 : 0)}%` }}
-                    />
-                    <span className="text-[10px] text-slate-500 text-center leading-tight">
-                      {d.label}
-                    </span>
+                  <div key={d.label} className="flex-1 flex flex-col items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-600">{d.count > 0 ? d.count : ""}</span>
+                    <div className="w-full flex items-end" style={{ height: "80px" }}>
+                      <div
+                        className={`w-full rounded-t-lg transition-all ${isPass ? "bg-indigo-500" : "bg-slate-300"}`}
+                        style={{ height: `${Math.max(d.count > 0 ? (heightPct / 100) * 80 : 0, d.count > 0 ? 4 : 0)}px` }}
+                      />
+                    </div>
+                    <span className="text-[10px] text-slate-400 text-center">{d.label}</span>
                   </div>
                 );
               })}
             </div>
-            <p className="text-xs text-slate-400 mt-2">
-              Green = passing bracket (≥ {exam.passingPercent}%)
+            <p className="text-xs text-slate-400 mt-3">
+              Indigo bars = passing bracket (≥ {exam.passingPercent}%)
             </p>
           </CardBody>
         </Card>
       )}
 
-      {/* Topic breakdown — only shown when topics are labelled */}
+      {/* Topic breakdown */}
       {total > 0 && topicBreakdown.length > 0 && hasTopics && (
         <Card>
           <CardHeader>
-            <h2 className="font-medium">Class Topic Breakdown</h2>
-            <p className="text-xs text-slate-400">Sorted by weakness — lowest class correctness first</p>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-700">Topic Breakdown</h2>
+              <p className="text-xs text-slate-400">Sorted by weakest first</p>
+            </div>
           </CardHeader>
           <CardBody>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {topicBreakdown.map(({ topic, correct, total: t, rate }) => (
                 <div key={topic}>
-                  <div className="flex justify-between text-sm mb-0.5">
-                    <span>{topic}</span>
-                    <span className="text-slate-500">
-                      {correct}/{t} ({rate.toFixed(0)}%)
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="font-medium text-slate-700">{topic}</span>
+                    <span className="text-slate-400 tabular-nums">
+                      {correct}/{t} <span className="text-slate-300">·</span> {rate.toFixed(0)}%
                     </span>
                   </div>
-                  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${
-                        rate >= 75 ? "bg-green-400" : rate >= 50 ? "bg-yellow-400" : "bg-red-400"
+                      className={`h-full rounded-full transition-all ${
+                        rate >= 75 ? "bg-green-400" : rate >= 50 ? "bg-amber-400" : "bg-red-400"
                       }`}
                       style={{ width: `${rate}%` }}
                     />
@@ -175,13 +208,14 @@ export default async function ResultsPage({ params }: { params: { examId: string
               ))}
             </div>
             {topicBreakdown.length >= 2 && (
-              <div className="mt-3 flex gap-4 text-xs">
-                <span className="text-red-500 font-medium">
-                  Weakest topic: {topicBreakdown[0].topic} ({topicBreakdown[0].rate.toFixed(0)}%)
+              <div className="mt-4 flex flex-wrap gap-4 text-xs">
+                <span className="flex items-center gap-1.5 text-red-600">
+                  <span className="w-2 h-2 rounded-full bg-red-400 inline-block" />
+                  Weakest: {topicBreakdown[0].topic} ({topicBreakdown[0].rate.toFixed(0)}%)
                 </span>
-                <span className="text-green-600 font-medium">
-                  Strongest topic: {topicBreakdown[topicBreakdown.length - 1].topic} (
-                  {topicBreakdown[topicBreakdown.length - 1].rate.toFixed(0)}%)
+                <span className="flex items-center gap-1.5 text-green-700">
+                  <span className="w-2 h-2 rounded-full bg-green-400 inline-block" />
+                  Strongest: {topicBreakdown[topicBreakdown.length - 1].topic} ({topicBreakdown[topicBreakdown.length - 1].rate.toFixed(0)}%)
                 </span>
               </div>
             )}
@@ -189,14 +223,41 @@ export default async function ResultsPage({ params }: { params: { examId: string
         </Card>
       )}
 
+      {/* Not yet submitted */}
+      {pendingStudents.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-amber-700">Not Yet Submitted</h2>
+              <Badge variant="warning">{pendingStudents.length}</Badge>
+            </div>
+          </CardHeader>
+          <CardBody>
+            <div className="divide-y divide-slate-50">
+              {pendingStudents.map((s) => (
+                <div key={s.id} className="py-2 flex items-center gap-3 text-sm">
+                  <span className="font-mono text-xs text-slate-400 w-24 shrink-0">{s.studentNumber}</span>
+                  <span className="text-slate-700">{s.lastName}, {s.firstName}</span>
+                </div>
+              ))}
+            </div>
+          </CardBody>
+        </Card>
+      )}
+
       {/* Rank table */}
       <Card>
         <CardHeader>
-          <h2 className="font-medium">Submissions</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-700">Submissions</h2>
+            <span className="text-xs text-slate-400">{total} result{total !== 1 ? "s" : ""}</span>
+          </div>
         </CardHeader>
         <CardBody>
           {submitted.length === 0 ? (
-            <p className="text-sm text-slate-500">No submissions yet.</p>
+            <div className="text-center py-8">
+              <p className="text-sm text-slate-400">No submissions yet.</p>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -213,30 +274,32 @@ export default async function ResultsPage({ params }: { params: { examId: string
                 <TBody>
                   {submitted.map((a, i) => (
                     <TR key={a.id}>
-                      <TD>{i + 1}</TD>
-                      <TD>{a.student.studentNumber}</TD>
+                      <TD>
+                        <span className="text-xs font-mono text-slate-400">{i + 1}</span>
+                      </TD>
+                      <TD>
+                        <span className="font-mono text-xs text-slate-500">{a.student.studentNumber}</span>
+                      </TD>
                       <TD>
                         <Link
                           href={`/faculty/attempts/${a.id}`}
-                          className="hover:underline"
+                          className="font-medium text-slate-900 hover:text-indigo-700 transition-colors"
                         >
                           {a.student.lastName}, {a.student.firstName}
                         </Link>
                       </TD>
                       <TD>
-                        {a.score}/{exam.totalItems}
+                        <span className="tabular-nums">{a.score}/{exam.totalItems}</span>
                       </TD>
-                      <TD>{a.percent?.toFixed(1)}%</TD>
                       <TD>
-                        <span
-                          className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                            a.passed
-                              ? "bg-green-100 text-green-800"
-                              : "bg-red-100 text-red-800"
-                          }`}
-                        >
-                          {a.passed ? "PASS" : "FAIL"}
+                        <span className={`font-semibold tabular-nums ${(a.percent ?? 0) >= exam.passingPercent ? "text-green-600" : "text-red-500"}`}>
+                          {a.percent?.toFixed(1)}%
                         </span>
+                      </TD>
+                      <TD>
+                        <Badge variant={a.passed ? "success" : "danger"}>
+                          {a.passed ? "PASS" : "FAIL"}
+                        </Badge>
                       </TD>
                     </TR>
                   ))}
