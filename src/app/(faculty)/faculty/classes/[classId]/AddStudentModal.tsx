@@ -46,7 +46,7 @@ export function AddStudentModal({ classId }: { classId: string }) {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[1px] px-4"
-          onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
+          onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
         >
           <div className="w-full max-w-lg bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
@@ -64,7 +64,7 @@ export function AddStudentModal({ classId }: { classId: string }) {
             </div>
             <div className="px-5 py-5">
               {successName ? (
-                <div className="flex items-center gap-3 py-6 justify-center">
+                <div role="status" className="flex items-center gap-3 py-6 justify-center">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100">
                     <svg className="w-5 h-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
