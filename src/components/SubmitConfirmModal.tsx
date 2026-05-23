@@ -16,7 +16,7 @@ export function SubmitConfirmModal({ open, blankCount, totalItems, onConfirm, on
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel(); }}
     >
-      <div className="w-full max-w-sm bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
+      <div role="dialog" aria-modal="true" aria-labelledby="submit-modal-title" className="w-full max-w-sm bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
         <div className="px-6 py-5">
           <div className="flex items-start gap-4">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50">
@@ -26,7 +26,7 @@ export function SubmitConfirmModal({ open, blankCount, totalItems, onConfirm, on
               </svg>
             </div>
             <div className="flex-1">
-              <h3 className="text-sm font-semibold text-slate-900">Submit &amp; Score</h3>
+              <h3 id="submit-modal-title" className="text-sm font-semibold text-slate-900">Submit &amp; Score</h3>
               <p className="text-sm text-slate-500 mt-1">Scoring is final and cannot be undone.</p>
               {blankCount > 0 && (
                 <p className="mt-3 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">

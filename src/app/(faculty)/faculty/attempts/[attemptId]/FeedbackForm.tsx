@@ -59,7 +59,7 @@ export function FeedbackForm({ attemptId, initial }: Props) {
           rows={3}
           className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           value={remarks}
-          onChange={(e) => setRemarks(e.target.value)}
+          onChange={(e) => { setRemarks(e.target.value); setSaved(false); }}
           placeholder="Overall observations…"
         />
       </div>
@@ -70,7 +70,7 @@ export function FeedbackForm({ attemptId, initial }: Props) {
           rows={3}
           className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           value={recommendations}
-          onChange={(e) => setRecommendations(e.target.value)}
+          onChange={(e) => { setRecommendations(e.target.value); setSaved(false); }}
           placeholder="Suggested next steps…"
         />
       </div>
@@ -81,7 +81,7 @@ export function FeedbackForm({ attemptId, initial }: Props) {
           rows={3}
           className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           value={remediation}
-          onChange={(e) => setRemediation(e.target.value)}
+          onChange={(e) => { setRemediation(e.target.value); setSaved(false); }}
           placeholder="Specific topics to revisit…"
         />
       </div>
