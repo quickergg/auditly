@@ -5,7 +5,15 @@ import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import { Button } from "@/components/ui/Button";
-import { AddStudentForm } from "./AddStudentForm";
+import { Badge } from "@/components/ui/Badge";
+import { AddStudentModal } from "./AddStudentModal";
+
+type ExamStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
+const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
+  DRAFT: "draft",
+  PUBLISHED: "published",
+  CLOSED: "closed",
+};
 
 export default async function ClassDetail({ params }: { params: { classId: string } }) {
   const user = (await getCurrentUser())!;
@@ -32,19 +40,26 @@ export default async function ClassDetail({ params }: { params: { classId: strin
 
   return (
     <div className="space-y-6">
+      <div className="flex items-center gap-2 text-sm">
+        <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
+        <span className="text-slate-300">/</span>
+        <span className="text-slate-600 font-medium">{klass.name}</span>
+      </div>
+
       <div>
-        <Link href="/faculty/classes" className="text-sm text-slate-500 hover:underline">← Back to classes</Link>
-        <h1 className="text-2xl font-semibold mt-1">{klass.name}</h1>
-        <p className="text-sm text-slate-500">{klass.code} · {klass.academicYear.label}</p>
+        <h1 className="page-title">{klass.name}</h1>
+        <p className="body-text mt-1">{klass.code} · {klass.academicYear.label}</p>
       </div>
 
       <Card>
         <CardHeader className="flex items-center justify-between">
           <h2 className="font-medium">Students ({klass.enrollments.length})</h2>
+          <AddStudentModal classId={klass.id} />
         </CardHeader>
-        <CardBody className="space-y-4">
-          <AddStudentForm classId={klass.id} />
-          {klass.enrollments.length > 0 && (
+        <CardBody>
+          {klass.enrollments.length === 0 ? (
+            <p className="text-sm text-slate-400 py-2">No students enrolled yet.</p>
+          ) : (
             <div className="overflow-x-auto">
               <Table>
                 <THead>
@@ -77,7 +92,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
         </CardHeader>
         <CardBody>
           {klass.exams.length === 0 ? (
-            <p className="text-sm text-slate-500">No exams yet.</p>
+            <p className="text-sm text-slate-400">No exams yet.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {klass.exams.map((ex) => {
@@ -92,29 +107,17 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                         <Link href={`/faculty/exams/${ex.id}`} className="font-medium hover:underline">
                           {ex.title}
                         </Link>
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${
-                            ex.status === "PUBLISHED"
-                              ? "bg-green-100 text-green-800"
-                              : ex.status === "CLOSED"
-                              ? "bg-slate-300 text-slate-700"
-                              : "bg-slate-100 text-slate-500"
-                          }`}
-                        >
+                        <Badge variant={statusVariant[ex.status as ExamStatus]}>
                           {ex.status}
-                        </span>
+                        </Badge>
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
                         <span>{ex.totalItems} items · pass {ex.passingPercent}%</span>
-                        <span
-                          className={`${qComplete ? "text-green-700" : "text-amber-600"}`}
-                        >
+                        <span className={qComplete ? "text-green-700" : "text-amber-600"}>
                           {qCount}/{ex.totalItems} questions
                         </span>
                         {enrolledCount > 0 && (
-                          <span className="text-slate-400">
-                            {scoredCount}/{enrolledCount} scored
-                          </span>
+                          <span className="text-slate-400">{scoredCount}/{enrolledCount} scored</span>
                         )}
                       </div>
                     </div>

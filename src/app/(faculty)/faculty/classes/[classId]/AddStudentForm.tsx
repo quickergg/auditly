@@ -5,7 +5,13 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 
-export function AddStudentForm({ classId }: { classId: string }) {
+export function AddStudentForm({
+  classId,
+  onSuccess,
+}: {
+  classId: string;
+  onSuccess?: (name: string) => void;
+}) {
   const router = useRouter();
   const [form, setForm] = useState({
     firstName: "", lastName: "", studentNumber: "",
@@ -33,8 +39,13 @@ export function AddStudentForm({ classId }: { classId: string }) {
       setError(d.error ?? "Failed");
       return;
     }
+    const name = `${form.lastName}, ${form.firstName}`;
     setForm({ ...form, firstName: "", lastName: "", studentNumber: "", email: "" });
-    router.refresh();
+    if (onSuccess) {
+      onSuccess(name);
+    } else {
+      router.refresh();
+    }
   }
 
   return (
@@ -61,7 +72,7 @@ export function AddStudentForm({ classId }: { classId: string }) {
       </div>
       <div>
         <Label htmlFor="pw">Password</Label>
-        <Input id="pw" type="text" value={form.password} onChange={set("password")} required />
+        <Input id="pw" type="password" value={form.password} onChange={set("password")} required />
       </div>
       <div className="sm:col-span-6 flex items-center gap-3">
         <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Add student"}</Button>
