@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Label } from "@/components/ui/Label";
 
@@ -19,6 +19,13 @@ export function FeedbackForm({ attemptId, initial }: Props) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+
+  // Auto-reset the "Saved" confirmation after 3 seconds
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 3000);
+    return () => clearTimeout(t);
+  }, [saved]);
 
   async function save() {
     setSaving(true);
@@ -82,7 +89,11 @@ export function FeedbackForm({ attemptId, initial }: Props) {
         <Button onClick={save} disabled={saving}>
           {saving ? "Saving…" : "Save feedback"}
         </Button>
-        {saved && <span className="text-sm text-green-600">Saved — student can now view this.</span>}
+        {saved && (
+          <span className="text-sm text-green-600 transition-opacity">
+            Saved — student can now view this.
+          </span>
+        )}
         {error && <span className="text-sm text-red-600">{error}</span>}
       </div>
     </div>
