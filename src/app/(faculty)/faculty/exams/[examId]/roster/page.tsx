@@ -59,17 +59,18 @@ export default async function RosterPage({ params }: { params: { examId: string 
 
   return (
     <div className="space-y-4">
-      <Link
-        href={`/faculty/exams/${exam.id}`}
-        className="text-sm text-slate-500 hover:underline"
-      >
-        ← {exam.class.name} / {exam.title}
-      </Link>
+      <div className="flex items-center gap-2 text-sm">
+        <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
+        <span className="text-slate-300">/</span>
+        <Link href={`/faculty/exams/${exam.id}`} className="text-slate-400 hover:text-slate-600 transition-colors">{exam.title}</Link>
+        <span className="text-slate-300">/</span>
+        <span className="text-slate-600 font-medium">Roster</span>
+      </div>
 
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold">Roster &amp; Answer Entry</h1>
-          <p className="text-sm text-slate-500 mt-0.5">
+          <h1 className="page-title">Roster &amp; Answer Entry</h1>
+          <p className="body-text mt-0.5">
             {exam.class.enrollments.length} students · {exam.totalItems} questions · pass at {exam.passingPercent}%
           </p>
         </div>

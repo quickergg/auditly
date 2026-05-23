@@ -31,15 +31,14 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
 
   return (
     <div className="space-y-4">
-      <Link
-        href={`/faculty/exams/${attempt.examId}/roster`}
-        className="text-sm text-slate-500 hover:underline"
-      >
-        ← Roster
-      </Link>
+      <div className="flex items-center gap-2 text-sm">
+        <Link href={`/faculty/exams/${attempt.examId}/roster`} className="text-slate-400 hover:text-slate-600 transition-colors">Roster</Link>
+        <span className="text-slate-300">/</span>
+        <span className="text-slate-600 font-medium">{attempt.student.lastName}, {attempt.student.firstName}</span>
+      </div>
       <div>
-        <h1 className="text-xl font-semibold">{attempt.exam.title}</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="page-title">{attempt.exam.title}</h1>
+        <p className="body-text">
           {attempt.student.studentNumber} · {attempt.student.lastName},{" "}
           {attempt.student.firstName}
         </p>
