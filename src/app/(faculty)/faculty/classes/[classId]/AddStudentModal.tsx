@@ -48,7 +48,7 @@ export function AddStudentModal({ classId }: { classId: string }) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[1px] px-4"
           onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
         >
-          <div className="w-full max-w-lg bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
+          <div className="w-full max-w-xl bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h2 className="text-sm font-semibold text-slate-900">Add Student</h2>
               <button
