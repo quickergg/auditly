@@ -8,8 +8,30 @@ type Choice = "A" | "B" | "C" | "D" | "E";
 type Cell = { questionId: string; number: number; chosen: Choice | null };
 const CHOICES: Choice[] = ["A", "B", "C", "D", "E"];
 
+type ReviewState = "correct" | "incorrect" | "missed" | "blank";
+
+function getReviewState(
+  chosen: string | null,
+  correct: string | undefined,
+  thisBubble: string
+): ReviewState {
+  if (!correct) return "blank";
+  if (chosen === correct && thisBubble === correct) return "correct";
+  if (chosen !== null && chosen !== correct && thisBubble === chosen) return "incorrect";
+  if (chosen === null && thisBubble === correct) return "missed";
+  return "blank";
+}
+
+const LETTER_COLOR: Record<Choice, { bg: string; text: string; bgLight: string; textLight: string }> = {
+  A: { bg: "bg-sky-100",     text: "text-sky-700",     bgLight: "bg-sky-50",     textLight: "text-sky-400" },
+  B: { bg: "bg-violet-100",  text: "text-violet-700",  bgLight: "bg-violet-50",  textLight: "text-violet-400" },
+  C: { bg: "bg-amber-100",   text: "text-amber-700",   bgLight: "bg-amber-50",   textLight: "text-amber-400" },
+  D: { bg: "bg-emerald-100", text: "text-emerald-700", bgLight: "bg-emerald-50", textLight: "text-emerald-400" },
+  E: { bg: "bg-rose-100",    text: "text-rose-700",    bgLight: "bg-rose-50",    textLight: "text-rose-400" },
+};
+
 export function AnswerGrid({
-  attemptId, submitted, score, percent, passed, initial,
+  attemptId, submitted, score, percent, passed, initial, correctChoices,
 }: {
   attemptId: string;
   submitted: boolean;
@@ -17,6 +39,7 @@ export function AnswerGrid({
   percent: number | null;
   passed: boolean | null;
   initial: Cell[];
+  correctChoices?: Record<string, string>;
 }) {
   const router = useRouter();
   const [rows, setRows] = useState<Cell[]>(initial);
@@ -161,21 +184,52 @@ export function AnswerGrid({
               }`}
             >
               <span className="w-8 font-medium shrink-0">#{r.number}</span>
-              {CHOICES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  disabled={submitted}
-                  onClick={(e) => { e.stopPropagation(); pick(idx, c); if (idx < rows.length - 1) setActive(idx + 1); }}
-                  className={`w-8 h-8 rounded-full border text-xs font-medium transition-colors
-                    ${r.chosen === c
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "border-slate-300 text-slate-700 hover:bg-slate-100"}
-                    disabled:opacity-60 disabled:cursor-not-allowed`}
-                >
-                  {c}
-                </button>
-              ))}
+              {CHOICES.map((c) => {
+                const correct = correctChoices?.[r.questionId];
+                const inReview = submitted && correctChoices !== undefined;
+                const state = inReview ? getReviewState(r.chosen, correct, c) : "blank";
+                const lc = LETTER_COLOR[c as Choice];
+                const isSelected = r.chosen === c;
+
+                // Compute bubble classes
+                let bubbleClass = "w-8 h-8 rounded-full border text-xs font-medium transition-colors disabled:cursor-not-allowed";
+
+                if (inReview) {
+                  if (state === "correct") {
+                    bubbleClass += ` ${lc.bg} ${lc.text} border-transparent ring-2 ring-green-500`;
+                  } else if (state === "incorrect") {
+                    bubbleClass += ` ${lc.bg} ${lc.text} border-transparent ring-2 ring-red-500`;
+                  } else if (state === "missed") {
+                    bubbleClass += ` ${lc.bgLight} ${lc.textLight} border-transparent ring-2 ring-green-400 ring-dashed`;
+                  } else {
+                    // blank — unselected, not correct
+                    bubbleClass += " bg-white border-slate-200 text-slate-300";
+                  }
+                } else {
+                  // Entry mode (IN_PROGRESS) or no correctChoices
+                  if (isSelected) {
+                    bubbleClass += ` ${lc.bg} ${lc.text} border-transparent`;
+                  } else {
+                    bubbleClass += " bg-white border-slate-300 text-slate-700 hover:bg-slate-100";
+                  }
+                }
+
+                return (
+                  <div key={c} className="flex flex-col items-center">
+                    <button
+                      type="button"
+                      disabled={submitted}
+                      onClick={(e) => { e.stopPropagation(); pick(idx, c); if (idx < rows.length - 1) setActive(idx + 1); }}
+                      className={bubbleClass}
+                    >
+                      {c}
+                    </button>
+                    {state === "incorrect" && (
+                      <span className="text-[9px] text-slate-500 mt-0.5">→ {correct}</span>
+                    )}
+                  </div>
+                );
+              })}
               <button
                 type="button"
                 disabled={submitted}

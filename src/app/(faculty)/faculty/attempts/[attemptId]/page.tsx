@@ -29,6 +29,12 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
     chosen: (answerByQuestion.get(q.id)?.chosen ?? null) as Choice | null,
   }));
 
+  const correctChoices = attempt.status === "SUBMITTED"
+    ? Object.fromEntries(
+        attempt.exam.questions.map((q) => [q.id, q.correctChoice])
+      )
+    : undefined;
+
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2 text-sm">
@@ -50,6 +56,7 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
         percent={attempt.percent}
         passed={attempt.passed}
         initial={grid}
+        correctChoices={correctChoices}
       />
       {attempt.status === "SUBMITTED" && (
         <Card>
