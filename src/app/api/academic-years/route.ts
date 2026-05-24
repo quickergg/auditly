@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 
   try {
     let year;
-    if (isActive) {
+    if (isActive === true) {
       year = await prisma.$transaction(async (tx) => {
         await tx.academicYear.updateMany({ data: { isActive: false } });
         return tx.academicYear.create({

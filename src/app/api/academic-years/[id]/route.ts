@@ -24,13 +24,18 @@ export async function PATCH(
     return NextResponse.json({ error: "Academic year not found." }, { status: 404 });
   }
 
-  const year = await prisma.$transaction(async (tx) => {
-    await tx.academicYear.updateMany({ data: { isActive: false } });
-    return tx.academicYear.update({
-      where: { id: params.id },
-      data: { isActive: true },
+  let year;
+  try {
+    year = await prisma.$transaction(async (tx) => {
+      await tx.academicYear.updateMany({ data: { isActive: false } });
+      return tx.academicYear.update({
+        where: { id: params.id },
+        data: { isActive: true },
+      });
     });
-  });
+  } catch {
+    return NextResponse.json({ error: "Failed to activate academic year." }, { status: 500 });
+  }
 
   return NextResponse.json({ academicYear: year });
 }
