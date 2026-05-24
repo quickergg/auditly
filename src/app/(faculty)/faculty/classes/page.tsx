@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Badge } from "@/components/ui/Badge";
@@ -11,6 +12,7 @@ export default async function ClassesPage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const user = (await getCurrentUser())!;
+  if (!user.facultyId) redirect("/login");
   const { tab } = await searchParams;
   const isArchived = tab === "archived";
 
