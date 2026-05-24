@@ -35,13 +35,16 @@ export default async function AdminDashboard() {
     prisma.user.count({ where: { role: "STUDENT" } }),
     prisma.class.count(),
     prisma.exam.count(),
-    prisma.examAttempt.count({ where: { status: "IN_PROGRESS" } }),
+    prisma.examAttempt.count({ where: { status: "SUBMITTED" } }),
     prisma.academicYear.findFirst({ where: { isActive: true } }),
     prisma.exam.groupBy({ by: ["status"], _count: { _all: true } }),
     prisma.class.findMany({
-      include: { faculty: true, _count: { select: { exams: true } } },
+      select: {
+        faculty: { select: { id: true, firstName: true, lastName: true } },
+        _count: { select: { exams: true } },
+      },
     }),
-    prisma.exam.count({ where: { questions: { none: {} } } }),
+    prisma.exam.count({ where: { status: "PUBLISHED", questions: { none: {} } } }),
     prisma.class.count({ where: { exams: { none: {} } } }),
     prisma.examAttempt.findMany({
       where: { status: "SUBMITTED" },
@@ -66,7 +69,7 @@ export default async function AdminDashboard() {
   const facultyActivityMap = new Map<string, { id: string; name: string; exams: number }>();
   for (const cls of allClasses) {
     const fac = cls.faculty;
-    const entry = facultyActivityMap.get(fac.id) ?? { id: fac.id, name: fac.lastName, exams: 0 };
+    const entry = facultyActivityMap.get(fac.id) ?? { id: fac.id, name: `${fac.firstName} ${fac.lastName}`, exams: 0 };
     entry.exams += cls._count.exams;
     facultyActivityMap.set(fac.id, entry);
   }
