@@ -52,28 +52,6 @@ export function QuestionsEditor({
     return Array.from({ length: totalItems }, (_, i) => byNum.get(i + 1) ?? blankQuestion(i + 1));
   });
 
-  // ── Answer dropdown ────────────────────────────────────────────
-  const [openDropdown, setOpenDropdown] = useState<number | null>(null);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (openDropdown === null) return;
-    function onMouseDown(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setOpenDropdown(null);
-      }
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpenDropdown(null);
-    }
-    document.addEventListener("mousedown", onMouseDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onMouseDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [openDropdown]);
-
   // ── Row overflow menu ──────────────────────────────────────────
   const [menuFor, setMenuFor] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -162,6 +140,11 @@ export function QuestionsEditor({
   function update(globalIdx: number, patch: Partial<Q>) {
     setDirty(true);
     setRows((rs) => rs.map((r, i) => (i === globalIdx ? { ...r, ...patch } : r)));
+  }
+
+  function cycleAnswer(globalIdx: number, current: Choice) {
+    const next = CHOICES[(CHOICES.indexOf(current) + 1) % CHOICES.length];
+    update(globalIdx, { correctChoice: next });
   }
 
   function duplicateRow(num: number) {
@@ -453,46 +436,21 @@ export function QuestionsEditor({
                   className="flex-1 min-w-0 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700 cursor-text"
                 />
 
-                {/* Answer column — compact dropdown */}
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                {/* Answer column — click-to-cycle */}
+                <div onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
                     disabled={readOnly}
-                    onClick={() => setOpenDropdown(openDropdown === globalIdx ? null : globalIdx)}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-bold transition-colors disabled:cursor-default ${
+                    onClick={() => cycleAnswer(globalIdx, q.correctChoice)}
+                    title={readOnly ? undefined : "Click to cycle answer"}
+                    className={`inline-flex items-center justify-center w-8 h-6 rounded text-[11px] font-bold transition-colors disabled:cursor-default ${
                       hasContent
-                        ? "bg-indigo-600 text-white hover:bg-indigo-700"
-                        : "bg-slate-100 text-slate-300"
+                        ? "bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
+                        : "bg-slate-100 text-slate-300 cursor-default"
                     }`}
                   >
                     {hasContent ? q.correctChoice : "—"}
-                    {!readOnly && hasContent && (
-                      <svg className="w-2 h-2 shrink-0" fill="none" viewBox="0 0 8 5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}>
-                        <path d="M1 1l3 3 3-3" />
-                      </svg>
-                    )}
                   </button>
-                  {openDropdown === globalIdx && (
-                    <div
-                      ref={dropdownRef}
-                      className="absolute left-0 top-full mt-0.5 z-20 bg-white rounded-lg shadow-dropdown border border-slate-100 py-1 min-w-[40px]"
-                    >
-                      {CHOICES.map((c) => (
-                        <button
-                          key={c}
-                          type="button"
-                          onClick={() => { update(globalIdx, { correctChoice: c }); setOpenDropdown(null); }}
-                          className={`flex items-center justify-center w-full h-7 text-[11px] font-bold transition-colors ${
-                            q.correctChoice === c
-                              ? "bg-indigo-600 text-white"
-                              : "text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          {c}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                 </div>
 
                 {/* Topic — quiet at rest, visible on hover/focus */}
