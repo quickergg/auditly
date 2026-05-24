@@ -17,8 +17,9 @@ export function ArchiveButton({ classId }: { classId: string }) {
       router.push("/faculty/classes");
     } catch {
       setError("Archive failed. Try again.");
-      setPending(false);
       setConfirming(false);
+    } finally {
+      setPending(false);
     }
   }
 
@@ -35,7 +36,8 @@ export function ArchiveButton({ classId }: { classId: string }) {
         </button>
         <button
           onClick={() => setConfirming(false)}
-          className="text-xs text-slate-400 hover:text-slate-600 transition-colors"
+          disabled={pending}
+          className="text-xs text-slate-400 hover:text-slate-600 transition-colors disabled:opacity-50"
         >
           Cancel
         </button>

@@ -105,35 +105,36 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                 const enrolledCount = klass.enrollments.length;
                 const qComplete = qCount >= ex.totalItems;
                 return (
-                  <Link
-                    key={ex.id}
-                    href={`/faculty/exams/${ex.id}`}
-                    className="flex items-center justify-between gap-3 flex-wrap py-3 px-1 -mx-1 rounded-lg hover:bg-slate-50 transition-colors group"
-                  >
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-medium group-hover:text-indigo-700 transition-colors">
-                          {ex.title}
-                        </span>
-                        <Badge variant={statusVariant[ex.status as ExamStatus]}>
-                          {ex.status}
-                        </Badge>
+                  <li key={ex.id} className="list-none">
+                    <Link
+                      href={`/faculty/exams/${ex.id}`}
+                      className="flex items-center justify-between gap-3 flex-wrap py-3 px-1 -mx-1 rounded-lg hover:bg-slate-50 transition-colors group"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-medium group-hover:text-indigo-700 transition-colors">
+                            {ex.title}
+                          </span>
+                          <Badge variant={statusVariant[ex.status as ExamStatus] ?? "draft"}>
+                            {ex.status}
+                          </Badge>
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                          <span>{ex.totalItems} items · pass {ex.passingPercent}%</span>
+                          <span className={qComplete ? "text-green-700" : "text-amber-600"}>
+                            {qCount}/{ex.totalItems} questions
+                          </span>
+                          {enrolledCount > 0 && (
+                            <span className="text-slate-400">{scoredCount}/{enrolledCount} scored</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                        <span>{ex.totalItems} items · pass {ex.passingPercent}%</span>
-                        <span className={qComplete ? "text-green-700" : "text-amber-600"}>
-                          {qCount}/{ex.totalItems} questions
-                        </span>
-                        {enrolledCount > 0 && (
-                          <span className="text-slate-400">{scoredCount}/{enrolledCount} scored</span>
-                        )}
-                      </div>
-                    </div>
-                    <svg className="w-4 h-4 text-slate-300 group-hover:text-indigo-400 transition-colors shrink-0"
-                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </Link>
+                      <svg className="w-4 h-4 text-slate-300 group-hover:text-indigo-400 transition-colors shrink-0"
+                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                      </svg>
+                    </Link>
+                  </li>
                 );
               })}
             </ul>
