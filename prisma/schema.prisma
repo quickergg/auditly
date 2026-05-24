@@ -12,11 +12,11 @@ datasource db {
 }
 
 model User {
-  id            String   @id @default(cuid())
-  email         String   @unique
-  passwordHash  String
-  role          String   // "ADMIN" | "FACULTY" | "STUDENT"
-  createdAt     DateTime @default(now())
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String // "ADMIN" | "FACULTY" | "STUDENT"
+  createdAt    DateTime @default(now())
 
   faculty       FacultyProfile?
   student       StudentProfile?
@@ -24,25 +24,25 @@ model User {
 }
 
 model FacultyProfile {
-  id         String  @id @default(cuid())
-  userId     String  @unique
-  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         String @id @default(cuid())
+  userId     String @unique
+  user       User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   firstName  String
   lastName   String
-  employeeId String  @unique
+  employeeId String @unique
 
   classes         Class[]
-  enteredAttempts ExamAttempt[]    @relation("enteredBy")
+  enteredAttempts ExamAttempt[]     @relation("enteredBy")
   feedbacks       AttemptFeedback[]
 }
 
 model StudentProfile {
-  id            String  @id @default(cuid())
-  userId        String  @unique
-  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String @id @default(cuid())
+  userId        String @unique
+  user          User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   firstName     String
   lastName      String
-  studentNumber String  @unique
+  studentNumber String @unique
   yearLevel     Int
 
   enrollments ClassEnrollment[]
@@ -67,6 +67,7 @@ model Class {
   academicYearId String
   academicYear   AcademicYear   @relation(fields: [academicYearId], references: [id])
   createdAt      DateTime       @default(now())
+  archivedAt     DateTime?
 
   enrollments ClassEnrollment[]
   exams       Exam[]
@@ -111,7 +112,7 @@ model Question {
   choiceC       String
   choiceD       String
   choiceE       String
-  correctChoice String  // "A" | "B" | "C" | "D" | "E"
+  correctChoice String // "A" | "B" | "C" | "D" | "E"
   topic         String?
 
   attemptAnswers AttemptAnswer[]
@@ -146,7 +147,7 @@ model AttemptAnswer {
   attempt    ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   questionId String
   question   Question    @relation(fields: [questionId], references: [id])
-  chosen     String?     // "A" | "B" | "C" | "D" | "E" | null
+  chosen     String? // "A" | "B" | "C" | "D" | "E" | null
   isCorrect  Boolean     @default(false)
 
   @@unique([attemptId, questionId])
