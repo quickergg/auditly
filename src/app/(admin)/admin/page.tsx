@@ -3,6 +3,14 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
+
+type ExamStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
+const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
+  DRAFT: "draft",
+  PUBLISHED: "published",
+  CLOSED: "closed",
+};
 
 export default async function AdminDashboard() {
   const user = await getCurrentUser();
@@ -27,9 +35,9 @@ export default async function AdminDashboard() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold">Admin Dashboard</h1>
+        <h1 className="page-title">Admin Dashboard</h1>
         {activeYear && (
-          <p className="text-sm text-slate-500">Active year: {activeYear.label}</p>
+          <p className="body-text">Active year: {activeYear.label}</p>
         )}
       </div>
 
@@ -72,10 +80,10 @@ export default async function AdminDashboard() {
             <h2 className="font-medium">Quick Links</h2>
           </CardHeader>
           <CardBody className="space-y-2 text-sm">
-            <Link href="/admin/users" className="block text-blue-600 hover:underline">
+            <Link href="/admin/users" className="block text-indigo-600 hover:text-indigo-700 hover:underline transition-colors">
               → Manage users (faculty &amp; students)
             </Link>
-            <Link href="/admin/academic-years" className="block text-blue-600 hover:underline">
+            <Link href="/admin/academic-years" className="block text-indigo-600 hover:text-indigo-700 hover:underline transition-colors">
               → Manage academic years
             </Link>
           </CardBody>
@@ -98,17 +106,9 @@ export default async function AdminDashboard() {
                         {e.class.code} · {e.class.faculty.lastName}
                       </p>
                     </div>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full ${
-                        e.status === "PUBLISHED"
-                          ? "bg-green-100 text-green-800"
-                          : e.status === "CLOSED"
-                          ? "bg-slate-100 text-slate-600"
-                          : "bg-yellow-100 text-yellow-800"
-                      }`}
-                    >
+                    <Badge variant={statusVariant[e.status as ExamStatus]}>
                       {e.status}
-                    </span>
+                    </Badge>
                   </div>
                 ))}
               </div>
