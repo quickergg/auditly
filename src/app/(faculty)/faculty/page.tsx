@@ -77,7 +77,7 @@ export default async function FacultyDashboard() {
     }),
     // Recent submissions
     prisma.examAttempt.findMany({
-      where: { status: "SUBMITTED", exam: { class: { facultyId } } },
+      where: { status: "SUBMITTED", exam: { class: { facultyId } }, enteredAt: { not: null } },
       orderBy: { enteredAt: "desc" },
       take: 5,
       select: {
@@ -97,14 +97,16 @@ export default async function FacultyDashboard() {
   ]);
 
   // Avg score and pass rate
-  const totalSubmitted = submittedAttempts.length;
+  const submittedAttemptsAll = submittedAttempts;
+  const scoredAttempts = submittedAttemptsAll.filter((a) => a.percent != null);
   const avgPercent =
-    totalSubmitted > 0
-      ? submittedAttempts.reduce((s, a) => s + (a.percent ?? 0), 0) / totalSubmitted
+    scoredAttempts.length > 0
+      ? scoredAttempts.reduce((s, a) => s + a.percent!, 0) / scoredAttempts.length
       : null;
+  const gradedAttempts = submittedAttemptsAll.filter((a) => a.passed !== null);
   const passRate =
-    totalSubmitted > 0
-      ? (submittedAttempts.filter((a) => a.passed).length / totalSubmitted) * 100
+    gradedAttempts.length > 0
+      ? (gradedAttempts.filter((a) => a.passed === true).length / gradedAttempts.length) * 100
       : null;
 
   // Cross-exam topic weakness aggregation (rule-based, no AI)
@@ -269,8 +271,8 @@ export default async function FacultyDashboard() {
                     <span className="text-xs font-medium tabular-nums">
                       {a.percent != null ? `${Math.round(a.percent)}%` : "—"}
                     </span>
-                    <Badge variant={a.passed ? "success" : "danger"}>
-                      {a.passed ? "Passed" : "Failed"}
+                    <Badge variant={a.passed === true ? "success" : a.passed === false ? "danger" : "default"}>
+                      {a.passed === true ? "Passed" : a.passed === false ? "Failed" : "—"}
                     </Badge>
                     <span className="text-xs text-slate-400">
                       {a.enteredAt ? relativeTime(a.enteredAt) : "—"}
