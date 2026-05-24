@@ -7,6 +7,7 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { AddStudentModal } from "./AddStudentModal";
+import { ArchiveButton } from "./ArchiveButton";
 
 type ExamStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
 const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
@@ -46,9 +47,12 @@ export default async function ClassDetail({ params }: { params: { classId: strin
         <span className="text-slate-600 font-medium">{klass.name}</span>
       </div>
 
-      <div>
-        <h1 className="page-title">{klass.name}</h1>
-        <p className="body-text mt-1">{klass.code} · {klass.academicYear.label}</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="page-title">{klass.name}</h1>
+          <p className="body-text mt-1">{klass.code} · {klass.academicYear.label}</p>
+        </div>
+        <ArchiveButton classId={klass.id} />
       </div>
 
       <Card>
@@ -101,12 +105,16 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                 const enrolledCount = klass.enrollments.length;
                 const qComplete = qCount >= ex.totalItems;
                 return (
-                  <li key={ex.id} className="py-3 flex items-center justify-between gap-3 flex-wrap">
+                  <Link
+                    key={ex.id}
+                    href={`/faculty/exams/${ex.id}`}
+                    className="flex items-center justify-between gap-3 flex-wrap py-3 px-1 -mx-1 rounded-lg hover:bg-slate-50 transition-colors group"
+                  >
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <Link href={`/faculty/exams/${ex.id}`} className="font-medium hover:underline">
+                        <span className="font-medium group-hover:text-indigo-700 transition-colors">
                           {ex.title}
-                        </Link>
+                        </span>
                         <Badge variant={statusVariant[ex.status as ExamStatus]}>
                           {ex.status}
                         </Badge>
@@ -121,7 +129,11 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                         )}
                       </div>
                     </div>
-                  </li>
+                    <svg className="w-4 h-4 text-slate-300 group-hover:text-indigo-400 transition-colors shrink-0"
+                      fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
+                  </Link>
                 );
               })}
             </ul>
