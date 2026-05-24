@@ -160,10 +160,19 @@ export function RosterTable({
                 {/* Row header */}
                 <div
                   className={`flex items-center gap-3 px-4 py-3 transition-colors ${
+                    canEncode || scored ? "cursor-pointer" : ""
+                  } ${
                     isExpanded
                       ? "bg-blue-50"
-                      : "bg-white hover:bg-slate-50"
+                      : canEncode || scored
+                      ? "bg-white hover:bg-slate-50"
+                      : "bg-white"
                   }`}
+                  onClick={() => {
+                    if (canEncode || scored) {
+                      setExpandedId(isExpanded ? null : r.studentId);
+                    }
+                  }}
                 >
                   {/* Left: student info */}
                   <div className="flex-1 min-w-0 flex items-center gap-3 flex-wrap">
