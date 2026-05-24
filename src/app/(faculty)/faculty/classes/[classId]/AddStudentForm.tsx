@@ -83,14 +83,13 @@ export function AddStudentForm({
       {/* Row 1: Student Number + Year Level */}
       <div>
         <Label htmlFor="sn">Student #</Label>
-        <input
+        <Input
           ref={snRef}
           id="sn"
           value={form.studentNumber}
           onChange={handleStudentNumber}
           required
           placeholder="2025-12345-LQ-0"
-          className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-3 py-1 text-sm shadow-xs transition-colors placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-slate-400 disabled:cursor-not-allowed disabled:opacity-50"
         />
         <p className="mt-1 text-xs text-slate-400">Format: 2025-12345-LQ-0</p>
       </div>
