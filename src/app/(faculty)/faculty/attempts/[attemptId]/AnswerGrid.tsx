@@ -200,7 +200,7 @@ export function AnswerGrid({
                   } else if (state === "incorrect") {
                     bubbleClass += ` ${lc.bg} ${lc.text} border-transparent ring-2 ring-red-500`;
                   } else if (state === "missed") {
-                    bubbleClass += ` ${lc.bgLight} ${lc.textLight} border-transparent ring-2 ring-green-400 ring-dashed`;
+                    bubbleClass += ` ${lc.bgLight} ${lc.textLight} border-2 border-dashed border-green-400`;
                   } else {
                     // blank — unselected, not correct
                     bubbleClass += " bg-white border-slate-200 text-slate-300";
@@ -224,9 +224,9 @@ export function AnswerGrid({
                     >
                       {c}
                     </button>
-                    {state === "incorrect" && (
-                      <span className="text-[9px] text-slate-500 mt-0.5">→ {correct}</span>
-                    )}
+                    <span className={`text-[9px] text-slate-500 mt-0.5 ${state === "incorrect" ? "visible" : "invisible"}`}>
+                      → {correct ?? ""}
+                    </span>
                   </div>
                 );
               })}
