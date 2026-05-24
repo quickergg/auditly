@@ -63,10 +63,10 @@ export default async function AdminDashboard() {
   ]);
 
   // Faculty activity: aggregate exam count per faculty member across all their classes
-  const facultyActivityMap = new Map<string, { name: string; exams: number }>();
+  const facultyActivityMap = new Map<string, { id: string; name: string; exams: number }>();
   for (const cls of allClasses) {
     const fac = cls.faculty;
-    const entry = facultyActivityMap.get(fac.id) ?? { name: fac.lastName, exams: 0 };
+    const entry = facultyActivityMap.get(fac.id) ?? { id: fac.id, name: fac.lastName, exams: 0 };
     entry.exams += cls._count.exams;
     facultyActivityMap.set(fac.id, entry);
   }
@@ -171,7 +171,7 @@ export default async function AdminDashboard() {
               <div className="space-y-2">
                 {facultyActivity.map((f) => (
                   <div
-                    key={f.name}
+                    key={f.id}
                     className="flex items-center justify-between text-sm"
                   >
                     <span className="text-slate-700">{f.name}</span>
