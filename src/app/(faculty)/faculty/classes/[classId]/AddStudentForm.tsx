@@ -108,10 +108,10 @@ export function AddStudentForm({
         <Input id="ln" value={form.lastName} onChange={set("lastName")} required />
       </div>
 
-      {/* Row 3: Email (optional) — full width */}
+      {/* Row 3: Email — full width */}
       <div className="col-span-2">
-        <Label htmlFor="em">Email (optional)</Label>
-        <Input id="em" type="email" value={form.email} onChange={set("email")} />
+        <Label htmlFor="em">Email</Label>
+        <Input id="em" type="email" value={form.email} onChange={set("email")} required />
       </div>
 
       {/* Row 4: Password — full width */}
