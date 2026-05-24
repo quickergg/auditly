@@ -10,18 +10,21 @@ export function ActivateYearButton({ yearId }: { yearId: string }) {
   async function activate() {
     setPending(true);
     setError(null);
-    const res = await fetch(`/api/academic-years/${yearId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: true }),
-    });
-    setPending(false);
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setError(d.error ?? "Failed to activate.");
-      return;
+    try {
+      const res = await fetch(`/api/academic-years/${yearId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: true }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setError(d.error ?? "Failed to activate.");
+        return;
+      }
+      router.refresh();
+    } finally {
+      setPending(false);
     }
-    router.refresh();
   }
 
   return (

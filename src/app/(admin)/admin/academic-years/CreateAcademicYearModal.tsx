@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/Label";
 
 export function CreateAcademicYearModal() {
   const router = useRouter();
+  const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [open, setOpen] = useState(false);
   const [successLabel, setSuccessLabel] = useState<string | null>(null);
   const [label, setLabel] = useState("");
@@ -19,7 +20,7 @@ export function CreateAcademicYearModal() {
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") handleClose();
     }
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
@@ -27,7 +28,13 @@ export function CreateAcademicYearModal() {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  function handleClose() {
+    if (successTimer.current) clearTimeout(successTimer.current);
+    setOpen(false);
+  }
 
   function handleOpen() {
     setLabel(""); setStartsOn(""); setEndsOn(""); setIsActive(false);
@@ -39,24 +46,27 @@ export function CreateAcademicYearModal() {
     e.preventDefault();
     setPending(true);
     setError(null);
-    const res = await fetch("/api/academic-years", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label, startsOn, endsOn, isActive }),
-    });
-    setPending(false);
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setError(d.error ?? "Failed to create academic year.");
-      return;
+    try {
+      const res = await fetch("/api/academic-years", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label, startsOn, endsOn, isActive }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setError(d.error ?? "Failed to create academic year.");
+        return;
+      }
+      const d = await res.json();
+      setSuccessLabel(d.academicYear.label);
+      successTimer.current = setTimeout(() => {
+        setSuccessLabel(null);
+        setOpen(false);
+        router.refresh();
+      }, 1500);
+    } finally {
+      setPending(false);
     }
-    const d = await res.json();
-    setSuccessLabel(d.academicYear.label);
-    setTimeout(() => {
-      setSuccessLabel(null);
-      setOpen(false);
-      router.refresh();
-    }, 1500);
   }
 
   return (
@@ -75,14 +85,14 @@ export function CreateAcademicYearModal() {
       {open && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[1px] px-4"
-          onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
+          onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
         >
           <div className="w-full max-w-md bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
               <h2 className="text-sm font-semibold text-slate-900">Create Academic Year</h2>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={handleClose}
                 className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
                 aria-label="Close"
               >
