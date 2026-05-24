@@ -1,132 +1,287 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
+import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 
+function relativeTime(date: Date): string {
+  const diff = Date.now() - date.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  return `${Math.floor(hrs / 24)}d ago`;
+}
+
+function topicVariant(pct: number): "danger" | "warning" | "success" {
+  if (pct < 60) return "danger";
+  if (pct < 75) return "warning";
+  return "success";
+}
+
 export default async function FacultyDashboard() {
-  const user = (await getCurrentUser())!;
+  const user = await getCurrentUser();
+  if (!user || !user.facultyId) redirect("/login");
 
-  // Aggregate stats from all classes belonging to this faculty
-  const classes = await prisma.class.findMany({
-    where: { facultyId: user.facultyId },
-    include: { _count: { select: { enrollments: true, exams: true } } },
-  });
+  const facultyId = user.facultyId;
 
-  const totalClasses  = classes.length;
-  const totalStudents = classes.reduce((s, c) => s + c._count.enrollments, 0);
-  const totalExams    = classes.reduce((s, c) => s + c._count.exams, 0);
+  const [
+    classCount,
+    examCount,
+    pendingCount,
+    submittedAttempts,
+    needsAttentionExams,
+    rawAnswers,
+    recentSubmissions,
+  ] = await Promise.all([
+    prisma.class.count({ where: { facultyId } }),
+    prisma.exam.count({ where: { class: { facultyId } } }),
+    prisma.examAttempt.count({
+      where: { status: "IN_PROGRESS", exam: { class: { facultyId } } },
+    }),
+    // Avg score + pass rate source data
+    prisma.examAttempt.findMany({
+      where: { status: "SUBMITTED", exam: { class: { facultyId } } },
+      select: { percent: true, passed: true },
+    }),
+    // Needs attention: drafts OR exams with 0 questions (across all statuses)
+    prisma.exam.findMany({
+      where: {
+        class: { facultyId },
+        OR: [{ status: "DRAFT" }, { questions: { none: {} } }],
+      },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        class: { select: { code: true } },
+        _count: { select: { questions: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    // Topic weakness: AttemptAnswers for submitted attempts, scoped to this faculty.
+    // NOTE: question.correctChoice is NOT selected — only isCorrect is used.
+    prisma.attemptAnswer.findMany({
+      where: {
+        attempt: {
+          status: "SUBMITTED",
+          exam: { class: { facultyId } },
+        },
+        question: { topic: { not: null } },
+      },
+      select: {
+        isCorrect: true,
+        question: { select: { topic: true } },
+      },
+    }),
+    // Recent submissions
+    prisma.examAttempt.findMany({
+      where: { status: "SUBMITTED", exam: { class: { facultyId } } },
+      orderBy: { enteredAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        percent: true,
+        passed: true,
+        enteredAt: true,
+        student: { select: { firstName: true, lastName: true } },
+        exam: {
+          select: {
+            title: true,
+            class: { select: { code: true } },
+          },
+        },
+      },
+    }),
+  ]);
 
-  const activeExamCount = await prisma.exam.count({
-    where: { class: { facultyId: user.facultyId }, status: "PUBLISHED" },
-  });
+  // Avg score and pass rate
+  const totalSubmitted = submittedAttempts.length;
+  const avgPercent =
+    totalSubmitted > 0
+      ? submittedAttempts.reduce((s, a) => s + (a.percent ?? 0), 0) / totalSubmitted
+      : null;
+  const passRate =
+    totalSubmitted > 0
+      ? (submittedAttempts.filter((a) => a.passed).length / totalSubmitted) * 100
+      : null;
 
-  // Most recent 6 exams across all classes
-  const recentExams = await prisma.exam.findMany({
-    where: { class: { facultyId: user.facultyId } },
-    include: {
-      class: true,
-      _count: { select: { attempts: { where: { status: "SUBMITTED" } } } },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 6,
-  });
-
-  const stats = [
-    { label: "Classes",      value: totalClasses,    href: "/faculty/classes" },
-    { label: "Students",     value: totalStudents,   href: "/faculty/classes" },
-    { label: "Exams",        value: totalExams,      href: "/faculty/classes" },
-    { label: "Active Exams", value: activeExamCount, href: "/faculty/classes" },
-  ];
-
-  const statusVariant = (s: string) =>
-    s === "PUBLISHED" ? "published" : s === "CLOSED" ? "closed" : "draft";
+  // Cross-exam topic weakness aggregation (rule-based, no AI)
+  // Only uses AttemptAnswer.isCorrect — correctChoice is never fetched
+  const topicMap = new Map<string, { correct: number; total: number }>();
+  for (const ans of rawAnswers) {
+    const topic = ans.question.topic;
+    if (!topic) continue;
+    const entry = topicMap.get(topic) ?? { correct: 0, total: 0 };
+    entry.total += 1;
+    if (ans.isCorrect) entry.correct += 1;
+    topicMap.set(topic, entry);
+  }
+  const topicWeakness = Array.from(topicMap.entries())
+    .map(([topic, { correct, total }]) => ({
+      topic,
+      percent: total > 0 ? (correct / total) * 100 : 0,
+    }))
+    .sort((a, b) => a.percent - b.percent)
+    .slice(0, 5);
 
   return (
-    <div className="space-y-8">
-      {/* Page header */}
+    <div className="space-y-5">
       <div>
         <h1 className="page-title">Dashboard</h1>
-        <p className="body-text mt-1">Overview of your classes and examinations.</p>
+        <p className="body-text">Overview of your classes and examinations.</p>
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {stats.map((s) => (
-          <Link key={s.label} href={s.href} className="group block">
-            <div className="rounded-xl bg-white shadow-card p-5 hover:shadow-card-hover transition-shadow">
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">
-                {s.label}
-              </p>
-              <p className="text-3xl font-bold tabular-nums text-slate-900 group-hover:text-indigo-700 transition-colors">
-                {s.value}
-              </p>
-            </div>
-          </Link>
-        ))}
-      </div>
-
-      {/* Recent exams */}
-      {recentExams.length > 0 ? (
-        <div className="rounded-xl bg-white shadow-card overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-700">Recent Exams</h2>
-            <Link
-              href="/faculty/classes"
-              className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+      {/* Row 1: 5 stat cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <Card>
+          <CardBody>
+            <div className="text-xs text-slate-500">Classes</div>
+            <div className="text-2xl font-bold">{classCount}</div>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardBody>
+            <div className="text-xs text-slate-500">Exams</div>
+            <div className="text-2xl font-bold">{examCount}</div>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardBody>
+            <div className="text-xs text-slate-500">Pending Scoring</div>
+            <div
+              className={`text-2xl font-bold ${
+                pendingCount > 0 ? "text-amber-600" : ""
+              }`}
             >
-              All classes →
-            </Link>
-          </div>
-          <ul className="divide-y divide-slate-50">
-            {recentExams.map((ex) => (
-              <li key={ex.id}>
-                <Link
-                  href={`/faculty/exams/${ex.id}`}
-                  className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50 transition-colors group"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-900 group-hover:text-indigo-700 transition-colors truncate">
-                      {ex.title}
-                    </p>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {ex.class.name} · {ex.totalItems} items
-                    </p>
+              {pendingCount}
+            </div>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardBody>
+            <div className="text-xs text-slate-500">Avg Score</div>
+            <div className="text-2xl font-bold">
+              {avgPercent != null ? `${Math.round(avgPercent)}%` : "—"}
+            </div>
+          </CardBody>
+        </Card>
+        <Card>
+          <CardBody>
+            <div className="text-xs text-slate-500">Pass Rate</div>
+            <div className="text-2xl font-bold">
+              {passRate != null ? `${Math.round(passRate)}%` : "—"}
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Row 2: Needs Attention + Topic Weakness */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <Card>
+          <CardHeader>
+            <h2 className="font-medium">Needs Attention</h2>
+          </CardHeader>
+          <CardBody>
+            {needsAttentionExams.length === 0 ? (
+              <p className="text-sm text-slate-400">
+                All exams are published and have questions.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {needsAttentionExams.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="flex items-center justify-between text-sm"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium truncate">{ex.title}</p>
+                      <p className="text-xs text-slate-400">{ex.class.code}</p>
+                    </div>
+                    <div className="shrink-0 ml-3 flex gap-1">
+                      {ex._count.questions === 0 && (
+                        <Badge variant="danger">0 questions</Badge>
+                      )}
+                      {ex.status === "DRAFT" && ex._count.questions > 0 && (
+                        <Badge variant="draft">Draft</Badge>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0 ml-3">
-                    <span className="text-xs text-slate-400 hidden sm:block">
-                      {ex._count.attempts} scored
-                    </span>
-                    <Badge variant={statusVariant(ex.status) as "draft" | "published" | "closed"}>
-                      {ex.status}
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <h2 className="font-medium">Topic Weakness</h2>
+          </CardHeader>
+          <CardBody>
+            {topicWeakness.length === 0 ? (
+              <p className="text-sm text-slate-400">
+                No topic data yet. Topics appear after students submit attempts.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {topicWeakness.map(({ topic, percent }) => (
+                  <div
+                    key={topic}
+                    className="flex items-center justify-between text-sm"
+                  >
+                    <span className="text-slate-700 truncate mr-2">{topic}</span>
+                    <Badge variant={topicVariant(percent)}>
+                      {Math.round(percent)}%
                     </Badge>
                   </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        /* Empty state */
-        <div className="rounded-xl bg-white shadow-card px-8 py-16 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50">
-            <svg className="h-6 w-6 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-            </svg>
-          </div>
-          <p className="text-sm font-semibold text-slate-700 mb-1">No exams yet</p>
-          <p className="text-sm text-slate-400 mb-4">Create a class and start building exams.</p>
-          <Link
-            href="/faculty/classes"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
-          >
-            Go to My Classes
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-            </svg>
-          </Link>
-        </div>
-      )}
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </div>
+
+      {/* Row 3: Recent Submissions (full width) */}
+      <Card>
+        <CardHeader>
+          <h2 className="font-medium">Recent Submissions</h2>
+        </CardHeader>
+        <CardBody>
+          {recentSubmissions.length === 0 ? (
+            <p className="text-sm text-slate-400">No submissions yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {recentSubmissions.map((a) => (
+                <div
+                  key={a.id}
+                  className="flex items-center justify-between text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">
+                      {a.student.lastName}, {a.student.firstName}
+                    </p>
+                    <p className="text-xs text-slate-400 truncate">
+                      {a.exam.class.code} · {a.exam.title}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0 ml-3 flex items-center gap-2">
+                    <span className="text-xs font-medium tabular-nums">
+                      {a.percent != null ? `${Math.round(a.percent)}%` : "—"}
+                    </span>
+                    <Badge variant={a.passed ? "success" : "danger"}>
+                      {a.passed ? "Passed" : "Failed"}
+                    </Badge>
+                    <span className="text-xs text-slate-400">
+                      {a.enteredAt ? relativeTime(a.enteredAt) : "—"}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardBody>
+      </Card>
     </div>
   );
 }
