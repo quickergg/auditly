@@ -151,7 +151,7 @@ export default async function FacultyDashboard() {
         </Card>
         <Card>
           <CardBody>
-            <div className="text-xs text-slate-500">Pending Scoring</div>
+            <div className="text-xs text-slate-500">In Progress</div>
             <div
               className={`text-2xl font-bold ${
                 pendingCount > 0 ? "text-amber-600" : ""
