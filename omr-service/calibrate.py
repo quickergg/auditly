@@ -8,7 +8,6 @@ adjust constants.py until all circles land inside their bubbles.
 """
 import sys
 import cv2
-import numpy as np
 from constants import (
     CANONICAL_W, CANONICAL_H,
     GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X,
@@ -38,7 +37,7 @@ def main():
         x1, y1, x2, y2 = zone
         cv2.rectangle(warped, (x1, y1), (x2, y2), (0, 200, 0), 3)
 
-    # Draw bubble sampling circles (blue)
+    # Draw bubble sampling circles (orange)
     for col_idx, col_xs in enumerate(COLUMN_CHOICE_X):
         for row_idx in range(25):
             q_num = col_idx * 25 + row_idx + 1
