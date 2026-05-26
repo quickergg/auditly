@@ -1,3 +1,4 @@
+import os
 import cv2
 import numpy as np
 import pytesseract
@@ -6,7 +7,10 @@ from constants import (
     PSM_SINGLE_LINE, STUDENT_NO_WHITELIST,
 )
 
-pytesseract.pytesseract.tesseract_cmd = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+# Allow overriding via environment variable for Linux/macOS dev and CI environments.
+# Falls back to the Windows installation path used in production.
+_TESSERACT_DEFAULT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+pytesseract.pytesseract.tesseract_cmd = os.environ.get("TESSERACT_CMD", _TESSERACT_DEFAULT)
 
 
 def _crop_zone(img: np.ndarray, zone: tuple) -> np.ndarray:

@@ -60,8 +60,9 @@ CONFIDENCE_ERROR_THRESHOLD = 0.50
 # Pytesseract page segmentation mode for single-line zones
 PSM_SINGLE_LINE = "--psm 7"
 
-# Allowed characters for student number OCR (digits + hyphen)
-STUDENT_NO_WHITELIST = "-c tessedit_char_whitelist=0123456789-"
+# Allowed characters for student number OCR.
+# Format: YYYY-XXXXX-LQ-0 — digits, hyphens, and the two letter codes (A-Z).
+STUDENT_NO_WHITELIST = "-c tessedit_char_whitelist=0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 # Choices in order
 CHOICES = ["A", "B", "C", "D", "E"]
