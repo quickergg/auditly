@@ -17,6 +17,11 @@ CANONICAL_H = 3300
 FIDUCIAL_MIN_AREA = 3000   # px² in original (pre-warp) image
 FIDUCIAL_MAX_AREA = 25000  # px²
 
+# Grayscale threshold for binarization: pixels darker than this are treated
+# as black (fiducials, text, bubbles). 60 keeps us well clear of grey ink
+# while capturing pure-black corner squares at any typical scan exposure.
+BINARIZE_THRESHOLD = 60
+
 # ── OCR zones (x1, y1, x2, y2) in canonical image ──────────────────
 # Name box — wide left field
 OCR_NAME_ZONE     = (55,  155, 1380, 230)

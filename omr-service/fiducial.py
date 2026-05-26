@@ -1,17 +1,31 @@
 import cv2
 import numpy as np
-from constants import CANONICAL_W, CANONICAL_H, FIDUCIAL_MIN_AREA, FIDUCIAL_MAX_AREA
+from constants import (
+    CANONICAL_W, CANONICAL_H,
+    FIDUCIAL_MIN_AREA, FIDUCIAL_MAX_AREA,
+    BINARIZE_THRESHOLD,
+)
 
 
 def _corner_centroid(binary: np.ndarray, x1: int, y1: int, x2: int, y2: int):
-    """Return centroid of dark pixels in a corner patch, or None if too few."""
+    """Return centroid of dark pixels in a corner patch, or None if too few.
+
+    The 50-pixel floor is a sanity check: even a tiny clipped fiducial should
+    contribute at least a small dark blob. Contours that pass the area filter
+    will have orders of magnitude more dark pixels.
+    """
     roi = binary[y1:y2, x1:x2]
     ys, xs = np.where(roi > 0)
-    if len(xs) < 50:  # need at least 50 dark pixels to be a fiducial
+    if len(xs) < 50:
         return None
     cx = int(np.mean(xs)) + x1
     cy = int(np.mean(ys)) + y1
     return (cx, cy)
+
+
+def _points_to_corners(pts: list[tuple[int, int]]) -> list[np.ndarray]:
+    """Convert a [tl, tr, br, bl] list of (x, y) tuples to float32 arrays."""
+    return [np.array(pt, dtype=np.float32) for pt in pts]
 
 
 def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
@@ -28,16 +42,15 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
          in 15% corner regions, to handle fiducials clipped at the edge.
     """
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    # Threshold: pixels darker than 60 -> black (fiducials + text + bubbles)
-    _, binary = cv2.threshold(gray, 60, 255, cv2.THRESH_BINARY_INV)
+    _, binary = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
 
     h, w = img.shape[:2]
 
     # ── Primary: contour-based detection ────────────────────────────────
     contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
-    # Scale area thresholds relative to image size vs canonical 2550x3300
-    scale = (h * w) / (2550 * 3300)
+    # Scale area thresholds relative to input image size vs canonical dimensions
+    scale = (h * w) / (CANONICAL_W * CANONICAL_H)
     min_area = FIDUCIAL_MIN_AREA * scale
     max_area = FIDUCIAL_MAX_AREA * scale
 
@@ -72,13 +85,7 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
             chosen.append(candidates[best_idx])
             used.add(best_idx)
 
-        tl, tr, br, bl = chosen
-        return [
-            np.array(tl, dtype=np.float32),
-            np.array(tr, dtype=np.float32),
-            np.array(br, dtype=np.float32),
-            np.array(bl, dtype=np.float32),
-        ]
+        return _points_to_corners(chosen)
 
     # ── Fallback: corner-patch centroid search ───────────────────────────
     # Look for dark pixels in each 15% corner region. This handles fiducials
@@ -100,20 +107,18 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
             return None
         chosen.append(pt)
 
-    tl, tr, br, bl = chosen
-    return [
-        np.array(tl, dtype=np.float32),
-        np.array(tr, dtype=np.float32),
-        np.array(br, dtype=np.float32),
-        np.array(bl, dtype=np.float32),
-    ]
+    return _points_to_corners(chosen)
 
 
 def warp_to_canonical(img: np.ndarray, corners: list[np.ndarray]) -> np.ndarray:
     """
     Apply perspective transform so the 4 fiducial corners map to the
     4 corners of a CANONICAL_W x CANONICAL_H canvas.
+
+    Raises ValueError if corners does not contain exactly 4 points.
     """
+    if len(corners) != 4:
+        raise ValueError(f"warp_to_canonical requires exactly 4 corners, got {len(corners)}")
     tl, tr, br, bl = corners
     src = np.array([tl, tr, br, bl], dtype=np.float32)
     dst = np.array([
