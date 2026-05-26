@@ -1,6 +1,4 @@
-﻿import pytest
-
-pytestmark = pytest.mark.asyncio
+import pytest
 
 async def test_health(client):
     response = await client.get("/health")

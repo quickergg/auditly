@@ -1,4 +1,4 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 
 app = FastAPI(title="Auditly OMR Service", version="1.0.0")
 
