@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -33,6 +33,8 @@ const ALLOWED_MIME = new Set([
 ]);
 
 const ALLOWED_EXT = ".jpg, .jpeg, .png, .pdf, .zip";
+
+const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
 function matchStatusConfig(status: string) {
   switch (status) {
@@ -77,12 +79,34 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
   const [sheets, setSheets] = useState<SheetSummary[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  // ── Auto-focus on open ───────────────────────────────────────────────────
+
+  useEffect(() => {
+    const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
+      'button, [href], input, [tabindex]:not([tabindex="-1"])'
+    );
+    firstFocusable?.focus();
+  }, []);
+
+  // ── Escape key handler ───────────────────────────────────────────────────
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && phase !== "uploading") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [phase, onClose]);
 
   // ── File management ──────────────────────────────────────────────────────
 
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const valid = Array.from(list).filter((f) => ALLOWED_MIME.has(f.type));
+    const valid = Array.from(list).filter(
+      (f) => ALLOWED_MIME.has(f.type) && f.size <= MAX_FILE_BYTES
+    );
     setFiles((prev) => {
       const existing = new Set(prev.map((f) => f.name + f.size));
       return [...prev, ...valid.filter((f) => !existing.has(f.name + f.size))];
@@ -170,6 +194,15 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
           }
         }
       }
+
+      // If we exited the stream without receiving a done/error event, transition to error
+      setPhase((current) => {
+        if (current === "uploading") {
+          setErrorMsg("Connection lost — the upload may have partially completed. Check the roster for any saved results.");
+          return "error";
+        }
+        return current;
+      });
     } catch (err) {
       setErrorMsg(String(err));
       setPhase("error");
@@ -194,6 +227,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="omr-modal-title"
@@ -236,6 +270,15 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
 
               {/* Drop zone */}
               <div
+                tabIndex={0}
+                role="button"
+                aria-label="Upload files — click or drag and drop"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
                 onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={(e) => { e.preventDefault(); setIsDragOver(false); addFiles(e.dataTransfer.files); }}
@@ -282,9 +325,9 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                     {files.length} file{files.length !== 1 ? "s" : ""} selected
                   </p>
                   <ul className="space-y-1 max-h-36 overflow-y-auto">
-                    {files.map((f, i) => (
+                    {files.map((f) => (
                       <li
-                        key={i}
+                        key={f.name + f.size}
                         className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200"
                       >
                         <span className="truncate text-slate-700 flex-1">{f.name}</span>
@@ -292,7 +335,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                           {(f.size / 1024).toFixed(0)} KB
                         </span>
                         <button
-                          onClick={() => removeFile(i)}
+                          onClick={() => removeFile(files.indexOf(f))}
                           className="ml-2 text-slate-400 hover:text-red-500 shrink-0 transition-colors"
                           aria-label={`Remove ${f.name}`}
                         >
