@@ -193,6 +193,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
         skipped: Array<{ sheetId: string; reason: string }>;
       };
       setSaveResult({ saved: data.saved, skipped: data.skipped.length });
+      setSelected(new Set());
       router.refresh(); // Update roster scores
     } catch (err) {
       setSaveError(String(err));
@@ -408,6 +409,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
       {/* ── Fix panel (OmrFixPanel) ── */}
       {fixingSheet && (
         <OmrFixPanel
+          key={fixingSheet.id}
           sheet={fixingSheet}
           enrolledStudents={enrolledStudents}
           onSheetUpdated={handleSheetUpdated}
