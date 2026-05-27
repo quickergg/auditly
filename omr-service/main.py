@@ -1,6 +1,8 @@
+# omr-service/main.py
 from fastapi import FastAPI, UploadFile, File
 from typing import Annotated
 from processor import process_image
+from format_utils import expand_upload
 
 app = FastAPI(title="Auditly OMR Service", version="1.0.0")
 
@@ -12,17 +14,22 @@ async def health():
 
 @app.post("/process")
 async def process_sheets(
-    files: Annotated[list[UploadFile], File(description="One or more answer sheet images")]
+    files: Annotated[list[UploadFile], File(description="Images, PDFs, or ZIP archives")]
 ):
     """
-    Process one or more answer sheet images.
+    Process one or more answer sheets.
 
-    Accepts multipart/form-data with field name 'files'.
+    Accepts: JPEG, PNG (single), PDF (one sheet per page), ZIP (images inside).
     Returns: { "sheets": [ SheetResult, ... ] }
     """
-    results = []
+    image_list: list[tuple[str, bytes]] = []
     for upload in files:
-        image_bytes = await upload.read()
-        sheet = process_image(image_bytes)
+        raw = await upload.read()
+        image_list.extend(expand_upload(upload.filename or "upload", raw))
+
+    results = []
+    for name, img_bytes in image_list:
+        sheet = process_image(img_bytes)
         results.append(sheet.to_dict())
+
     return {"sheets": results}
