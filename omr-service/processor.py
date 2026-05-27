@@ -1,13 +1,44 @@
 # omr-service/processor.py
+"""
+Full OMR pipeline: decode → validate → fiducial → warp → OCR → bubbles → answers.
+
+Each stage is logged individually.  Set DEBUG_OMR=1 to save intermediate
+image artifacts to DEBUG_OMR_DIR (default: omr-service/debug_artifacts/).
+"""
+import logging
+import os
+import time
 from dataclasses import dataclass, field
+
 import cv2
 import numpy as np
+
 from fiducial import detect_fiducials, warp_to_canonical
 from bubbles import sample_all_bubbles
 from answers import extract_answers, BubbleIssue
 from ocr import extract_student_number, extract_name
-from constants import CONFIDENCE_ERROR_THRESHOLD
+from constants import (
+    CONFIDENCE_ERROR_THRESHOLD,
+    CANONICAL_W, CANONICAL_H,
+    BINARIZE_THRESHOLD,
+    GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X,
+    BUBBLE_SAMPLE_RADIUS, FILL_THRESHOLD, CHOICES,
+    MIN_IMAGE_DIM, MAX_IMAGE_DIM,
+    EXPECTED_ASPECT, MAX_ASPECT_DEVIATION,
+    MIN_DPI, MAX_DPI,
+)
 
+# ── Logging setup ────────────────────────────────────────────────────────────
+# The root logger is configured by uvicorn; use a child logger so messages
+# flow through without double-printing.
+logger = logging.getLogger("omr.processor")
+
+# ── Debug artifacts ──────────────────────────────────────────────────────────
+DEBUG_OMR = os.environ.get("DEBUG_OMR", "").lower() in ("1", "true", "yes")
+DEBUG_DIR = os.environ.get("DEBUG_OMR_DIR", "debug_artifacts")
+
+
+# ── Result type ──────────────────────────────────────────────────────────────
 
 @dataclass
 class SheetResult:
@@ -17,6 +48,7 @@ class SheetResult:
     answers: dict[str, str | None] = field(default_factory=dict)
     bubble_issues: list[BubbleIssue] = field(default_factory=list)
     processing_error: str | None = None
+    failed_stage: str | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -26,53 +58,201 @@ class SheetResult:
             "answers": self.answers,
             "bubble_issues": [issue.to_dict() for issue in self.bubble_issues],
             "processing_error": self.processing_error,
+            "failed_stage": self.failed_stage,
         }
 
 
-def process_image(image_bytes: bytes) -> SheetResult:
+# ── Internal helpers ─────────────────────────────────────────────────────────
+
+def _save_artifact(name: str, img: np.ndarray, prefix: str = "") -> None:
+    """Write an intermediate image to DEBUG_DIR when DEBUG_OMR is set."""
+    if not DEBUG_OMR:
+        return
+    try:
+        os.makedirs(DEBUG_DIR, exist_ok=True)
+        tag = f"{prefix}_" if prefix else ""
+        path = os.path.join(DEBUG_DIR, f"{tag}{name}.jpg")
+        cv2.imwrite(path, img)
+        logger.info("[artifact] saved %s", path)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[artifact] could not save %s: %s", name, exc)
+
+
+def _draw_bubble_overlay(warped: np.ndarray, matrix: np.ndarray) -> np.ndarray:
+    """Return a copy of *warped* with bubble sampling circles drawn on it."""
+    overlay = warped.copy()
+    for col_idx, col_xs in enumerate(COLUMN_CHOICE_X):
+        for row_idx in range(25):
+            q_idx = col_idx * 25 + row_idx
+            cy = GRID_TOP + row_idx * ROW_PITCH
+            for choice_idx, cx in enumerate(col_xs):
+                fill = float(matrix[q_idx, choice_idx])
+                color = (0, 180, 0) if fill > FILL_THRESHOLD else (0, 120, 220)
+                cv2.circle(overlay, (cx, cy), BUBBLE_SAMPLE_RADIUS, color, 2)
+                if fill > 0.10:
+                    cv2.putText(
+                        overlay, f"{fill:.2f}",
+                        (cx - 22, cy - BUBBLE_SAMPLE_RADIUS - 4),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.35, color, 1,
+                    )
+    return overlay
+
+
+# ── Pre-flight validation ────────────────────────────────────────────────────
+
+def validate_image(img: np.ndarray) -> str | None:
+    """
+    Run fast pre-flight checks before the pipeline.
+
+    Returns an error-code string (e.g. ``"resolution_too_low: 400x600"``)
+    when a check fails, or ``None`` when the image passes all checks.
+    """
+    h, w = img.shape[:2]
+
+    if w < MIN_IMAGE_DIM or h < MIN_IMAGE_DIM:
+        return f"resolution_too_low: {w}x{h} (min {MIN_IMAGE_DIM}px each side)"
+
+    if w > MAX_IMAGE_DIM or h > MAX_IMAGE_DIM:
+        return f"resolution_too_high: {w}x{h} (max {MAX_IMAGE_DIM}px)"
+
+    aspect = w / h
+    deviation = abs(aspect - EXPECTED_ASPECT) / EXPECTED_ASPECT
+    if deviation > MAX_ASPECT_DEVIATION:
+        return (
+            f"aspect_ratio_mismatch: got {aspect:.3f}, "
+            f"expected {EXPECTED_ASPECT:.3f} "
+            f"(tolerance {MAX_ASPECT_DEVIATION:.0%})"
+        )
+
+    est_dpi = min(w / 8.5, h / 11.0)  # conservative estimate for Letter
+    if est_dpi < MIN_DPI:
+        return f"dpi_too_low: estimated {est_dpi:.0f} DPI (min {MIN_DPI})"
+    if est_dpi > MAX_DPI:
+        return f"dpi_too_high: estimated {est_dpi:.0f} DPI (max {MAX_DPI})"
+
+    return None
+
+
+# ── Public entry point ───────────────────────────────────────────────────────
+
+def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
     """
     Full OMR pipeline for one answer sheet image.
 
     Args:
-        image_bytes: raw bytes of any OpenCV-readable image format (JPEG, PNG)
+        image_bytes: raw bytes of any OpenCV-readable image (JPEG, PNG).
+        sheet_id:    optional identifier used as a prefix for debug artifacts.
 
     Returns:
-        SheetResult with all fields populated. If a fatal error occurs,
-        processing_error is set and answers/bubbles are empty — this function
-        never raises.
+        SheetResult with all fields populated.  ``processing_error`` is set
+        and ``failed_stage`` names the stage that failed.  Never raises.
     """
+    t0 = time.perf_counter()
+    tag = sheet_id or "sheet"
+    logger.info("[%s] start — %d bytes", tag, len(image_bytes))
+
     try:
-        # ── 1. Decode image ──────────────────────────────────────────────
+        # ── Stage 1: Decode ──────────────────────────────────────────────
         arr = np.frombuffer(image_bytes, dtype=np.uint8)
         img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
         if img is None:
-            return SheetResult(processing_error="decode_failed: could not read image bytes")
+            logger.error("[%s] decode FAILED — could not read image bytes", tag)
+            return SheetResult(
+                processing_error="decode_failed: could not read image bytes",
+                failed_stage="decode",
+            )
+        h, w = img.shape[:2]
+        logger.info("[%s] decode OK — %dx%d px", tag, w, h)
+        _save_artifact("01_original", img, tag)
 
-        # ── 2. Detect fiducials ──────────────────────────────────────────
+        # ── Stage 2: Pre-flight validation ───────────────────────────────
+        val_err = validate_image(img)
+        if val_err:
+            logger.warning("[%s] validate FAILED — %s", tag, val_err)
+            _save_artifact("02_original_invalid", img, tag)
+            return SheetResult(
+                processing_error=f"validation_failed: {val_err}",
+                failed_stage="validate",
+            )
+        aspect = w / h
+        est_dpi = min(w / 8.5, h / 11.0)
+        logger.info(
+            "[%s] validate OK — aspect=%.3f (expected %.3f), est_dpi=%.0f",
+            tag, aspect, EXPECTED_ASPECT, est_dpi,
+        )
+
+        # ── Stage 3: Fiducial detection ──────────────────────────────────
         corners = detect_fiducials(img)
         if corners is None:
-            return SheetResult(processing_error="no_fiducials: could not detect 4 corner markers")
+            logger.error("[%s] fiducial FAILED — could not detect 4 corner markers", tag)
+            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            _, binary = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
+            _save_artifact("03_binary_no_fiducials", binary, tag)
+            return SheetResult(
+                processing_error="no_fiducials: could not detect 4 corner markers",
+                failed_stage="fiducial_detection",
+            )
+        pts = [(round(float(c[0]), 1), round(float(c[1]), 1)) for c in corners]
+        logger.info(
+            "[%s] fiducial OK — TL=%s TR=%s BR=%s BL=%s",
+            tag, pts[0], pts[1], pts[2], pts[3],
+        )
 
-        # ── 3. Perspective warp ──────────────────────────────────────────
+        # ── Stage 4: Perspective warp ────────────────────────────────────
         warped = warp_to_canonical(img, corners)
+        wh, ww = warped.shape[:2]
+        logger.info("[%s] warp OK — %dx%d", tag, ww, wh)
+        _save_artifact("04_warped", warped, tag)
 
-        # ── 4. OCR zones ────────────────────────────────────────────────
+        # ── Stage 5: OCR zones ───────────────────────────────────────────
         student_no, sn_conf = extract_student_number(warped)
         name, nm_conf = extract_name(warped)
-        # Weighted average: student number contributes more to overall confidence
         ocr_confidence = sn_conf * 0.7 + nm_conf * 0.3
+        logger.info(
+            "[%s] ocr — student_no=%r (conf=%.2f)  name=%r (conf=%.2f)  combined=%.2f",
+            tag, student_no, sn_conf, name, nm_conf, ocr_confidence,
+        )
 
-        # ── 5. Bubble sampling ───────────────────────────────────────────
+        # ── Stage 6: Bubble sampling ─────────────────────────────────────
         matrix = sample_all_bubbles(warped)
+        max_fill = float(matrix.max())
+        above_thresh = int(np.sum(matrix > FILL_THRESHOLD))
+        above_10 = int(np.sum(matrix > 0.10))
+        logger.info(
+            "[%s] bubbles — max_fill=%.3f  above_thresh(%.2f)=%d  above_0.10=%d",
+            tag, max_fill, FILL_THRESHOLD, above_thresh, above_10,
+        )
+        if above_thresh == 0 and max_fill < 0.20:
+            logger.warning(
+                "[%s] bubble grid WARNING — no bubbles detected above threshold. "
+                "Check GRID_TOP/ROW_PITCH/COLUMN_CHOICE_X in constants.py. "
+                "Run: python calibrate.py <scan.jpg>",
+                tag,
+            )
 
-        # ── 6. Answer extraction ─────────────────────────────────────────
+        if DEBUG_OMR:
+            overlay = _draw_bubble_overlay(warped, matrix)
+            _save_artifact("05_bubble_overlay", overlay, tag)
+
+        # ── Stage 7: Answer extraction ───────────────────────────────────
         answers, bubble_issues = extract_answers(matrix)
+        answered = sum(1 for v in answers.values() if v is not None)
+        logger.info(
+            "[%s] answers — %d/75 answered, %d double-marks",
+            tag, answered, len(bubble_issues),
+        )
 
-        # Flag low-confidence OCR so the caller can route for manual review
+        # Low OCR confidence flag (not a hard failure — answers still returned)
         error = (
             f"low_ocr_confidence: {ocr_confidence:.2f}"
             if ocr_confidence < CONFIDENCE_ERROR_THRESHOLD
             else None
+        )
+
+        elapsed = time.perf_counter() - t0
+        logger.info(
+            "[%s] done in %.2fs — error=%r",
+            tag, elapsed, error,
         )
 
         return SheetResult(
@@ -82,7 +262,12 @@ def process_image(image_bytes: bytes) -> SheetResult:
             answers=answers,
             bubble_issues=bubble_issues,
             processing_error=error,
+            failed_stage="ocr" if error else None,
         )
 
     except Exception as exc:  # noqa: BLE001
-        return SheetResult(processing_error=f"pipeline_error: {exc}")
+        logger.exception("[%s] pipeline_error: %s", tag, exc)
+        return SheetResult(
+            processing_error=f"pipeline_error: {exc}",
+            failed_stage="unknown",
+        )

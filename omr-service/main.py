@@ -1,16 +1,40 @@
 # omr-service/main.py
-from fastapi import FastAPI, UploadFile, File
+import logging
 from typing import Annotated
-from processor import process_image
+
+import numpy as np
+from fastapi import FastAPI, UploadFile, File
+
+from processor import process_image, validate_image
 from format_utils import expand_upload
+from constants import (
+    CANONICAL_W, CANONICAL_H,
+    GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X,
+    BUBBLE_SAMPLE_RADIUS, FILL_THRESHOLD,
+    OCR_NAME_ZONE, OCR_STUDENT_ZONE,
+    BINARIZE_THRESHOLD, CHOICES,
+    EXPECTED_ASPECT, MIN_DPI, MAX_DPI,
+    MIN_IMAGE_DIM, MAX_IMAGE_DIM,
+)
 
-app = FastAPI(title="Auditly OMR Service", version="1.0.0")
+# ── Logging ──────────────────────────────────────────────────────────────────
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+)
+logger = logging.getLogger("omr.main")
 
+app = FastAPI(title="Auditly OMR Service", version="1.1.0")
+
+
+# ── Health ───────────────────────────────────────────────────────────────────
 
 @app.get("/health")
 async def health():
     return {"status": "ok"}
 
+
+# ── Process ──────────────────────────────────────────────────────────────────
 
 @app.post("/process")
 async def process_sheets(
@@ -26,10 +50,190 @@ async def process_sheets(
     for upload in files:
         raw = await upload.read()
         image_list.extend(expand_upload(upload.filename or "upload", raw))
+        logger.info(
+            "process: received %r — %d bytes, expanded to %d image(s)",
+            upload.filename, len(raw), len(image_list),
+        )
 
     results = []
-    for name, img_bytes in image_list:
-        sheet = process_image(img_bytes)
+    for idx, (name, img_bytes) in enumerate(image_list):
+        sheet_id = f"proc_{idx}"
+        logger.info("process: sheet %d/%d — %r", idx + 1, len(image_list), name)
+        sheet = process_image(img_bytes, sheet_id=sheet_id)
         results.append(sheet.to_dict())
 
+    logger.info("process: done — %d sheet(s) returned", len(results))
     return {"sheets": results}
+
+
+# ── Debug ─────────────────────────────────────────────────────────────────────
+
+@app.post("/debug")
+async def debug_sheet(
+    files: Annotated[list[UploadFile], File(description="Single image for diagnostic analysis")]
+):
+    """
+    Run full diagnostic analysis on one answer sheet image.
+
+    Returns a detailed JSON report of every pipeline stage — image dimensions,
+    detected fiducial corners, per-stage status, top fill ratios, OCR output,
+    and the constants the pipeline was using.  Nothing is persisted.
+
+    Useful for calibrating constants.py against a new answer sheet format.
+    """
+    import cv2
+
+    if not files:
+        return {"error": "No file provided"}
+
+    upload = files[0]
+    raw = await upload.read()
+    logger.info("debug: received %r — %d bytes", upload.filename, len(raw))
+
+    image_list = expand_upload(upload.filename or "upload", raw)
+    if not image_list:
+        return {"error": "Could not extract any images from upload"}
+
+    name, img_bytes = image_list[0]
+
+    report: dict = {
+        "filename": upload.filename,
+        "raw_bytes": len(img_bytes),
+        "stages": {},
+        "validation": {},
+        "image": {},
+        "fiducials": None,
+        "warp": None,
+        "ocr": None,
+        "bubbles": None,
+        "answers": None,
+        "constants": {
+            "CANONICAL_W": CANONICAL_W,
+            "CANONICAL_H": CANONICAL_H,
+            "GRID_TOP": GRID_TOP,
+            "ROW_PITCH": ROW_PITCH,
+            "BUBBLE_SAMPLE_RADIUS": BUBBLE_SAMPLE_RADIUS,
+            "FILL_THRESHOLD": FILL_THRESHOLD,
+            "BINARIZE_THRESHOLD": BINARIZE_THRESHOLD,
+            "OCR_NAME_ZONE": list(OCR_NAME_ZONE),
+            "OCR_STUDENT_ZONE": list(OCR_STUDENT_ZONE),
+            "COLUMN_CHOICE_X": COLUMN_CHOICE_X,
+            "EXPECTED_ASPECT": round(EXPECTED_ASPECT, 4),
+        },
+    }
+
+    # 1. Decode
+    arr = np.frombuffer(img_bytes, dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None:
+        report["stages"]["decode"] = "FAILED: could not decode image bytes"
+        return report
+    report["stages"]["decode"] = "OK"
+
+    h, w = img.shape[:2]
+    aspect = w / h
+    est_dpi_w = w / 8.5
+    est_dpi_h = h / 11.0
+    report["image"] = {
+        "width": w,
+        "height": h,
+        "aspect_ratio": round(aspect, 4),
+        "expected_aspect": round(EXPECTED_ASPECT, 4),
+        "aspect_deviation_pct": round(abs(aspect - EXPECTED_ASPECT) / EXPECTED_ASPECT * 100, 1),
+        "estimated_dpi_w": round(est_dpi_w, 0),
+        "estimated_dpi_h": round(est_dpi_h, 0),
+        "min_dpi_required": MIN_DPI,
+    }
+
+    # 2. Validation
+    val_err = validate_image(img)
+    report["validation"] = {"passed": val_err is None, "error": val_err}
+    report["stages"]["validate"] = "OK" if val_err is None else f"FAILED: {val_err}"
+    logger.info("debug: validate=%s", report["stages"]["validate"])
+
+    # 3. Fiducial detection
+    from fiducial import detect_fiducials, warp_to_canonical
+    corners = detect_fiducials(img)
+    if corners is None:
+        report["stages"]["fiducial"] = "FAILED: could not detect 4 corner markers"
+        report["fiducials"] = None
+        return report
+    pts = [[round(float(c[0]), 1), round(float(c[1]), 1)] for c in corners]
+    report["stages"]["fiducial"] = "OK"
+    report["fiducials"] = {"tl": pts[0], "tr": pts[1], "br": pts[2], "bl": pts[3]}
+    logger.info("debug: fiducials=%s", pts)
+
+    # 4. Perspective warp
+    warped = warp_to_canonical(img, corners)
+    wh, ww = warped.shape[:2]
+    report["stages"]["warp"] = "OK"
+    report["warp"] = {"width": ww, "height": wh}
+
+    # 5. OCR
+    from ocr import extract_student_number, extract_name
+    student_no, sn_conf = extract_student_number(warped)
+    name_str, nm_conf = extract_name(warped)
+    ocr_combined = round(sn_conf * 0.7 + nm_conf * 0.3, 4)
+    report["stages"]["ocr"] = "OK"
+    report["ocr"] = {
+        "student_no": student_no,
+        "student_no_confidence": round(sn_conf, 4),
+        "name": name_str,
+        "name_confidence": round(nm_conf, 4),
+        "combined_confidence": ocr_combined,
+        "low_confidence_threshold": 0.50,
+        "ocr_zone_name": list(OCR_NAME_ZONE),
+        "ocr_zone_student": list(OCR_STUDENT_ZONE),
+    }
+    logger.info(
+        "debug: ocr student_no=%r (%.2f)  name=%r (%.2f)  combined=%.2f",
+        student_no, sn_conf, name_str, nm_conf, ocr_combined,
+    )
+
+    # 6. Bubble sampling
+    from bubbles import sample_all_bubbles
+    matrix = sample_all_bubbles(warped)
+
+    top_fills = sorted(
+        [
+            {"q": q + 1, "choice": CHOICES[c], "fill": round(float(matrix[q, c]), 4)}
+            for q in range(75)
+            for c in range(5)
+            if matrix[q, c] > 0.01
+        ],
+        key=lambda x: x["fill"],
+        reverse=True,
+    )[:30]
+
+    above_thresh = int(np.sum(matrix > FILL_THRESHOLD))
+    report["stages"]["bubbles"] = "OK"
+    report["bubbles"] = {
+        "fill_threshold": FILL_THRESHOLD,
+        "max_fill": round(float(matrix.max()), 4),
+        "above_threshold": above_thresh,
+        "above_0.20": int(np.sum(matrix > 0.20)),
+        "above_0.10": int(np.sum(matrix > 0.10)),
+        "top_30_fills": top_fills,
+        "warning": (
+            "No bubbles detected above threshold — check GRID_TOP/ROW_PITCH/COLUMN_CHOICE_X. "
+            "Run: python calibrate.py <scan.jpg>"
+        ) if above_thresh == 0 else None,
+    }
+    logger.info(
+        "debug: bubbles max_fill=%.3f above_thresh=%d",
+        float(matrix.max()), above_thresh,
+    )
+
+    # 7. Answers
+    from answers import extract_answers
+    answers, issues = extract_answers(matrix)
+    answered = sum(1 for v in answers.values() if v is not None)
+    report["stages"]["answers"] = "OK"
+    report["answers"] = {
+        "total_answered": answered,
+        "total_blank": 75 - answered,
+        "double_marks": len(issues),
+        "sample": {k: v for k, v in list(answers.items())[:10]},
+    }
+
+    return report

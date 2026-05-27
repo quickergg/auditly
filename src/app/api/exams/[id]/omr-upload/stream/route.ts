@@ -107,6 +107,7 @@ export async function POST(
         for (const file of rawFiles) {
           const buf = Buffer.from(await file.arrayBuffer());
           const omrFile = { name: file.name || "upload.jpg", buffer: buf, mimeType: file.type };
+          console.log(`[omr-stream] file received: ${omrFile.name} (${(buf.length / 1024).toFixed(0)} KB, ${omrFile.mimeType})`);
 
           // Fix #3 & #4: Save source file buffer once per file using forward-slash relative path
           const sourceFileId = randomUUID();
@@ -114,12 +115,16 @@ export async function POST(
           // Use forward slashes for DB storage (cross-platform safe, fix #4)
           const sourceRelPath = `uploads/omr/${params.id}/${sourceFileId}${ext}`;
           await writeFile(join(process.cwd(), sourceRelPath), buf);
+          console.log(`[omr-stream] saved to ${sourceRelPath}`);
 
           // Call Python OMR service (one file at a time)
           let results;
+          const t0 = Date.now();
           try {
             results = await callOmrService([omrFile]);
-          } catch {
+            console.log(`[omr-stream] OMR service OK — ${results.length} result(s) in ${Date.now() - t0}ms`);
+          } catch (svcErr) {
+            console.error(`[omr-stream] OMR service FAILED in ${Date.now() - t0}ms:`, svcErr);
             // Service down — create ERROR sheet for this file, reusing already-written sourceRelPath
             const sheetId = randomUUID();
             await prisma.omrSheet.create({
@@ -152,6 +157,16 @@ export async function POST(
             const matchResult = matchStudents(result.detected_student_no, enrolled);
             let matchStatus: string = matchResult.matchStatus;
 
+            console.log(
+              `[omr-stream] sheet result — ` +
+              `detected_student_no=${result.detected_student_no ?? "null"} ` +
+              `detected_name=${result.detected_name ?? "null"} ` +
+              `ocr_confidence=${result.ocr_confidence?.toFixed(3) ?? "null"} ` +
+              `matchStatus=${matchStatus} ` +
+              `matchedStudentId=${matchResult.matchedStudentId ?? "null"}` +
+              (result.processing_error ? ` processingError="${result.processing_error}"` : "")
+            );
+
             // Duplicate detection
             if (matchResult.matchedStudentId && matchStatus === "MATCHED") {
               const existing = await prisma.examAttempt.findUnique({
@@ -160,7 +175,10 @@ export async function POST(
                 },
                 select: { status: true },
               });
-              if (existing?.status === "SUBMITTED") matchStatus = "DUPLICATE";
+              if (existing?.status === "SUBMITTED") {
+                matchStatus = "DUPLICATE";
+                console.log(`[omr-stream] duplicate — studentId=${matchResult.matchedStudentId} already has SUBMITTED attempt`);
+              }
             }
 
             if (result.processing_error) matchStatus = "ERROR";
@@ -187,6 +205,7 @@ export async function POST(
               },
             });
 
+            console.log(`[omr-stream] persisted OmrSheet id=${sheetId} matchStatus=${matchStatus}`);
             sheetCount++;
             emit({
               type: "sheet",
@@ -196,6 +215,7 @@ export async function POST(
               detectedName: result.detected_name,
               processingError: result.processing_error,
             });
+            console.log(`[omr-stream] emitted sheet event sheetId=${sheetId}`);
           }
         }
 
@@ -205,8 +225,10 @@ export async function POST(
           data: { status: "READY" },
         });
 
+        console.log(`[omr-stream] upload READY — uploadId=${upload.id} sheetCount=${sheetCount}`);
         emit({ type: "done", uploadId: upload.id, sheetCount });
       } catch (err) {
+        console.error(`[omr-stream] upload FAILED — uploadId=${upload.id}:`, err);
         // Fix #6: clean up orphaned OmrSheet rows before marking upload FAILED
         await prisma.omrSheet.deleteMany({ where: { uploadId: upload.id } }).catch(() => {});
         await prisma.omrUpload.update({

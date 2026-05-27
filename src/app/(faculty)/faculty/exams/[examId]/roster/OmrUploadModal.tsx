@@ -24,6 +24,29 @@ interface Props {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/**
+ * Map structured error codes from the Python pipeline to short human-readable labels.
+ * The full code is shown in a tooltip / expandable detail.
+ */
+function humanizeError(code: string): string {
+  if (code.startsWith("low_ocr_confidence:")) {
+    const val = code.split(":")[1]?.trim() ?? "";
+    return `OCR confidence too low${val ? ` (${val})` : ""}`;
+  }
+  if (code.startsWith("no_fiducials"))  return "Corner markers not detected";
+  if (code.startsWith("decode_failed")) return "Image unreadable";
+  if (code.startsWith("validation_failed:")) {
+    const detail = code.replace("validation_failed:", "").trim();
+    if (detail.startsWith("resolution_too_low")) return "Image resolution too low";
+    if (detail.startsWith("aspect_ratio_mismatch")) return "Wrong page size / orientation";
+    if (detail.startsWith("dpi_too_low")) return "Image DPI too low";
+    return `Validation failed`;
+  }
+  if (code.startsWith("pipeline_error:")) return "Pipeline exception";
+  if (code === "OMR service unavailable") return "OMR service offline";
+  return code; // show unknown codes verbatim
+}
+
 const ALLOWED_MIME = new Set([
   "image/jpeg",
   "image/png",
@@ -54,18 +77,36 @@ function matchStatusConfig(status: string) {
 
 function SheetChip({ sheet }: { sheet: SheetSummary }) {
   const cfg = matchStatusConfig(sheet.matchStatus);
-  const label =
+
+  // Prefer the detected ID/name; fall back to a human-readable error code.
+  const primaryLabel =
     sheet.detectedStudentNo ??
     sheet.detectedName ??
-    (sheet.processingError ? "Pipeline error" : "Unknown");
+    (sheet.processingError
+      ? humanizeError(sheet.processingError)
+      : "Unknown sheet");
+
+  // Show the raw error code as a secondary label so nothing is hidden.
+  const errorDetail =
+    !sheet.detectedStudentNo && !sheet.detectedName && sheet.processingError
+      ? sheet.processingError
+      : null;
 
   return (
     <div
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium ${cfg.bg} ${cfg.text}`}
+      className={`flex flex-col gap-0.5 px-3 py-1.5 rounded-lg text-xs font-medium ${cfg.bg} ${cfg.text}`}
+      title={errorDetail ?? undefined}
     >
-      <span className="shrink-0">{cfg.icon}</span>
-      <span className="truncate max-w-xs">{label}</span>
-      <span className="shrink-0 opacity-60">{sheet.matchStatus}</span>
+      <div className="flex items-center gap-2">
+        <span className="shrink-0">{cfg.icon}</span>
+        <span className="truncate max-w-xs">{primaryLabel}</span>
+        <span className="shrink-0 opacity-60">{sheet.matchStatus}</span>
+      </div>
+      {errorDetail && (
+        <div className="text-[10px] opacity-70 truncate pl-5 font-mono">
+          {errorDetail}
+        </div>
+      )}
     </div>
   );
 }

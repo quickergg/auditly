@@ -6,6 +6,11 @@ CALIBRATION: Run `python calibrate.py <scan.jpg>` to overlay sampling
 regions on a real scan. Adjust values below until all circles land
 inside their bubbles. Commit calibrated values before running in
 production.
+
+STATUS: These values were designed for the Auditly template.
+        Run calibrate.py on your actual scan and compare the output
+        to the constants here. The /debug endpoint reports the
+        measured vs. expected values for every stage.
 """
 
 # Canonical image dimensions (Letter at 300 DPI)
@@ -66,3 +71,19 @@ STUDENT_NO_WHITELIST = "-c tessedit_char_whitelist=0123456789-ABCDEFGHIJKLMNOPQR
 
 # Choices in order
 CHOICES = ["A", "B", "C", "D", "E"]
+
+# ── Validation thresholds ────────────────────────────────────────────
+# Images below these dimensions are too small for reliable detection.
+MIN_IMAGE_DIM = 800   # px (both width and height)
+MAX_IMAGE_DIM = 12000 # px (sanity cap)
+
+# Expected aspect ratio for Letter paper (width / height = 2550 / 3300).
+EXPECTED_ASPECT = CANONICAL_W / CANONICAL_H  # ≈ 0.7727
+
+# Maximum tolerated deviation from the expected aspect ratio (fraction).
+# 0.12 = 12 % — allows A4 (0.707) and slight perspective distortion.
+MAX_ASPECT_DEVIATION = 0.12
+
+# Minimum/maximum DPI estimated from image dimensions (assuming Letter paper).
+MIN_DPI = 100
+MAX_DPI = 1200
