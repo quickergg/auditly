@@ -39,7 +39,6 @@ export async function POST(
           },
         },
       },
-      questions: { orderBy: { number: "asc" } },
     },
   });
   if (!exam) return jsonError("Exam not found", 404);
