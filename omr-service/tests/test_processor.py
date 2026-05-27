@@ -1,3 +1,4 @@
+import json
 import numpy as np
 import cv2
 import pytest
@@ -5,11 +6,9 @@ from processor import process_image, SheetResult
 from constants import CANONICAL_W, CANONICAL_H, GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X, BUBBLE_SAMPLE_RADIUS
 
 
-def make_full_synthetic_sheet(filled_bubbles: dict[int, int] | None = None) -> bytes:
+def make_full_synthetic_sheet() -> bytes:
     """
-    Build a complete synthetic answer sheet image with:
-    - 4 corner fiducial squares
-    - Optionally filled bubbles: {0-based q_idx: 0-based choice_idx}
+    Build a complete synthetic answer sheet image with 4 corner fiducial squares.
 
     Returns raw JPEG bytes (as the processor receives from file upload).
     """
@@ -57,3 +56,22 @@ class TestProcessImage:
         result = process_image(b"not an image")
         assert result.processing_error is not None
         assert "no_fiducials" in result.processing_error or "decode" in result.processing_error.lower()
+
+    def test_to_dict_is_json_serializable(self):
+        image_bytes = make_full_synthetic_sheet()
+        result = process_image(image_bytes)
+        d = result.to_dict()
+        # Must not raise
+        serialized = json.dumps(d)
+        parsed = json.loads(serialized)
+        assert "answers" in parsed
+        assert "ocr_confidence" in parsed
+        assert "processing_error" in parsed
+
+    def test_to_dict_error_path_is_json_serializable(self):
+        result = process_image(b"not an image")
+        d = result.to_dict()
+        serialized = json.dumps(d)
+        parsed = json.loads(serialized)
+        assert parsed["processing_error"] is not None
+        assert parsed["answers"] == {}

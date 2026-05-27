@@ -44,39 +44,43 @@ def process_image(image_bytes: bytes) -> SheetResult:
 
     Returns:
         SheetResult with all fields populated. If a fatal error occurs,
-        processing_error is set and answers/bubbles are empty.
+        processing_error is set and answers/bubbles are empty — this function
+        never raises.
     """
-    # ── 1. Decode image ─────────────────────────────────────────────
-    arr = np.frombuffer(image_bytes, dtype=np.uint8)
-    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if img is None:
-        return SheetResult(processing_error="decode_failed: could not read image bytes")
+    try:
+        # ── 1. Decode image ──────────────────────────────────────────────
+        arr = np.frombuffer(image_bytes, dtype=np.uint8)
+        img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if img is None:
+            return SheetResult(processing_error="decode_failed: could not read image bytes")
 
-    # ── 2. Detect fiducials ──────────────────────────────────────────
-    corners = detect_fiducials(img)
-    if corners is None:
-        return SheetResult(processing_error="no_fiducials: could not detect 4 corner markers")
+        # ── 2. Detect fiducials ──────────────────────────────────────────
+        corners = detect_fiducials(img)
+        if corners is None:
+            return SheetResult(processing_error="no_fiducials: could not detect 4 corner markers")
 
-    # ── 3. Perspective warp ──────────────────────────────────────────
-    warped = warp_to_canonical(img, corners)
+        # ── 3. Perspective warp ──────────────────────────────────────────
+        warped = warp_to_canonical(img, corners)
 
-    # ── 4. OCR zones ────────────────────────────────────────────────
-    student_no, sn_conf = extract_student_number(warped)
-    name, nm_conf = extract_name(warped)
-    # Average OCR confidence from both zones (weight student number more)
-    ocr_confidence = (sn_conf * 0.7 + nm_conf * 0.3)
+        # ── 4. OCR zones ────────────────────────────────────────────────
+        student_no, sn_conf = extract_student_number(warped)
+        name, nm_conf = extract_name(warped)
+        # Weighted average: student number contributes more to overall confidence
+        ocr_confidence = sn_conf * 0.7 + nm_conf * 0.3
 
-    # ── 5. Bubble sampling ───────────────────────────────────────────
-    matrix = sample_all_bubbles(warped)
+        # ── 5. Bubble sampling ───────────────────────────────────────────
+        matrix = sample_all_bubbles(warped)
 
-    # ── 6. Answer extraction ─────────────────────────────────────────
-    answers, bubble_issues = extract_answers(matrix)
+        # ── 6. Answer extraction ─────────────────────────────────────────
+        answers, bubble_issues = extract_answers(matrix)
 
-    return SheetResult(
-        detected_student_no=student_no,
-        detected_name=name,
-        ocr_confidence=ocr_confidence,
-        answers=answers,
-        bubble_issues=bubble_issues,
-        processing_error=None,
-    )
+        return SheetResult(
+            detected_student_no=student_no,
+            detected_name=name,
+            ocr_confidence=ocr_confidence,
+            answers=answers,
+            bubble_issues=bubble_issues,
+        )
+
+    except Exception as exc:  # noqa: BLE001
+        return SheetResult(processing_error=f"pipeline_error: {exc}")
