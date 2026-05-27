@@ -56,88 +56,86 @@ export async function POST(
   const saved: string[] = [];
   const skipped: { sheetId: string; reason: string }[] = [];
 
-  for (const sheet of sheets) {
-    if (!sheet.matchedStudentId) {
-      skipped.push({ sheetId: sheet.id, reason: "No student assigned" });
-      continue;
-    }
+  await prisma.$transaction(async (tx) => {
+    for (const sheet of sheets) {
+      if (!sheet.matchedStudentId) {
+        skipped.push({ sheetId: sheet.id, reason: "No student assigned" });
+        continue;
+      }
 
-    const rawAnswers = JSON.parse(sheet.rawAnswers) as Record<string, string | null>;
+      const rawAnswers = JSON.parse(sheet.rawAnswers) as Record<string, string | null>;
 
-    // Build per-question answers array in exam question order
-    const attemptAnswers = exam.questions.map((q) => ({
-      questionId: q.id,
-      chosen: (rawAnswers[String(q.number)] ?? null) as Choice | null,
-    }));
+      const attemptAnswers = exam.questions.map((q) => ({
+        questionId: q.id,
+        chosen: (rawAnswers[String(q.number)] ?? null) as Choice | null,
+      }));
 
-    // Score
-    const result = score(attemptAnswers, answerKey, exam.passingPercent);
+      const result = score(attemptAnswers, answerKey, exam.passingPercent);
 
-    // Remove any existing attempt for this student+exam (overwrite)
-    await prisma.examAttempt.deleteMany({
-      where: { examId: exam.id, studentId: sheet.matchedStudentId },
-    });
+      // Delete any existing attempt (overwrite semantics)
+      await tx.examAttempt.deleteMany({
+        where: { examId: exam.id, studentId: sheet.matchedStudentId! },
+      });
 
-    // Load student userId for notification
-    const student = await prisma.studentProfile.findUnique({
-      where: { id: sheet.matchedStudentId },
-      select: { userId: true },
-    });
+      // Load student userId for notification
+      const student = await tx.studentProfile.findUnique({
+        where: { id: sheet.matchedStudentId! },
+        select: { userId: true },
+      });
 
-    // Create attempt with answers
-    const attempt = await prisma.examAttempt.create({
-      data: {
-        examId: exam.id,
-        studentId: sheet.matchedStudentId,
-        score: result.rawScore,
-        percent: result.percent,
-        passed: result.passed,
-        status: "SUBMITTED",
-        enteredAt: new Date(),
-        enteredByFacultyId: auth.user.facultyId!,
-        answers: {
-          create: result.marked.map((m) => ({
-            questionId: m.questionId,
-            chosen: m.chosen,
-            isCorrect: m.isCorrect,
-          })),
+      // Create new attempt with answers
+      const attempt = await tx.examAttempt.create({
+        data: {
+          examId: exam.id,
+          studentId: sheet.matchedStudentId!,
+          score: result.rawScore,
+          percent: result.percent,
+          passed: result.passed,
+          status: "SUBMITTED",
+          enteredAt: new Date(),
+          enteredByFacultyId: auth.user.facultyId!,
+          answers: {
+            create: result.marked.map((m) => ({
+              questionId: m.questionId,
+              chosen: m.chosen,
+              isCorrect: m.isCorrect,
+            })),
+          },
         },
-      },
-    });
+      });
 
-    // Update sheet with savedAttemptId + send notification in transaction
-    await prisma.$transaction([
-      prisma.omrSheet.update({
+      // Update sheet with savedAttemptId
+      await tx.omrSheet.update({
         where: { id: sheet.id },
         data: { savedAttemptId: attempt.id },
-      }),
-      ...(student
-        ? [
-            prisma.notification.create({
-              data: {
-                userId: student.userId,
-                type: "RESULT_RELEASED",
-                payload: JSON.stringify({
-                  examTitle: exam.title,
-                  examId: exam.id,
-                  attemptId: attempt.id,
-                  score: result.rawScore,
-                  percent: result.percent,
-                  passed: result.passed,
-                }),
-              },
+      });
+
+      // Send notification (best-effort — doesn't fail the transaction if student missing)
+      if (student) {
+        await tx.notification.create({
+          data: {
+            userId: student.userId,
+            type: "RESULT_RELEASED",
+            payload: JSON.stringify({
+              examTitle: exam.title,
+              examId: exam.id,
+              attemptId: attempt.id,
+              score: result.rawScore,
+              percent: result.percent,
+              passed: result.passed,
             }),
-          ]
-        : []),
-    ]);
+          },
+        });
+      }
 
-    saved.push(sheet.id);
-  }
+      saved.push(sheet.id);
+    }
 
-  // Mark upload as SAVED
-  await prisma.omrUpload.update({
-    where: { id: upload.id },
-    data: { status: "SAVED" },
+    // Mark upload as SAVED only if all sheets processed
+    await tx.omrUpload.update({
+      where: { id: upload.id },
+      data: { status: "SAVED" },
+    });
   });
 
   return NextResponse.json({ saved: saved.length, skipped });
