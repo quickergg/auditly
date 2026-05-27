@@ -34,6 +34,7 @@ model FacultyProfile {
   classes         Class[]
   enteredAttempts ExamAttempt[]     @relation("enteredBy")
   feedbacks       AttemptFeedback[]
+  omrUploads      OmrUpload[]
 }
 
 model StudentProfile {
@@ -95,8 +96,9 @@ model Exam {
   status         String   @default("DRAFT") // "DRAFT" | "PUBLISHED" | "CLOSED"
   createdAt      DateTime @default(now())
 
-  questions Question[]
-  attempts  ExamAttempt[]
+  questions  Question[]
+  attempts   ExamAttempt[]
+  omrUploads OmrUpload[]
 
   @@index([classId])
 }
@@ -177,4 +179,36 @@ model AttemptFeedback {
   remediation     String?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
+}
+
+model OmrUpload {
+  id        String   @id @default(cuid())
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  facultyId String
+  faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
+  createdAt DateTime @default(now())
+  status    String   // "PROCESSING" | "READY" | "SAVED" | "FAILED"
+
+  sheets OmrSheet[]
+
+  @@index([examId])
+}
+
+model OmrSheet {
+  id                String    @id @default(cuid())
+  uploadId          String
+  upload            OmrUpload @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+  imageStoragePath  String    // relative path from project root: uploads/omr/[examId]/[sheetId].ext
+  detectedStudentNo String?
+  detectedName      String?
+  ocrConfidence     Float?
+  matchedStudentId  String?
+  matchStatus       String    // "MATCHED" | "UNMATCHED" | "DUPLICATE" | "ERROR"
+  rawAnswers        String    // JSON: {"1":"A","2":"C",...}
+  bubbleIssues      String?   // JSON: [{question:7,issue_type:"double",choices:["A","B"]}]
+  savedAttemptId    String?
+  processingError   String?
+
+  @@index([uploadId])
 }
