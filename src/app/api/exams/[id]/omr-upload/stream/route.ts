@@ -66,6 +66,8 @@ export async function POST(
 
   const rawFiles = formData.getAll("files") as File[];
   if (rawFiles.length === 0) return jsonError("No files provided", 400);
+  // Fix #5: enforce file count upper bound (max 100 sheets per batch)
+  if (rawFiles.length > 100) return jsonError("Too many files (max 100 per batch)", 400);
 
   for (const f of rawFiles) {
     if (!ALLOWED_MIME.has(f.type)) return jsonError(`Unsupported file type: ${f.type}`, 415);
@@ -84,8 +86,8 @@ export async function POST(
     lastName: e.student.lastName,
   }));
 
+  // uploadDir is computed here for use in the stream; mkdir is called inside the stream (fix #2)
   const uploadDir = join(process.cwd(), "uploads", "omr", params.id);
-  await mkdir(uploadDir, { recursive: true });
 
   // ── Build SSE ReadableStream ───────────────────────────────────────────────
   const encoder = new TextEncoder();
@@ -99,25 +101,32 @@ export async function POST(
       let sheetCount = 0;
 
       try {
+        // Fix #2: mkdir inside stream so OmrUpload can be marked FAILED if it throws
+        await mkdir(uploadDir, { recursive: true });
+
         for (const file of rawFiles) {
           const buf = Buffer.from(await file.arrayBuffer());
           const omrFile = { name: file.name || "upload.jpg", buffer: buf, mimeType: file.type };
+
+          // Fix #3 & #4: Save source file buffer once per file using forward-slash relative path
+          const sourceFileId = randomUUID();
+          const ext = extname(omrFile.name) || ".jpg";
+          // Use forward slashes for DB storage (cross-platform safe, fix #4)
+          const sourceRelPath = `uploads/omr/${params.id}/${sourceFileId}${ext}`;
+          await writeFile(join(process.cwd(), sourceRelPath), buf);
 
           // Call Python OMR service (one file at a time)
           let results;
           try {
             results = await callOmrService([omrFile]);
           } catch {
-            // Service down — create ERROR sheet for this file
+            // Service down — create ERROR sheet for this file, reusing already-written sourceRelPath
             const sheetId = randomUUID();
-            const ext = extname(omrFile.name) || ".jpg";
-            const relPath = join("uploads", "omr", params.id, `${sheetId}${ext}`);
-            await writeFile(join(process.cwd(), relPath), buf);
             await prisma.omrSheet.create({
               data: {
                 id: sheetId,
                 uploadId: upload.id,
-                imageStoragePath: relPath,
+                imageStoragePath: sourceRelPath,
                 matchStatus: "ERROR",
                 rawAnswers: JSON.stringify({}),
                 processingError: "OMR service unavailable",
@@ -135,12 +144,10 @@ export async function POST(
             continue;
           }
 
-          // One result per detected sheet (PDF/ZIP may produce multiple)
+          // One result per detected sheet (PDF/ZIP may produce multiple).
+          // Fix #3: all sheets from this source file share the same stored path (no buffer re-writes).
           for (const result of results) {
             const sheetId = randomUUID();
-            const ext = extname(omrFile.name) || ".jpg";
-            const relPath = join("uploads", "omr", params.id, `${sheetId}${ext}`);
-            await writeFile(join(process.cwd(), relPath), buf);
 
             const matchResult = matchStudents(result.detected_student_no, enrolled);
             let matchStatus: string = matchResult.matchStatus;
@@ -162,15 +169,18 @@ export async function POST(
               data: {
                 id: sheetId,
                 uploadId: upload.id,
-                imageStoragePath: relPath,
+                // Fix #3 & #4: shared forward-slash path, no per-sheet file write
+                imageStoragePath: sourceRelPath,
                 detectedStudentNo: result.detected_student_no ?? undefined,
                 detectedName: result.detected_name ?? undefined,
                 ocrConfidence: result.ocr_confidence,
                 matchedStudentId: matchResult.matchedStudentId ?? undefined,
                 matchStatus,
-                rawAnswers: JSON.stringify(result.answers),
+                // Fix #7: null-safe JSON.stringify
+                rawAnswers: JSON.stringify(result.answers ?? {}),
+                // Fix #1: null-safe bubble_issues check
                 bubbleIssues:
-                  result.bubble_issues.length > 0
+                  (result.bubble_issues ?? []).length > 0
                     ? JSON.stringify(result.bubble_issues)
                     : undefined,
                 processingError: result.processing_error ?? undefined,
@@ -197,6 +207,8 @@ export async function POST(
 
         emit({ type: "done", uploadId: upload.id, sheetCount });
       } catch (err) {
+        // Fix #6: clean up orphaned OmrSheet rows before marking upload FAILED
+        await prisma.omrSheet.deleteMany({ where: { uploadId: upload.id } }).catch(() => {});
         await prisma.omrUpload.update({
           where: { id: upload.id },
           data: { status: "FAILED" },
