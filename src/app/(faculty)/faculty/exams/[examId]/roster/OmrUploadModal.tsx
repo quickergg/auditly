@@ -79,15 +79,12 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
   const [sheets, setSheets] = useState<SheetSummary[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dropZoneRef = useRef<HTMLDivElement>(null);
 
   // ── Auto-focus on open ───────────────────────────────────────────────────
 
   useEffect(() => {
-    const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(
-      'button, [href], input, [tabindex]:not([tabindex="-1"])'
-    );
-    firstFocusable?.focus();
+    dropZoneRef.current?.focus();
   }, []);
 
   // ── Escape key handler ───────────────────────────────────────────────────
@@ -142,6 +139,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
+      let streamCompletedNormally = false;
 
       // Read SSE stream
       while (true) {
@@ -183,9 +181,11 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                 },
               ]);
             } else if (evt.type === "done") {
+              streamCompletedNormally = true;
               setPhase("done");
               onComplete(evt.uploadId!);
             } else if (evt.type === "error") {
+              streamCompletedNormally = true;
               setErrorMsg(evt.message ?? "Unknown error");
               setPhase("error");
             }
@@ -196,13 +196,10 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
       }
 
       // If we exited the stream without receiving a done/error event, transition to error
-      setPhase((current) => {
-        if (current === "uploading") {
-          setErrorMsg("Connection lost — the upload may have partially completed. Check the roster for any saved results.");
-          return "error";
-        }
-        return current;
-      });
+      if (!streamCompletedNormally) {
+        setErrorMsg("Connection lost — the upload may have partially completed. Check the roster for any saved results.");
+        setPhase("error");
+      }
     } catch (err) {
       setErrorMsg(String(err));
       setPhase("error");
@@ -227,7 +224,6 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
       }}
     >
       <div
-        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="omr-modal-title"
@@ -270,6 +266,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
 
               {/* Drop zone */}
               <div
+                ref={dropZoneRef}
                 tabIndex={0}
                 role="button"
                 aria-label="Upload files — click or drag and drop"
