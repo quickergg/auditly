@@ -2,6 +2,7 @@
 import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { InlineAnswerPanel } from "./InlineAnswerPanel";
+import { OmrUploadModal } from "./OmrUploadModal";
 
 type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
 
@@ -46,6 +47,9 @@ export function RosterTable({
   const [localResults, setLocalResults] = useState<
     Map<string, { attemptId: string; score: number; percent: number; passed: boolean }>
   >(new Map());
+  const [showOmrModal, setShowOmrModal] = useState(false);
+  const [completedUploadId, setCompletedUploadId] = useState<string | null>(null);
+  const [omrBannerDismissed, setOmrBannerDismissed] = useState(false);
 
   function mergedRow(r: Row): Row {
     const local = localResults.get(r.studentId);
@@ -140,7 +144,36 @@ export function RosterTable({
         >
           Unscored only
         </button>
+        {examStatus !== "DRAFT" && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setShowOmrModal(true)}
+          >
+            Scan Upload
+          </Button>
+        )}
       </div>
+
+      {/* OMR upload completion banner — Slice 8D mounts the review table here */}
+      {completedUploadId && !omrBannerDismissed && (
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-indigo-50 border border-indigo-200 rounded-lg text-sm">
+          <div className="flex items-center gap-2">
+            <span className="text-indigo-600">✓</span>
+            <span className="text-indigo-900 font-medium">Scan upload complete</span>
+            <span className="text-indigo-600 text-xs">
+              — open <strong>Review Results</strong> to assign students and save scores
+            </span>
+          </div>
+          <button
+            onClick={() => setOmrBannerDismissed(true)}
+            className="text-indigo-400 hover:text-indigo-600 transition-colors shrink-0"
+            aria-label="Dismiss"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Roster list */}
       <div className="rounded-lg border border-slate-200 overflow-hidden divide-y divide-slate-100 bg-white">
@@ -258,6 +291,17 @@ export function RosterTable({
           })
         )}
       </div>
+      {showOmrModal && (
+        <OmrUploadModal
+          examId={examId}
+          examStatus={examStatus}
+          onComplete={(uploadId) => {
+            setCompletedUploadId(uploadId);
+            setOmrBannerDismissed(false);
+          }}
+          onClose={() => setShowOmrModal(false)}
+        />
+      )}
     </div>
   );
 }
