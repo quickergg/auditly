@@ -78,6 +78,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
   const [isDragOver, setIsDragOver] = useState(false);
   const [sheets, setSheets] = useState<SheetSummary[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [rejectedCount, setRejectedCount] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
 
@@ -101,9 +102,12 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
 
   function addFiles(list: FileList | null) {
     if (!list) return;
-    const valid = Array.from(list).filter(
+    const all = Array.from(list);
+    const valid = all.filter(
       (f) => ALLOWED_MIME.has(f.type) && f.size <= MAX_FILE_BYTES
     );
+    const rejected = all.length - valid.length;
+    if (rejected > 0) setRejectedCount((prev) => prev + rejected);
     setFiles((prev) => {
       const existing = new Set(prev.map((f) => f.name + f.size));
       return [...prev, ...valid.filter((f) => !existing.has(f.name + f.size))];
@@ -121,6 +125,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
     setPhase("uploading");
     setSheets([]);
     setErrorMsg(null);
+    setRejectedCount(0);
 
     const formData = new FormData();
     files.forEach((f) => formData.append("files", f));
@@ -315,6 +320,12 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                 </div>
               </div>
 
+              {rejectedCount > 0 && (
+                <p className="text-xs text-red-600">
+                  {rejectedCount} file{rejectedCount !== 1 ? "s" : ""} skipped — unsupported type or exceeds 20 MB.
+                </p>
+              )}
+
               {/* File list */}
               {files.length > 0 && (
                 <div className="space-y-1.5">
@@ -322,7 +333,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                     {files.length} file{files.length !== 1 ? "s" : ""} selected
                   </p>
                   <ul className="space-y-1 max-h-36 overflow-y-auto">
-                    {files.map((f) => (
+                    {files.map((f, i) => (
                       <li
                         key={f.name + f.size}
                         className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200"
@@ -332,7 +343,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                           {(f.size / 1024).toFixed(0)} KB
                         </span>
                         <button
-                          onClick={() => removeFile(files.indexOf(f))}
+                          onClick={() => removeFile(i)}
                           className="ml-2 text-slate-400 hover:text-red-500 shrink-0 transition-colors"
                           aria-label={`Remove ${f.name}`}
                         >
