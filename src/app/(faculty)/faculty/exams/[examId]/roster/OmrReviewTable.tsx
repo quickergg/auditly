@@ -410,10 +410,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
         <OmrFixPanel
           sheet={fixingSheet}
           enrolledStudents={enrolledStudents}
-          onSheetUpdated={(updated) => {
-            handleSheetUpdated(updated);
-            setFixingSheetId(null);
-          }}
+          onSheetUpdated={handleSheetUpdated}
           onClose={() => setFixingSheetId(null)}
         />
       )}

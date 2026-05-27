@@ -247,6 +247,11 @@ export function OmrFixPanel({
                   </button>
                 );
               })}
+              {filteredStudents.length > 30 && (
+                <p className="text-xs text-slate-400 px-3 py-1.5 text-center border-t border-slate-100">
+                  Showing 30 of {filteredStudents.length} — narrow your search
+                </p>
+              )}
             </div>
           </section>
 
