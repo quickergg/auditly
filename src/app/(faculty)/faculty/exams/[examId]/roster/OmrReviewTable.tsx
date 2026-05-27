@@ -184,8 +184,8 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
         body: JSON.stringify({ sheetIds: Array.from(selected) }),
       });
       if (!res.ok) {
-        const text = await res.text().catch(() => `HTTP ${res.status}`);
-        throw new Error(text);
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error ?? `HTTP ${res.status}`);
       }
       const data = (await res.json()) as {
         saved: number;
@@ -254,7 +254,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
           )}
           <Button
             onClick={handleConfirm}
-            disabled={selected.size === 0 || saving || !!saveResult}
+            disabled={selected.size === 0 || saving}
           >
             {saving
               ? "Saving…"
@@ -303,6 +303,11 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
 
             {/* Rows */}
             <div className="divide-y divide-slate-100">
+              {sheets.length === 0 && (
+                <p className="text-sm text-slate-500 p-6 text-center">
+                  No sheets in this upload.
+                </p>
+              )}
               {sheets.map((sheet) => {
                 const style = rowStyle(sheet);
                 const isChecked = selected.has(sheet.id);
@@ -400,7 +405,6 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
       </div>
 
       {/* ── Fix panel stub — replaced in Task 2 ── */}
-      {fixingSheetId && !fixingSheet && null}
       {fixingSheet && (
         // OmrFixPanel is added in Task 2. For now, a placeholder panel.
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
