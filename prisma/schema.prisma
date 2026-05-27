@@ -188,11 +188,12 @@ model OmrUpload {
   facultyId String
   faculty   FacultyProfile @relation(fields: [facultyId], references: [id])
   createdAt DateTime @default(now())
-  status    String   // "PROCESSING" | "READY" | "SAVED" | "FAILED"
+  status    String   @default("PROCESSING") // "PROCESSING" | "READY" | "SAVED" | "FAILED"
 
   sheets OmrSheet[]
 
   @@index([examId])
+  @@index([facultyId])
 }
 
 model OmrSheet {
