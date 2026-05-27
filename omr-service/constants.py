@@ -70,16 +70,20 @@ ROW_PITCH = 101
 # X-coordinates of each choice (A=0, B=1, C=2, D=3, E=4) centre
 # for each question-column group.
 #
-# Calibrated from the filled reference sheet (all-A scan).
-# Column-A x-positions (as % of canonical width, 2550 px):
-#   Column 1 A ≈ 395 px (15.5 %)   — was 158 px ( 6.2 %)  ← WRONG
-#   Column 2 A ≈ 1097 px (43.0 %)  — was 893 px (35.0 %)  ← WRONG
-#   Column 3 A ≈ 1785 px (70.0 %)  — was 1628 px (63.8 %) ← WRONG
+# Calibration history:
+#   v1 (original): Col1 A=158, Col2 A=893,  Col3 A=1628  ← wrong
+#   v2 (visual):   Col1 A=395, Col2 A=1097, Col3 A=1785  ← shifted, still wrong
+#   v3 (live test): Col2 "B" circle at x=1170 detected filled A bubbles
+#                   → actual A is one pitch (73 px) to the RIGHT of v2 estimate
+#                   → shift ALL columns +73 px uniformly.
+#   Col1 A: 395+73 = 468   (16.5 % of 2550)
+#   Col2 A: 1097+73 = 1170 (45.9 %) ← confirmed by live detection
+#   Col3 A: 1785+73 = 1858 (72.9 %)
 # Inter-choice pitch ≈ 73 px (≈ 0.24" at 300 DPI).
 COLUMN_CHOICE_X = [
-    [395,  468,  541,  614,  687],   # Column 1 (Q  1–25): A  B  C  D  E
-    [1097, 1170, 1243, 1316, 1389],  # Column 2 (Q 26–50): A  B  C  D  E
-    [1785, 1858, 1931, 2004, 2077],  # Column 3 (Q 51–75): A  B  C  D  E
+    [468,  541,  614,  687,  760],   # Column 1 (Q  1–25): A  B  C  D  E
+    [1170, 1243, 1316, 1389, 1462],  # Column 2 (Q 26–50): A  B  C  D  E  ← confirmed
+    [1858, 1931, 2004, 2077, 2150],  # Column 3 (Q 51–75): A  B  C  D  E
 ]
 
 # Radius (px) of the sampling circle per bubble.
@@ -90,9 +94,10 @@ COLUMN_CHOICE_X = [
 BUBBLE_SAMPLE_RADIUS = 24
 
 # Fill ratio threshold — bubble is "shaded" if dark_px / total_px > this.
-# Reference sheet (pen fill) shows clearly-filled bubbles at 0.45–0.70
-# and empty circles at 0.01–0.08. Threshold 0.35 gives good separation.
-FILL_THRESHOLD = 0.35
+# Phone-photo pen fills vary (JPEG compression, lighting) — only 3 of 25
+# bubbles in the live test exceeded 0.35. Lowered to 0.25 to catch lighter
+# marks while remaining well above empty-circle outlines (~0.05–0.12).
+FILL_THRESHOLD = 0.25
 
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50
