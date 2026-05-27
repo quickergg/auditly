@@ -3,6 +3,7 @@ import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { InlineAnswerPanel } from "./InlineAnswerPanel";
 import { OmrUploadModal } from "./OmrUploadModal";
+import { OmrReviewTable, type EnrolledStudent } from "./OmrReviewTable";
 
 type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
 
@@ -30,6 +31,7 @@ interface Props {
   totalItems: number;
   questions: Question[];
   rows: Row[];
+  enrolledStudents: EnrolledStudent[];
 }
 
 export function RosterTable({
@@ -39,6 +41,7 @@ export function RosterTable({
   totalItems,
   questions,
   rows: initialRows,
+  enrolledStudents,
 }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -49,7 +52,7 @@ export function RosterTable({
   >(new Map());
   const [showOmrModal, setShowOmrModal] = useState(false);
   const [completedUploadId, setCompletedUploadId] = useState<string | null>(null);
-  const [omrBannerDismissed, setOmrBannerDismissed] = useState(false);
+  const [showReviewTable, setShowReviewTable] = useState(false);
 
   function mergedRow(r: Row): Row {
     const local = localResults.get(r.studentId);
@@ -155,23 +158,29 @@ export function RosterTable({
         )}
       </div>
 
-      {/* OMR upload completion banner — Slice 8D mounts the review table here */}
-      {completedUploadId && !omrBannerDismissed && (
+      {/* OMR upload complete — show Review Results button */}
+      {completedUploadId && !showReviewTable && (
         <div className="flex items-center justify-between gap-3 px-4 py-3 bg-indigo-50 border border-indigo-200 rounded-lg text-sm">
           <div className="flex items-center gap-2">
             <span className="text-indigo-600">✓</span>
             <span className="text-indigo-900 font-medium">Scan upload complete</span>
-            <span className="text-indigo-600 text-xs">
-              — open <strong>Review Results</strong> to assign students and save scores
-            </span>
           </div>
-          <button
-            onClick={() => setOmrBannerDismissed(true)}
-            className="text-indigo-400 hover:text-indigo-600 transition-colors shrink-0"
-            aria-label="Dismiss"
-          >
-            ×
-          </button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowReviewTable(true)}
+            >
+              Review Results →
+            </Button>
+            <button
+              onClick={() => setCompletedUploadId(null)}
+              className="text-indigo-400 hover:text-indigo-600 transition-colors"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
         </div>
       )}
 
@@ -291,15 +300,27 @@ export function RosterTable({
           })
         )}
       </div>
+      {showReviewTable && completedUploadId && (
+        <OmrReviewTable
+          uploadId={completedUploadId}
+          enrolledStudents={enrolledStudents}
+          onClose={() => {
+            setShowReviewTable(false);
+            setCompletedUploadId(null);
+          }}
+        />
+      )}
       {showOmrModal && (
         <OmrUploadModal
           examId={examId}
           examStatus={examStatus}
           onComplete={(uploadId) => {
             setCompletedUploadId(uploadId);
-            setOmrBannerDismissed(false);
           }}
-          onClose={() => setShowOmrModal(false)}
+          onClose={() => {
+            setShowOmrModal(false);
+            if (completedUploadId) setShowReviewTable(true);
+          }}
         />
       )}
     </div>

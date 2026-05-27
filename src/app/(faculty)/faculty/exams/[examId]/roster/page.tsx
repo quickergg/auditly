@@ -55,6 +55,13 @@ export default async function RosterPage({ params }: { params: { examId: string 
     };
   });
 
+  const enrolledStudents = exam.class.enrollments.map((e) => ({
+    id: e.student.id,
+    studentNumber: e.student.studentNumber,
+    firstName: e.student.firstName,
+    lastName: e.student.lastName,
+  }));
+
   const submittedCount = exam.attempts.filter((a) => a.status === "SUBMITTED").length;
 
   return (
@@ -102,6 +109,7 @@ export default async function RosterPage({ params }: { params: { examId: string 
           totalItems={exam.totalItems}
           questions={exam.questions}
           rows={rows}
+          enrolledStudents={enrolledStudents}
         />
       )}
     </div>
