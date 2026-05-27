@@ -6,15 +6,23 @@ plus a list of issues (double-marked rows, etc.).
 """
 
 from dataclasses import dataclass
+from typing import Literal
 import numpy as np
 from constants import FILL_THRESHOLD, CHOICES
 
 
 @dataclass
 class BubbleIssue:
-    question: int           # 1-based question number
-    issue_type: str         # "double" | "blank" (blank is not an issue, just null)
-    choices: list[str]      # Which choices are involved (e.g. ["A", "B"])
+    question: int                  # 1-based question number
+    issue_type: Literal["double"]  # only "double" is ever emitted; blanks are null answers
+    choices: list[str]             # which choices are shaded (e.g. ["A", "B"])
+
+    def to_dict(self) -> dict:
+        return {
+            "question": self.question,
+            "issue_type": self.issue_type,
+            "choices": self.choices,
+        }
 
 
 def extract_answers(

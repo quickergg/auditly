@@ -1,8 +1,7 @@
 import pytest
 import io
 import zipfile
-import numpy as np
-import cv2
+from test_helpers import make_synthetic_sheet_bytes
 
 
 async def test_health(client):
@@ -11,21 +10,8 @@ async def test_health(client):
     assert response.json() == {"status": "ok"}
 
 
-def make_jpeg_sheet_bytes() -> bytes:
-    """Minimal synthetic sheet with fiducials for API testing."""
-    W, H = 850, 1100
-    img = np.ones((H, W, 3), dtype=np.uint8) * 255
-    fid_size = 30
-    margin = 100
-    for (x, y) in [(margin, margin), (W-margin-fid_size, margin),
-                   (margin, H-margin-fid_size), (W-margin-fid_size, H-margin-fid_size)]:
-        cv2.rectangle(img, (x, y), (x+fid_size, y+fid_size), (0, 0, 0), -1)
-    _, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-    return buf.tobytes()
-
-
 async def test_process_single_image_returns_sheet_array(client):
-    jpeg = make_jpeg_sheet_bytes()
+    jpeg = make_synthetic_sheet_bytes()
     response = await client.post(
         "/process",
         files={"files": ("sheet.jpg", io.BytesIO(jpeg), "image/jpeg")},
@@ -56,7 +42,7 @@ async def test_process_invalid_file_returns_error_in_sheet(client):
 
 
 async def test_process_multiple_files_returns_multiple_sheets(client):
-    jpeg = make_jpeg_sheet_bytes()
+    jpeg = make_synthetic_sheet_bytes()
     response = await client.post(
         "/process",
         files=[
@@ -70,7 +56,7 @@ async def test_process_multiple_files_returns_multiple_sheets(client):
 
 
 async def test_process_zip_file_returns_one_sheet_per_image(client):
-    jpeg = make_jpeg_sheet_bytes()
+    jpeg = make_synthetic_sheet_bytes()
     # Build a ZIP with 2 JPEG files
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -87,7 +73,7 @@ async def test_process_zip_file_returns_one_sheet_per_image(client):
 
 
 async def test_process_ignores_non_image_files_in_zip(client):
-    jpeg = make_jpeg_sheet_bytes()
+    jpeg = make_synthetic_sheet_bytes()
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, "w") as zf:
         zf.writestr("sheet.jpg", jpeg)

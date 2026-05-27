@@ -5,6 +5,11 @@ from ocr import extract_student_number, extract_name
 from constants import CANONICAL_W, CANONICAL_H
 
 
+def _blank_canonical() -> np.ndarray:
+    """White canonical-size image."""
+    return np.ones((CANONICAL_H, CANONICAL_W, 3), dtype=np.uint8) * 255
+
+
 def make_canonical_with_text(zone: tuple, text: str, font_scale: float = 1.2) -> np.ndarray:
     """Create a white canonical image with printed text in the given zone."""
     img = np.ones((CANONICAL_H, CANONICAL_W, 3), dtype=np.uint8) * 255
@@ -23,7 +28,7 @@ def make_canonical_with_text(zone: tuple, text: str, font_scale: float = 1.2) ->
 
 class TestExtractStudentNumber:
     def test_returns_none_on_blank_zone(self):
-        img = np.ones((CANONICAL_H, CANONICAL_W, 3), dtype=np.uint8) * 255
+        img = _blank_canonical()
         result, confidence = extract_student_number(img)
         assert result is None or result.strip() == ""
         assert 0.0 <= confidence <= 1.0
@@ -40,7 +45,7 @@ class TestExtractStudentNumber:
 
 class TestExtractName:
     def test_returns_none_on_blank_zone(self):
-        img = np.ones((CANONICAL_H, CANONICAL_W, 3), dtype=np.uint8) * 255
+        img = _blank_canonical()
         result, confidence = extract_name(img)
         assert result is None or result.strip() == ""
 

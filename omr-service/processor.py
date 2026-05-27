@@ -6,6 +6,7 @@ from fiducial import detect_fiducials, warp_to_canonical
 from bubbles import sample_all_bubbles
 from answers import extract_answers, BubbleIssue
 from ocr import extract_student_number, extract_name
+from constants import CONFIDENCE_ERROR_THRESHOLD
 
 
 @dataclass
@@ -23,14 +24,7 @@ class SheetResult:
             "detected_name": self.detected_name,
             "ocr_confidence": round(self.ocr_confidence, 4),
             "answers": self.answers,
-            "bubble_issues": [
-                {
-                    "q": issue.question,
-                    "type": issue.issue_type,
-                    "choices": issue.choices,
-                }
-                for issue in self.bubble_issues
-            ],
+            "bubble_issues": [issue.to_dict() for issue in self.bubble_issues],
             "processing_error": self.processing_error,
         }
 
@@ -74,12 +68,20 @@ def process_image(image_bytes: bytes) -> SheetResult:
         # ── 6. Answer extraction ─────────────────────────────────────────
         answers, bubble_issues = extract_answers(matrix)
 
+        # Flag low-confidence OCR so the caller can route for manual review
+        error = (
+            f"low_ocr_confidence: {ocr_confidence:.2f}"
+            if ocr_confidence < CONFIDENCE_ERROR_THRESHOLD
+            else None
+        )
+
         return SheetResult(
             detected_student_no=student_no,
             detected_name=name,
             ocr_confidence=ocr_confidence,
             answers=answers,
             bubble_issues=bubble_issues,
+            processing_error=error,
         )
 
     except Exception as exc:  # noqa: BLE001
