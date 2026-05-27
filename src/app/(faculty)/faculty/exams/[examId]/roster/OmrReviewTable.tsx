@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { OmrFixPanel } from "./OmrFixPanel";
 
 // ── Shared types (exported so OmrFixPanel can import them) ────────────────────
 
@@ -404,27 +405,17 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
         )}
       </div>
 
-      {/* ── Fix panel stub — replaced in Task 2 ── */}
+      {/* ── Fix panel (OmrFixPanel) ── */}
       {fixingSheet && (
-        // OmrFixPanel is added in Task 2. For now, a placeholder panel.
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-2xl p-6 shadow-xl space-y-3 max-w-sm w-full">
-            <p className="text-sm font-semibold text-slate-900">Fix Sheet</p>
-            <p className="text-xs text-slate-500">
-              Sheet: {fixingSheet.detectedStudentNo ?? fixingSheet.id}
-            </p>
-            <p className="text-xs text-amber-700">
-              Full fix panel implemented in Task 2.
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFixingSheetId(null)}
-            >
-              Close
-            </Button>
-          </div>
-        </div>
+        <OmrFixPanel
+          sheet={fixingSheet}
+          enrolledStudents={enrolledStudents}
+          onSheetUpdated={(updated) => {
+            handleSheetUpdated(updated);
+            setFixingSheetId(null);
+          }}
+          onClose={() => setFixingSheetId(null)}
+        />
       )}
     </div>
   );
