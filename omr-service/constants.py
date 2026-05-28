@@ -49,10 +49,12 @@ BINARIZE_THRESHOLD = 60
 # Measured from the PUP-Lopez BSA reference template.
 #
 # Name box  — wide left field, "PRINT NAME IN BLOCK LETTERS"
-OCR_NAME_ZONE     = (75,  275, 1885, 385)
+# Zones are intentionally generous (±30 px vertical, ±20 px horizontal)
+# to tolerate minor warp variance from phone-photo scans.
+OCR_NAME_ZONE     = (55,  245, 1910, 420)
 #
 # Student number box — right field, format YYYY-XXXXX-LQ-0
-OCR_STUDENT_ZONE  = (1905, 275, 2475, 385)
+OCR_STUDENT_ZONE  = (1885, 245, 2500, 420)
 
 # ── Bubble grid ──────────────────────────────────────────────────────
 # Questions  1–25 : left column
@@ -70,20 +72,21 @@ ROW_PITCH = 101
 # X-coordinates of each choice (A=0, B=1, C=2, D=3, E=4) centre
 # for each question-column group.
 #
-# Calibration history:
-#   v1 (original): Col1 A=158, Col2 A=893,  Col3 A=1628  ← wrong
-#   v2 (visual):   Col1 A=395, Col2 A=1097, Col3 A=1785  ← shifted, still wrong
-#   v3 (live test): Col2 "B" circle at x=1170 detected filled A bubbles
-#                   → actual A is one pitch (73 px) to the RIGHT of v2 estimate
-#                   → shift ALL columns +73 px uniformly.
-#   Col1 A: 395+73 = 468   (16.5 % of 2550)
-#   Col2 A: 1097+73 = 1170 (45.9 %) ← confirmed by live detection
-#   Col3 A: 1785+73 = 1858 (72.9 %)
+# Calibration history (each iteration confirmed via live upload):
+#   v1 (original): Col1 A= 158, Col2 A= 893, Col3 A=1628  ← wrong
+#   v2 (visual):   Col1 A= 395, Col2 A=1097, Col3 A=1785  ← still wrong
+#   v3 (live #1):  Col2 "B" circle at 1170 hit filled A → shift all +73
+#                  Col1 A= 468, Col2 A=1170✓, Col3 A=1858
+#   v4 (live #2):  Col2 A confirmed. Col3 "B" circle at 1931 hit filled A.
+#                  Col1: zero detections → symmetric spacing:
+#                    gap col2→col3 = 1931-1170 = 761 px
+#                    col1 A = 1170-761 = 409
+#                  Col1 A= 409, Col2 A=1170✓, Col3 A=1931✓
 # Inter-choice pitch ≈ 73 px (≈ 0.24" at 300 DPI).
 COLUMN_CHOICE_X = [
-    [468,  541,  614,  687,  760],   # Column 1 (Q  1–25): A  B  C  D  E
-    [1170, 1243, 1316, 1389, 1462],  # Column 2 (Q 26–50): A  B  C  D  E  ← confirmed
-    [1858, 1931, 2004, 2077, 2150],  # Column 3 (Q 51–75): A  B  C  D  E
+    [ 409,  482,  555,  628,  701],  # Column 1 (Q  1–25): A  B  C  D  E
+    [1170, 1243, 1316, 1389, 1462],  # Column 2 (Q 26–50): A  B  C  D  E  ✓ confirmed
+    [1931, 2004, 2077, 2150, 2223],  # Column 3 (Q 51–75): A  B  C  D  E  ✓ confirmed
 ]
 
 # Radius (px) of the sampling circle per bubble.
@@ -94,10 +97,12 @@ COLUMN_CHOICE_X = [
 BUBBLE_SAMPLE_RADIUS = 24
 
 # Fill ratio threshold — bubble is "shaded" if dark_px / total_px > this.
-# Phone-photo pen fills vary (JPEG compression, lighting) — only 3 of 25
-# bubbles in the live test exceeded 0.35. Lowered to 0.25 to catch lighter
-# marks while remaining well above empty-circle outlines (~0.05–0.12).
-FILL_THRESHOLD = 0.25
+# Live test (phone-photo JPEG, pen fill): col2 correct at 0.25 detected
+# only 7/25 bubbles. Empty circle outlines sample near-zero (sampling
+# circle radius 24 is inside the hollow interior, far from the stroke).
+# Lowered to 0.15 to catch JPEG-compressed lighter pen fills while
+# remaining comfortably above empty-circle baselines (~0.02–0.08).
+FILL_THRESHOLD = 0.15
 
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50

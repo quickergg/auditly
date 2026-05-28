@@ -34,10 +34,16 @@ def _run_tesseract(roi: np.ndarray, config: str) -> tuple[str, float]:
     data = pytesseract.image_to_data(
         bw, config=config, output_type=pytesseract.Output.DICT
     )
+    # Tesseract confidence values:
+    #   -1  → no text found at all (skip)
+    #    0  → text found but Tesseract is uncertain (include — better than nothing)
+    #   >0  → normal confident read
+    # Previously filtered `> 0`, which discarded all conf=0 reads and caused
+    # combined_ocr_confidence=0.00 on phone-photo scans.
     words = [
-        (data["text"][i], int(data["conf"][i]))
+        (data["text"][i], max(int(data["conf"][i]), 1))  # floor conf at 1 so avg > 0
         for i in range(len(data["text"]))
-        if data["text"][i].strip() and int(data["conf"][i]) > 0
+        if data["text"][i].strip() and int(data["conf"][i]) >= 0
     ]
     if not words:
         return ("", 0.0)
