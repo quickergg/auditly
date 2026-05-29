@@ -1,5 +1,37 @@
 # OMR Timing-Mark-Anchored Grid Detection Implementation Plan
 
+> **REVISION 2026-05-29 — superseded column half.** Validation against real
+> scans showed bubble-to-mark fractions are NOT scan-invariant under paper
+> curvature. The approach pivoted to a **Normalize → OMR → Confidence-gate →
+> Accept/Reject** pipeline (read flat scans, reject curved ones). See
+> `docs/superpowers/specs/2026-05-29-omr-normalize-confidence-pipeline-design.md`.
+>
+> **Status of tasks below:**
+> - Tasks 1–3 (timing-mark ROWS): DONE and retained — rows were never the problem.
+> - Task 4 (COLUMN_FRACTIONS) and Task 5 (fraction-based build_bubble_grid): REPLACED.
+> - Tasks 6–11 (sample/synthetic/processor/diag/UI/acceptance): retained, with
+>   processor integration expanded (normalize + columns + confidence gate).
+>
+> **REVISED remaining task list (replaces Tasks 4–5, augments 8 & 11):**
+> - **R1 — Normalization:** `normalize.py::flat_field(warped)` (divide by Gaussian
+>   blur). Unit test: a shadow-gradient image flattens to near-uniform.
+> - **R2 — Column detection:** `grid.py::detect_column_centers(flat, anchors)`
+>   (3-band split by wide gaps + merge small dips; A=x_lo+r, E=x_hi-r; 5 even).
+>   `grid.py::build_bubble_grid(anchors, column_centers)` (x from columns, y
+>   interpolated along each row). Unit tests on synthetic bands.
+> - **R3 — Confidence gate:** `confidence.py::assess_confidence(...) ->
+>   ConfidenceResult(ok, reason, metrics)` implementing the 8 metrics in the spec.
+>   Threshold constants in `constants.py`. Unit tests per metric.
+> - **R4 — Processor integration:** warp → flat_field → rows → columns → grid →
+>   sample → assess_confidence → (reject `failed_stage="confidence_gate"` | extract).
+> - **R5 — diag + constants cleanup** (Task 9), **UI mapping** for
+>   `confidence_gate` (Task 10), **acceptance** (Task 11): all-A ACCEPT ≥70/75,
+>   all-B REJECT.
+>
+> **Empirically validated already (controller prototype):** flat-field + rows +
+> band columns read all-A 70/75; confidence metrics give all-A pitch-diff 0.0% /
+> spacing-diff 0.2% (accept) vs all-B 8.0% / 11.5% (reject).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace fragile fixed bubble coordinates with a per-scan grid anchored to the sheet's left/right timing marks, so the OMR reader survives uncontrolled phone-photo skew/curvature and cleanly rejects sheets it can't read.

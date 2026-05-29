@@ -14,14 +14,16 @@ import cv2
 import numpy as np
 
 from fiducial import detect_fiducials, warp_to_canonical
+from normalize import flat_field
+from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
 from bubbles import sample_all_bubbles
 from answers import extract_answers, BubbleIssue
+from confidence import assess_confidence
 from ocr import extract_student_number, extract_name
 from constants import (
     CONFIDENCE_ERROR_THRESHOLD,
     CANONICAL_W, CANONICAL_H,
     BINARIZE_THRESHOLD,
-    GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X,
     BUBBLE_SAMPLE_RADIUS, FILL_THRESHOLD, CHOICES,
     MIN_IMAGE_DIM, MAX_IMAGE_DIM,
     EXPECTED_ASPECT, MAX_ASPECT_DEVIATION,
@@ -78,23 +80,17 @@ def _save_artifact(name: str, img: np.ndarray, prefix: str = "") -> None:
         logger.warning("[artifact] could not save %s: %s", name, exc)
 
 
-def _draw_bubble_overlay(warped: np.ndarray, matrix: np.ndarray) -> np.ndarray:
-    """Return a copy of *warped* with bubble sampling circles drawn on it."""
+def _draw_bubble_overlay(warped: np.ndarray, matrix: np.ndarray, grid: np.ndarray) -> np.ndarray:
+    """Return a copy of *warped* with bubble sampling circles drawn at the
+    per-scan grid positions (green = filled, orange = empty)."""
     overlay = warped.copy()
-    for col_idx, col_xs in enumerate(COLUMN_CHOICE_X):
-        for row_idx in range(25):
-            q_idx = col_idx * 25 + row_idx
-            cy = GRID_TOP + row_idx * ROW_PITCH
-            for choice_idx, cx in enumerate(col_xs):
-                fill = float(matrix[q_idx, choice_idx])
-                color = (0, 180, 0) if fill > FILL_THRESHOLD else (0, 120, 220)
-                cv2.circle(overlay, (cx, cy), BUBBLE_SAMPLE_RADIUS, color, 2)
-                if fill > 0.10:
-                    cv2.putText(
-                        overlay, f"{fill:.2f}",
-                        (cx - 22, cy - BUBBLE_SAMPLE_RADIUS - 4),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.35, color, 1,
-                    )
+    for q_idx in range(75):
+        for choice_idx in range(5):
+            cx = int(round(grid[q_idx, choice_idx, 0]))
+            cy = int(round(grid[q_idx, choice_idx, 1]))
+            fill = float(matrix[q_idx, choice_idx])
+            color = (0, 180, 0) if fill > FILL_THRESHOLD else (0, 120, 220)
+            cv2.circle(overlay, (cx, cy), BUBBLE_SAMPLE_RADIUS, color, 2)
     return overlay
 
 
@@ -204,6 +200,11 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
         logger.info("[%s] warp OK — %dx%d", tag, ww, wh)
         _save_artifact("04_warped", warped, tag)
 
+        # ── Stage 4.5: Normalize (flat-field illumination) ───────────────
+        flat = flat_field(warped)
+        gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
+        _save_artifact("045_flat", flat, tag)
+
         # ── Stage 5: OCR zones ───────────────────────────────────────────
         student_no, sn_conf = extract_student_number(warped)
         name, nm_conf = extract_name(warped)
@@ -213,33 +214,53 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
             tag, student_no, sn_conf, name, nm_conf, ocr_confidence,
         )
 
-        # ── Stage 6: Bubble sampling ─────────────────────────────────────
-        matrix = sample_all_bubbles(warped)
-        max_fill = float(matrix.max())
-        above_thresh = int(np.sum(matrix > FILL_THRESHOLD))
-        above_10 = int(np.sum(matrix > 0.10))
-        logger.info(
-            "[%s] bubbles — max_fill=%.3f  above_thresh(%.2f)=%d  above_0.10=%d",
-            tag, max_fill, FILL_THRESHOLD, above_thresh, above_10,
-        )
-        if above_thresh == 0 and max_fill < 0.20:
-            logger.warning(
-                "[%s] bubble grid WARNING — no bubbles detected above threshold. "
-                "Check GRID_TOP/ROW_PITCH/COLUMN_CHOICE_X in constants.py. "
-                "Run: python calibrate.py <scan.jpg>",
-                tag,
+        # ── Stage 6a: Grid detection (rows + columns) on normalized image ─
+        det = detect_row_anchors(flat)
+        if det.anchors is None:
+            logger.error("[%s] grid detection FAILED — %s", tag, det.reason)
+            return SheetResult(
+                processing_error=f"grid_detection_failed: {det.reason}",
+                failed_stage="grid_detection",
             )
+        column_centers = detect_column_centers(flat, det.anchors)
+        logger.info(
+            "[%s] grid — 25 row anchors, columns=%s",
+            tag, "ok" if column_centers else "FAILED",
+        )
 
-        if DEBUG_OMR:
-            overlay = _draw_bubble_overlay(warped, matrix)
-            _save_artifact("05_bubble_overlay", overlay, tag)
+        # ── Stage 6b: Bubble sampling (fills read from raw gray) ──────────
+        matrix = None
+        if column_centers is not None:
+            grid = build_bubble_grid(det.anchors, column_centers)
+            matrix = sample_all_bubbles(gray, grid)
+            logger.info(
+                "[%s] bubbles — max_fill=%.3f  above_thresh(%.2f)=%d",
+                tag, float(matrix.max()), FILL_THRESHOLD,
+                int(np.sum(matrix > FILL_THRESHOLD)),
+            )
+            if DEBUG_OMR:
+                _save_artifact("05_bubble_overlay", _draw_bubble_overlay(warped, matrix, grid), tag)
+
+        # ── Stage 6c: Confidence gate — reject poor scans ────────────────
+        conf = assess_confidence(gray, det.left_fit, det.right_fit, column_centers, matrix)
+        logger.info("[%s] confidence — ok=%s metrics=%s", tag, conf.ok, conf.metrics)
+        if not conf.ok:
+            return SheetResult(
+                detected_student_no=student_no,
+                detected_name=name,
+                ocr_confidence=ocr_confidence,
+                processing_error=f"confidence_gate: {conf.reason}",
+                failed_stage="confidence_gate",
+            )
 
         # ── Stage 7: Answer extraction ───────────────────────────────────
         answers, bubble_issues = extract_answers(matrix)
         answered = sum(1 for v in answers.values() if v is not None)
+        doubles = sum(1 for i in bubble_issues if i.issue_type == "double")
+        faints = sum(1 for i in bubble_issues if i.issue_type == "faint")
         logger.info(
-            "[%s] answers — %d/75 answered, %d double-marks",
-            tag, answered, len(bubble_issues),
+            "[%s] answers — %d/75 answered, %d double-marks, %d faint-recovered",
+            tag, answered, doubles, faints,
         )
 
         # Low OCR confidence flag (not a hard failure — answers still returned)

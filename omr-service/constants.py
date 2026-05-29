@@ -45,6 +45,36 @@ FIDUCIAL_MAX_AREA = 25000  # px² canonical  (corner fiducials: ≈ 8 000–10 0
 # treated as black (fiducials, text, filled bubbles).
 BINARIZE_THRESHOLD = 60
 
+# ── Timing-mark grid detection ───────────────────────────────────────
+EXPECTED_ROWS = 25          # bubble rows per page-column = timing marks per margin
+MARK_PITCH_MIN = 70.0       # px, plausible inter-mark spacing on a full warp
+MARK_PITCH_MAX = 110.0
+MARK_FIT_TOLERANCE = 18.0   # px, max offset of a real mark from its grid slot
+MARK_MIN_REAL = 23          # require >= 23/25 real marks per margin to accept
+MARK_MARGIN_FRAC = 0.15     # search the outer 15% of width on each side
+MARK_AREA_MIN = 200         # px^2, smallest accepted timing-mark blob (canonical)
+MARK_AREA_MAX = 6000        # px^2, largest
+
+# ── Per-scan column detection ────────────────────────────────────────
+# Columns are detected per scan (not fixed), because bubble-to-mark positions
+# are NOT scan-invariant under paper curvature. The row-band dark profile is
+# split into 3 page-column bands; within each band A_center = x_lo + ring_r and
+# E_center = x_hi - ring_r, with 5 choices evenly spaced.
+BUBBLE_RING_RADIUS = 27     # px, printed bubble outline radius (canonical)
+COL_BAND_MERGE_GAP = 120    # px, dips smaller than this stay within one band
+COL_BAND_MIN_WIDTH = 180    # px, a page-column band must be at least this wide
+COL_DARK_FRAC = 0.08        # band activity threshold = this * profile max
+
+# ── Confidence gate thresholds (reject poor scans) ───────────────────
+# Validated separation: all-A pitch-diff 0.0% / spacing-diff 0.2% (ACCEPT);
+# all-B (crumpled) 8.0% / 11.5% (REJECT).
+CONF_MARK_PITCH_DIFF_MAX = 0.06   # L vs R timing-mark pitch relative diff
+CONF_COL_SPACING_DIFF_MAX = 0.08  # page-column center spacing relative diff
+CONF_COL_PITCH_MIN = 55.0         # intra-band choice pitch bounds
+CONF_COL_PITCH_MAX = 80.0
+CONF_MIN_CLASSIFIABLE = 0.85      # ≥85% of questions must be clearly mark-or-blank
+CONF_SHARPNESS_MIN = 80.0         # Laplacian variance floor (blur guard)
+
 # ── OCR zones (x1, y1, x2, y2) in canonical image ───────────────────
 # Measured from the PUP-Lopez BSA reference template.
 #
@@ -64,35 +94,10 @@ OCR_NAME_ZONE     = (95,   250, 1540, 330)
 OCR_STUDENT_ZONE  = (1915, 250, 2495, 330)
 
 # ── Bubble grid ──────────────────────────────────────────────────────
-# Questions  1–25 : left column
-# Questions 26–50 : middle column
-# Questions 51–75 : right column
-#
-# Y-coordinate of row-1 bubble centre (after warp).
-# MEASURED via measure.py from left/right timing marks on the warped
-# reference scan: 25 marks at y = 722 … 2850. Row 1 centre = 722.
-# (Prior hand-guessed values 395/565 were 150-330 px too high.)
-GRID_TOP = 722
-
-# Vertical distance (px) between consecutive row centres.
-# MEASURED: (2850 − 722) / 24 = 88.7 px. Timing-mark spacing 87–90 px.
-# (Prior guess 101 over-spaced the grid, drifting ~12 px/row off the bubbles.)
-ROW_PITCH = 89
-
-# X-coordinates of each choice (A=0, B=1, C=2, D=3, E=4) centre
-# for each question-column group.
-#
-# MEASURED via measure.py: HoughCircles on the warped reference scan
-# detected the printed bubble outlines; their x-centres cluster into the
-# three column groups below. Inter-choice pitch = 66 px; inter-column
-# gap ≈ 824 px. Column 2 detected cleanly as 5 circles (1137…1402);
-# columns 1 and 3 reconstructed at the same 66 px pitch.
-# (Prior hand-guessed pitch 73 and A-positions 409/1170/1931 were all off.)
-COLUMN_CHOICE_X = [
-    [ 312,  378,  445,  511,  578],  # Column 1 (Q  1–25): A  B  C  D  E
-    [1137, 1203, 1270, 1336, 1402],  # Column 2 (Q 26–50): A  B  C  D  E
-    [1960, 2027, 2093, 2160, 2226],  # Column 3 (Q 51–75): A  B  C  D  E
-]
+# Bubble ROW and COLUMN positions are detected PER SCAN (see grid.py:
+# timing-mark rows + per-page-column band detection). There are no fixed
+# GRID_TOP / ROW_PITCH / COLUMN_CHOICE_X constants — those were removed
+# because bubble-to-mark positions are not scan-invariant under curvature.
 
 # Radius (px) of the sampling circle per bubble.
 # MEASURED bubble radius ≈ 27 px (HoughCircles median). Sample radius is
@@ -106,6 +111,18 @@ BUBBLE_SAMPLE_RADIUS = 18
 # two populations while guarding against JPEG-compressed lighter fills.
 # History: 0.25 → "Double A,B,C" false positives (empty interiors exceeded it).
 FILL_THRESHOLD = 0.30
+
+# ── Faint-mark recovery (lighting-gradient fallback) ─────────────────
+# Phone scans often light the upper/edge regions brighter, so a real pen
+# fill there photographs as mid-gray and lands BELOW FILL_THRESHOLD
+# (observed ~0.15–0.30 on the reference scan's top-right bubbles).
+# When NO choice clears the absolute threshold, recover a choice only if
+# it is both (a) at least REL_FILL_FLOOR filled and (b) at least
+# REL_DOMINANCE × the next-darkest choice — i.e. unambiguously dominant.
+# Recovered answers are returned AND flagged as "faint" issues so faculty
+# can verify them. Genuinely blank rows (all choices ~equal-low) never fire.
+REL_FILL_FLOOR = 0.15   # minimum fill for a relative-recovered answer
+REL_DOMINANCE  = 2.0    # winner must be ≥ this × the runner-up
 
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50

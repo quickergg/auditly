@@ -2,7 +2,6 @@ import cv2
 import numpy as np
 from constants import (
     CANONICAL_H, CANONICAL_W,
-    GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X,
     BUBBLE_SAMPLE_RADIUS,
 )
 
@@ -55,24 +54,26 @@ def compute_fill_ratio(img: np.ndarray, cx: int, cy: int, radius: int) -> float:
     return dark / total
 
 
-def sample_all_bubbles(img: np.ndarray) -> np.ndarray:
+def sample_all_bubbles(img: np.ndarray, grid: np.ndarray) -> np.ndarray:
     """
-    Sample all 75 bubble cells in the canonical warped image.
+    Sample all 75 bubble cells at the per-scan positions in `grid`.
+
+    Args:
+        img:  warped (normalized) canonical image, BGR or gray.
+        grid: (75, 5, 2) array of (x, y) bubble centers from
+              grid.build_bubble_grid().
 
     Returns a (75, 5) NumPy array of fill ratios.
-    Row index = question number - 1 (0-based).
-    Column index = choice index (0=A, 1=B, 2=C, 3=D, 4=E).
+    Row index = question number - 1; column index = choice (0=A … 4=E).
     """
-    # Convert once so compute_fill_ratio receives a grayscale array every call.
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
 
     matrix = np.zeros((75, 5), dtype=np.float32)
-    for col_idx, col_xs in enumerate(COLUMN_CHOICE_X):
-        for row_idx in range(25):
-            q_idx = col_idx * 25 + row_idx
-            cy = GRID_TOP + row_idx * ROW_PITCH
-            for choice_idx, cx in enumerate(col_xs):
-                matrix[q_idx, choice_idx] = compute_fill_ratio(
-                    gray, cx, cy, BUBBLE_SAMPLE_RADIUS
-                )
+    for q_idx in range(75):
+        for choice_idx in range(5):
+            cx = int(round(grid[q_idx, choice_idx, 0]))
+            cy = int(round(grid[q_idx, choice_idx, 1]))
+            matrix[q_idx, choice_idx] = compute_fill_ratio(
+                gray, cx, cy, BUBBLE_SAMPLE_RADIUS
+            )
     return matrix
