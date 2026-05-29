@@ -45,6 +45,18 @@ FIDUCIAL_MAX_AREA = 25000  # px² canonical  (corner fiducials: ≈ 8 000–10 0
 # treated as black (fiducials, text, filled bubbles).
 BINARIZE_THRESHOLD = 60
 
+# ── Timing-mark grid detection ───────────────────────────────────────
+EXPECTED_ROWS = 25          # bubble rows per page-column = timing marks per margin
+MARK_PITCH_MIN = 70.0       # px, plausible inter-mark spacing on a full warp
+MARK_PITCH_MAX = 110.0
+MARK_FIT_TOLERANCE = 18.0   # px, max offset of a real mark from its grid slot
+MARK_MIN_REAL = 23          # require >= 23/25 real marks per margin to accept
+MARK_MARGIN_FRAC = 0.15     # search the outer 15% of width on each side
+MARK_AREA_MIN = 200         # px^2, smallest accepted timing-mark blob (canonical)
+MARK_AREA_MAX = 6000        # px^2, largest
+
+COLUMN_FRACTIONS = [0.0] * 15  # PLACEHOLDER — calibrated in a later task
+
 # ── OCR zones (x1, y1, x2, y2) in canonical image ───────────────────
 # Measured from the PUP-Lopez BSA reference template.
 #
@@ -106,6 +118,18 @@ BUBBLE_SAMPLE_RADIUS = 18
 # two populations while guarding against JPEG-compressed lighter fills.
 # History: 0.25 → "Double A,B,C" false positives (empty interiors exceeded it).
 FILL_THRESHOLD = 0.30
+
+# ── Faint-mark recovery (lighting-gradient fallback) ─────────────────
+# Phone scans often light the upper/edge regions brighter, so a real pen
+# fill there photographs as mid-gray and lands BELOW FILL_THRESHOLD
+# (observed ~0.15–0.30 on the reference scan's top-right bubbles).
+# When NO choice clears the absolute threshold, recover a choice only if
+# it is both (a) at least REL_FILL_FLOOR filled and (b) at least
+# REL_DOMINANCE × the next-darkest choice — i.e. unambiguously dominant.
+# Recovered answers are returned AND flagged as "faint" issues so faculty
+# can verify them. Genuinely blank rows (all choices ~equal-low) never fire.
+REL_FILL_FLOOR = 0.15   # minimum fill for a relative-recovered answer
+REL_DOMINANCE  = 2.0    # winner must be ≥ this × the runner-up
 
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50

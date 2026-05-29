@@ -1,0 +1,87 @@
+"""
+Per-scan bubble-grid detection anchored to the sheet's timing marks.
+
+Replaces fixed canonical coordinates. See
+docs/superpowers/specs/2026-05-29-omr-timing-mark-grid-detection-design.md
+"""
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+from constants import (
+    CANONICAL_W, CANONICAL_H, EXPECTED_ROWS,
+    MARK_PITCH_MIN, MARK_PITCH_MAX, MARK_FIT_TOLERANCE, MARK_MIN_REAL,
+    MARK_MARGIN_FRAC, MARK_AREA_MIN, MARK_AREA_MAX,
+    COLUMN_FRACTIONS,
+)
+
+
+@dataclass
+class FitResult:
+    ok: bool
+    slots: list[float] = field(default_factory=list)  # EXPECTED_ROWS fitted y-positions
+    n_real: int = 0                                    # slots matched to a real candidate
+    pitch: float = 0.0
+    max_residual: float = 0.0
+    reason: str = ""
+
+
+def _fit_periodic(
+    y_centers: list[float],
+    expected_n: int = EXPECTED_ROWS,
+    pitch_lo: float = MARK_PITCH_MIN,
+    pitch_hi: float = MARK_PITCH_MAX,
+    tol: float = MARK_FIT_TOLERANCE,
+    min_real: int = MARK_MIN_REAL,
+) -> FitResult:
+    """Fit a regular comb of `expected_n` marks to candidate y-centers.
+
+    Robust to leading/trailing noise: tries each candidate as the comb anchor
+    and keeps the phase with the most inliers. Returns ok=False with a reason
+    when the grid cannot be located confidently.
+    """
+    ys = sorted(float(y) for y in y_centers)
+    if len(ys) < min_real:
+        return FitResult(False, reason=f"only {len(ys)} marks found, need >= {min_real}")
+
+    diffs = [b - a for a, b in zip(ys, ys[1:])]
+    plausible = [d for d in diffs if pitch_lo <= d <= pitch_hi]
+    if not plausible:
+        return FitResult(False, reason="no consistent mark spacing")
+    pitch = float(np.median(plausible))
+
+    # Phase search: try each candidate as slot-0, count inliers.
+    best_anchor, best_inliers = ys[0], -1
+    for anchor in ys:
+        slots = [anchor + k * pitch for k in range(expected_n)]
+        inliers = sum(
+            1 for s in slots if any(abs(y - s) <= tol for y in ys)
+        )
+        if inliers > best_inliers:
+            best_inliers, best_anchor = inliers, anchor
+
+    slots = [best_anchor + k * pitch for k in range(expected_n)]
+
+    # Match each slot to the nearest unused candidate within tolerance.
+    used = [False] * len(ys)
+    n_real, residuals = 0, []
+    for s in slots:
+        best_i, best_d = -1, tol + 1
+        for i, y in enumerate(ys):
+            if used[i]:
+                continue
+            d = abs(y - s)
+            if d < best_d:
+                best_d, best_i = d, i
+        if best_i >= 0:
+            used[best_i] = True
+            n_real += 1
+            residuals.append(best_d)
+
+    max_res = max(residuals) if residuals else 999.0
+    if n_real < min_real:
+        return FitResult(False, n_real=n_real, pitch=pitch, max_residual=max_res,
+                         reason=f"only {n_real}/{expected_n} marks aligned to grid")
+    return FitResult(True, slots=slots, n_real=n_real, pitch=pitch,
+                     max_residual=max_res, reason="ok")
