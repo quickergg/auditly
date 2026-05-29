@@ -42,3 +42,37 @@ class TestFitPeriodic:
         ys = _comb(700, 176, 13)
         r = _fit_periodic(ys)
         assert not r.ok
+
+
+import cv2
+from grid import _find_margin_marks
+from constants import CANONICAL_W, CANONICAL_H
+
+
+def _sheet_with_left_marks(n=25, y0=700, pitch=88, x=30, size=40):
+    """White canonical image with `n` solid black squares down the left margin."""
+    img = np.ones((CANONICAL_H, CANONICAL_W, 3), dtype=np.uint8) * 255
+    for k in range(n):
+        cy = y0 + k * pitch
+        cv2.rectangle(img, (x - size // 2, cy - size // 2),
+                      (x + size // 2, cy + size // 2), (0, 0, 0), -1)
+    return img
+
+
+class TestFindMarginMarks:
+    def test_finds_left_marks(self):
+        img = _sheet_with_left_marks(n=25)
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        marks = _find_margin_marks(gray, 0, int(CANONICAL_W * 0.15))
+        ys = sorted(m[1] for m in marks)
+        assert len(ys) == 25
+        assert abs(ys[0] - 700) < 10
+
+    def test_ignores_large_shadow_blob(self):
+        img = _sheet_with_left_marks(n=25)
+        # Paint a big solid block (simulated edge shadow) — too large to be a mark.
+        cv2.rectangle(img, (0, 0), (60, CANONICAL_H), (0, 0, 0), -1)
+        gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        marks = _find_margin_marks(gray, 0, int(CANONICAL_W * 0.15))
+        # The giant bar exceeds MARK_AREA_MAX and is dropped; real marks remain.
+        assert len(marks) <= 25

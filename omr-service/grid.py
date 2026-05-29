@@ -85,3 +85,28 @@ def _fit_periodic(
                          reason=f"only {n_real}/{expected_n} marks aligned to grid")
     return FitResult(True, slots=slots, n_real=n_real, pitch=pitch,
                      max_residual=max_res, reason="ok")
+
+
+def _find_margin_marks(gray: np.ndarray, x_start: int, x_end: int) -> list[tuple[int, int]]:
+    """Return (x_center, y_center) of timing-mark-shaped blobs in a vertical band.
+
+    Filters by area and solidity so the page-edge shadow (large, irregular)
+    and stray text are rejected.
+    """
+    band = gray[:, x_start:x_end]
+    _, binary = cv2.threshold(band, 100, 255, cv2.THRESH_BINARY_INV)
+    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    marks: list[tuple[int, int]] = []
+    for c in contours:
+        x, y, w, h = cv2.boundingRect(c)
+        area = w * h
+        if not (MARK_AREA_MIN <= area <= MARK_AREA_MAX):
+            continue
+        aspect = w / h if h else 0
+        if not (0.3 <= aspect <= 3.5):
+            continue
+        fill = cv2.contourArea(c) / area if area else 0
+        if fill < 0.6:
+            continue
+        marks.append((x_start + x + w // 2, y + h // 2))
+    return marks
