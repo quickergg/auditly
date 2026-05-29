@@ -110,3 +110,42 @@ def _find_margin_marks(gray: np.ndarray, x_start: int, x_end: int) -> list[tuple
             continue
         marks.append((x_start + x + w // 2, y + h // 2))
     return marks
+
+
+Point = tuple[float, float]
+
+
+@dataclass
+class GridDetection:
+    anchors: list[tuple[Point, Point]] | None  # 25 (left_pt, right_pt) pairs, or None
+    reason: str
+
+
+def detect_row_anchors(warped: np.ndarray) -> GridDetection:
+    """Locate 25 per-row (left_mark, right_mark) anchors on the warped image.
+
+    Returns GridDetection(anchors=None, reason=...) when either margin cannot be
+    fit to a confident 25-mark comb.
+    """
+    gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY) if warped.ndim == 3 else warped
+    w = gray.shape[1]
+    band = int(w * MARK_MARGIN_FRAC)
+
+    left_marks = _find_margin_marks(gray, 0, band)
+    right_marks = _find_margin_marks(gray, w - band, w)
+
+    left_fit = _fit_periodic([m[1] for m in left_marks])
+    if not left_fit.ok:
+        return GridDetection(None, f"left timing marks: {left_fit.reason}")
+    right_fit = _fit_periodic([m[1] for m in right_marks])
+    if not right_fit.ok:
+        return GridDetection(None, f"right timing marks: {right_fit.reason}")
+
+    # Representative x per margin (median of detected mark x's).
+    left_x = float(np.median([m[0] for m in left_marks])) if left_marks else 0.0
+    right_x = float(np.median([m[0] for m in right_marks])) if right_marks else float(w)
+
+    anchors: list[tuple[Point, Point]] = []
+    for ly, ry in zip(left_fit.slots, right_fit.slots):
+        anchors.append(((left_x, ly), (right_x, ry)))
+    return GridDetection(anchors, "ok")

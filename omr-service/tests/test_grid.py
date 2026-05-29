@@ -76,3 +76,46 @@ class TestFindMarginMarks:
         marks = _find_margin_marks(gray, 0, int(CANONICAL_W * 0.15))
         # The giant bar exceeds MARK_AREA_MAX and is dropped; real marks remain.
         assert len(marks) <= 25
+
+
+from grid import detect_row_anchors, GridDetection
+
+
+def _sheet_with_both_margins(n=25, y0=700, pitch=88, size=40, skew=0):
+    """White canonical image with marks on BOTH margins. `skew` shifts the
+    right-margin y down progressively to simulate a tilted scan."""
+    img = np.ones((CANONICAL_H, CANONICAL_W, 3), dtype=np.uint8) * 255
+    lx, rx = 30, CANONICAL_W - 30
+    for k in range(n):
+        ly = y0 + k * pitch
+        ry = y0 + k * pitch + (skew * k)
+        cv2.rectangle(img, (lx - size // 2, ly - size // 2),
+                      (lx + size // 2, ly + size // 2), (0, 0, 0), -1)
+        cv2.rectangle(img, (rx - size // 2, ry - size // 2),
+                      (rx + size // 2, ry + size // 2), (0, 0, 0), -1)
+    return img
+
+
+class TestDetectRowAnchors:
+    def test_detects_25_paired_rows(self):
+        img = _sheet_with_both_margins()
+        result = detect_row_anchors(img)
+        assert result.anchors is not None
+        assert len(result.anchors) == 25
+        left0, right0 = result.anchors[0]
+        assert abs(left0[1] - 700) < 10
+        assert right0[0] > left0[0]
+
+    def test_captures_skew_in_right_anchor(self):
+        img = _sheet_with_both_margins(skew=2)  # right side drifts down 2px/row
+        result = detect_row_anchors(img)
+        assert result.anchors is not None
+        l_last, r_last = result.anchors[24]
+        assert r_last[1] - l_last[1] > 30   # ~48px accumulated skew captured
+
+    def test_missing_right_margin_rejected(self):
+        img = _sheet_with_both_margins()
+        img[:, CANONICAL_W - 200:] = 255    # erase right marks
+        result = detect_row_anchors(img)
+        assert result.anchors is None
+        assert "right" in result.reason.lower()
