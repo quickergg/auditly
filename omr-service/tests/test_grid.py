@@ -119,3 +119,60 @@ class TestDetectRowAnchors:
         result = detect_row_anchors(img)
         assert result.anchors is None
         assert "right" in result.reason.lower()
+
+
+def _sheet_with_bubbles(filled=None):
+    """Canonical sheet with timing marks + 3 page-columns of bubble rings."""
+    from test_helpers import make_synthetic_sheet_bytes
+    import cv2
+    b = make_synthetic_sheet_bytes(filled=filled or {})
+    arr = np.frombuffer(b, dtype=np.uint8)
+    return cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+
+
+class TestColumnDetection:
+    def test_detects_15_centers_in_3_groups(self):
+        from grid import detect_column_centers
+        g = _sheet_with_bubbles()
+        # rows from the synthetic sheet's own marks
+        det = detect_row_anchors(g)
+        centers = detect_column_centers(g, det.anchors)
+        assert centers is not None and len(centers) == 15
+        # 3 page-columns, evenly spaced within each
+        for grp in range(3):
+            block = centers[grp * 5:(grp + 1) * 5]
+            d = np.diff(block)
+            assert d.max() - d.min() < 6   # near-uniform pitch
+
+    def test_centers_match_known_layout(self):
+        from grid import detect_column_centers
+        g = _sheet_with_bubbles()
+        det = detect_row_anchors(g)
+        centers = detect_column_centers(g, det.anchors)
+        # page-column A centers were drawn at 312 / 1137 / 1960
+        assert abs(centers[0] - 312) < 12
+        assert abs(centers[5] - 1137) < 12
+        assert abs(centers[10] - 1960) < 12
+
+
+class TestBuildBubbleGrid:
+    def test_shape_and_skew(self):
+        from grid import build_bubble_grid
+        anchors = [((30.0, 700.0), (2520.0, 700.0))] + [
+            ((30.0, 700.0 + k * 89), (2520.0, 700.0 + k * 89)) for k in range(1, 25)
+        ]
+        centers = [300 + i * 66 for i in range(5)] + [1100 + i * 66 for i in range(5)] + [1900 + i * 66 for i in range(5)]
+        grid = build_bubble_grid(anchors, centers)
+        assert grid.shape == (75, 5, 2)
+        assert abs(grid[0, 0, 0] - 300) < 1   # x from detected column
+        assert abs(grid[0, 0, 1] - 700) < 1   # y from row anchor
+
+    def test_skewed_row_tilts_y(self):
+        from grid import build_bubble_grid
+        anchors = [((30.0, 700.0), (2520.0, 760.0))] + [
+            ((30.0, 700.0 + k * 89), (2520.0, 760.0 + k * 89)) for k in range(1, 25)
+        ]
+        centers = [300 + i * 66 for i in range(5)] + [1100 + i * 66 for i in range(5)] + [1900 + i * 66 for i in range(5)]
+        grid = build_bubble_grid(anchors, centers)
+        # rightmost page-column choice has higher y than leftmost in row 0 (skew)
+        assert grid[50, 4, 1] > grid[0, 0, 1]

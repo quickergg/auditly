@@ -57,3 +57,48 @@ class TestExtractAnswers:
         answers, issues = extract_answers(matrix)
         assert answers["1"] is None  # double-mark, no winner
         assert len(issues) == 1
+
+
+class TestFaintRecovery:
+    """Relative fallback for marks below the absolute threshold but clearly
+    dominant in their row (handles phone-scan lighting gradients)."""
+
+    def _blank(self) -> np.ndarray:
+        return np.full((75, 5), 0.02, dtype=np.float32)
+
+    def test_faint_dominant_mark_is_recovered_and_flagged(self):
+        m = self._blank()
+        m[0] = [0.20, 0.05, 0.04, 0.03, 0.02]  # A faint but dominant, all < 0.30
+        answers, issues = extract_answers(m)
+        assert answers["1"] == "A"
+        faint = [i for i in issues if i.issue_type == "faint"]
+        assert len(faint) == 1
+        assert faint[0].question == 1
+        assert faint[0].choices == ["A"]
+
+    def test_faint_below_floor_stays_blank(self):
+        m = self._blank()
+        m[0] = [0.12, 0.05, 0.04, 0.03, 0.02]  # A below REL_FILL_FLOOR (0.15)
+        answers, issues = extract_answers(m)
+        assert answers["1"] is None
+        assert len(issues) == 0
+
+    def test_faint_ambiguous_stays_blank(self):
+        m = self._blank()
+        m[0] = [0.20, 0.18, 0.04, 0.03, 0.02]  # two close faint marks → not dominant
+        answers, issues = extract_answers(m)
+        assert answers["1"] is None
+        assert len(issues) == 0
+
+    def test_clean_blank_row_not_recovered(self):
+        m = self._blank()  # all 0.02, no dominant choice
+        answers, issues = extract_answers(m)
+        assert answers["1"] is None
+        assert len(issues) == 0
+
+    def test_absolute_detection_takes_precedence_over_faint(self):
+        m = self._blank()
+        m[0] = [0.85, 0.20, 0.04, 0.03, 0.02]  # A clearly filled (absolute)
+        answers, issues = extract_answers(m)
+        assert answers["1"] == "A"
+        assert len(issues) == 0  # clean absolute hit emits no faint flag

@@ -34,6 +34,8 @@ function humanizeError(code: string): string {
     return `OCR confidence too low${val ? ` (${val})` : ""}`;
   }
   if (code.startsWith("no_fiducials"))  return "Corner markers not detected";
+  if (code.startsWith("grid_detection_failed")) return "Couldn't locate the answer grid — re-scan flatter and fully in frame";
+  if (code.startsWith("confidence_gate")) return "Scan quality too poor — place the sheet flat and retake the photo";
   if (code.startsWith("decode_failed")) return "Image unreadable";
   if (code.startsWith("validation_failed:")) {
     const detail = code.replace("validation_failed:", "").trim();

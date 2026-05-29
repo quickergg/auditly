@@ -13,7 +13,7 @@ from constants import (
     CANONICAL_W, CANONICAL_H, EXPECTED_ROWS,
     MARK_PITCH_MIN, MARK_PITCH_MAX, MARK_FIT_TOLERANCE, MARK_MIN_REAL,
     MARK_MARGIN_FRAC, MARK_AREA_MIN, MARK_AREA_MAX,
-    COLUMN_FRACTIONS,
+    BUBBLE_RING_RADIUS, COL_BAND_MERGE_GAP, COL_BAND_MIN_WIDTH, COL_DARK_FRAC,
 )
 
 
@@ -115,10 +115,36 @@ def _find_margin_marks(gray: np.ndarray, x_start: int, x_end: int) -> list[tuple
 Point = tuple[float, float]
 
 
+def _edge_column_marks(
+    marks: list[tuple[int, int]], side: str, tol: int = 45
+) -> list[tuple[int, int]]:
+    """Keep only the vertical line of marks nearest the page edge.
+
+    A margin band wide enough to catch skewed timing marks also catches the
+    adjacent bubble column (filled bubbles look mark-shaped). Both form tight
+    x-clusters; the timing marks are the cluster closest to the edge. Cluster
+    candidates by x and pick the edge-most cluster that has enough members.
+    """
+    if not marks:
+        return []
+    by_x = sorted(marks, key=lambda m: m[0])
+    clusters: list[list[tuple[int, int]]] = [[by_x[0]]]
+    for m in by_x[1:]:
+        if m[0] - clusters[-1][-1][0] <= tol:
+            clusters[-1].append(m)
+        else:
+            clusters.append([m])
+    populated = [c for c in clusters if len(c) >= 15]
+    pool = populated if populated else clusters
+    return pool[0] if side == "left" else pool[-1]
+
+
 @dataclass
 class GridDetection:
     anchors: list[tuple[Point, Point]] | None  # 25 (left_pt, right_pt) pairs, or None
     reason: str
+    left_fit: "FitResult | None" = None        # per-margin comb fits (for confidence)
+    right_fit: "FitResult | None" = None
 
 
 def detect_row_anchors(warped: np.ndarray) -> GridDetection:
@@ -131,8 +157,8 @@ def detect_row_anchors(warped: np.ndarray) -> GridDetection:
     w = gray.shape[1]
     band = int(w * MARK_MARGIN_FRAC)
 
-    left_marks = _find_margin_marks(gray, 0, band)
-    right_marks = _find_margin_marks(gray, w - band, w)
+    left_marks = _edge_column_marks(_find_margin_marks(gray, 0, band), "left")
+    right_marks = _edge_column_marks(_find_margin_marks(gray, w - band, w), "right")
 
     left_fit = _fit_periodic([m[1] for m in left_marks])
     if not left_fit.ok:
@@ -148,4 +174,92 @@ def detect_row_anchors(warped: np.ndarray) -> GridDetection:
     anchors: list[tuple[Point, Point]] = []
     for ly, ry in zip(left_fit.slots, right_fit.slots):
         anchors.append(((left_x, ly), (right_x, ry)))
-    return GridDetection(anchors, "ok")
+    return GridDetection(anchors, "ok", left_fit=left_fit, right_fit=right_fit)
+
+
+def detect_column_bands(flat: np.ndarray, anchors: list[tuple[Point, Point]]) -> list[tuple[int, int]]:
+    """Find the 3 page-column x-extents [(x_lo, x_hi), ...] on the normalized image.
+
+    Projects dark pixels over the timing-mark row band onto x, merges activity
+    across small internal dips (a filled column makes a tall narrow spike that
+    would otherwise fragment its page-column), and keeps bands wide enough to be
+    a real 5-choice column. Returns [] if the result is not exactly 3 bands.
+    """
+    ys = [a[0][1] for a in anchors]
+    y0, y1 = int(min(ys)) - 30, int(max(ys)) + 30
+    left_x = int(anchors[0][0][0])
+    right_x = int(anchors[0][1][0])
+
+    profile = (flat[y0:y1, :] < 160).sum(axis=0).astype(float)
+    profile = np.convolve(profile, np.ones(9) / 9, mode="same")
+    profile[: left_x + 10] = 0
+    profile[right_x - 10 :] = 0
+    if profile.max() <= 0:
+        return []
+
+    active = profile > profile.max() * COL_DARK_FRAC
+    segments: list[list[int]] = []
+    start = None
+    for x in range(len(active)):
+        if active[x] and start is None:
+            start = x
+        elif not active[x] and start is not None:
+            segments.append([start, x - 1])
+            start = None
+    if start is not None:
+        segments.append([start, len(active) - 1])
+    if not segments:
+        return []
+
+    merged = [segments[0]]
+    for a, b in segments[1:]:
+        if a - merged[-1][1] < COL_BAND_MERGE_GAP:
+            merged[-1][1] = b
+        else:
+            merged.append([a, b])
+    bands = [(a, b) for a, b in merged if b - a > COL_BAND_MIN_WIDTH]
+    return bands if len(bands) == 3 else []
+
+
+def detect_column_centers(flat: np.ndarray, anchors: list[tuple[Point, Point]]) -> list[float] | None:
+    """Return 15 column x-centers (3 page-columns × 5 choices) or None.
+
+    Within each detected band [x_lo, x_hi], the dark extent runs from choice A's
+    left ring-edge to choice E's right ring-edge, so A_center = x_lo + ring_r,
+    E_center = x_hi - ring_r, with the 5 choices evenly spaced between.
+    """
+    bands = detect_column_bands(flat, anchors)
+    if len(bands) != 3:
+        return None
+    r = BUBBLE_RING_RADIUS
+    centers: list[float] = []
+    for x_lo, x_hi in bands:
+        a = x_lo + r
+        e = x_hi - r
+        pitch = (e - a) / 4.0
+        centers.extend(a + i * pitch for i in range(5))
+    return centers
+
+
+def build_bubble_grid(
+    anchors: list[tuple[Point, Point]], column_centers: list[float]
+) -> np.ndarray:
+    """Interpolate 75×5 bubble centers from row anchors + per-scan column centers.
+
+    x comes from the detected column center; y is interpolated along the row's
+    left→right line at that x, so per-row skew is preserved. grid[q_idx, choice]
+    = (x, y), q_idx = page_col*25 + row, column index = page_col*5 + choice.
+    """
+    grid = np.zeros((75, 5, 2), dtype=np.float32)
+    for row, (left_pt, right_pt) in enumerate(anchors):
+        lx, ly = left_pt
+        rx, ry = right_pt
+        span = (rx - lx) or 1.0
+        for page_col in range(3):
+            q_idx = page_col * 25 + row
+            for choice in range(5):
+                cx = column_centers[page_col * 5 + choice]
+                frac = (cx - lx) / span
+                grid[q_idx, choice, 0] = cx
+                grid[q_idx, choice, 1] = ly + frac * (ry - ly)
+    return grid

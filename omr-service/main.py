@@ -9,7 +9,6 @@ from processor import process_image, validate_image
 from format_utils import expand_upload
 from constants import (
     CANONICAL_W, CANONICAL_H,
-    GRID_TOP, ROW_PITCH, COLUMN_CHOICE_X,
     BUBBLE_SAMPLE_RADIUS, FILL_THRESHOLD,
     OCR_NAME_ZONE, OCR_STUDENT_ZONE,
     BINARIZE_THRESHOLD, CHOICES,
@@ -110,14 +109,11 @@ async def debug_sheet(
         "constants": {
             "CANONICAL_W": CANONICAL_W,
             "CANONICAL_H": CANONICAL_H,
-            "GRID_TOP": GRID_TOP,
-            "ROW_PITCH": ROW_PITCH,
             "BUBBLE_SAMPLE_RADIUS": BUBBLE_SAMPLE_RADIUS,
             "FILL_THRESHOLD": FILL_THRESHOLD,
             "BINARIZE_THRESHOLD": BINARIZE_THRESHOLD,
             "OCR_NAME_ZONE": list(OCR_NAME_ZONE),
             "OCR_STUDENT_ZONE": list(OCR_STUDENT_ZONE),
-            "COLUMN_CHOICE_X": COLUMN_CHOICE_X,
             "EXPECTED_ASPECT": round(EXPECTED_ASPECT, 4),
         },
     }
@@ -190,39 +186,60 @@ async def debug_sheet(
         student_no, sn_conf, name_str, nm_conf, ocr_combined,
     )
 
-    # 6. Bubble sampling
+    # 6. Normalize + grid detection + bubble sampling + confidence gate
+    import cv2
+    from normalize import flat_field
+    from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
     from bubbles import sample_all_bubbles
-    matrix = sample_all_bubbles(warped)
+    from confidence import assess_confidence
 
-    top_fills = sorted(
-        [
-            {"q": q + 1, "choice": CHOICES[c], "fill": round(float(matrix[q, c]), 4)}
-            for q in range(75)
-            for c in range(5)
-            if matrix[q, c] > 0.01
-        ],
-        key=lambda x: x["fill"],
-        reverse=True,
-    )[:30]
-
-    above_thresh = int(np.sum(matrix > FILL_THRESHOLD))
-    report["stages"]["bubbles"] = "OK"
-    report["bubbles"] = {
-        "fill_threshold": FILL_THRESHOLD,
-        "max_fill": round(float(matrix.max()), 4),
-        "above_threshold": above_thresh,
-        "above_0.20": int(np.sum(matrix > 0.20)),
-        "above_0.10": int(np.sum(matrix > 0.10)),
-        "top_30_fills": top_fills,
-        "warning": (
-            "No bubbles detected above threshold — check GRID_TOP/ROW_PITCH/COLUMN_CHOICE_X. "
-            "Run: python calibrate.py <scan.jpg>"
-        ) if above_thresh == 0 else None,
+    flat = flat_field(warped)
+    gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
+    det = detect_row_anchors(flat)
+    report["grid"] = {
+        "rows_detected": det.anchors is not None,
+        "row_reason": det.reason,
     }
-    logger.info(
-        "debug: bubbles max_fill=%.3f above_thresh=%d",
-        float(matrix.max()), above_thresh,
-    )
+    if det.anchors is None:
+        report["stages"]["grid"] = f"FAILED: {det.reason}"
+        return report
+
+    column_centers = detect_column_centers(flat, det.anchors)
+    report["grid"]["columns_detected"] = column_centers is not None
+    matrix = None
+    if column_centers is not None:
+        grid = build_bubble_grid(det.anchors, column_centers)
+        matrix = sample_all_bubbles(gray, grid)
+
+    conf = assess_confidence(gray, det.left_fit, det.right_fit, column_centers, matrix)
+    report["stages"]["grid"] = "OK"
+    report["confidence"] = {"accepted": conf.ok, "reason": conf.reason, "metrics": conf.metrics}
+
+    if matrix is not None:
+        top_fills = sorted(
+            [
+                {"q": q + 1, "choice": CHOICES[c], "fill": round(float(matrix[q, c]), 4)}
+                for q in range(75)
+                for c in range(5)
+                if matrix[q, c] > 0.01
+            ],
+            key=lambda x: x["fill"],
+            reverse=True,
+        )[:30]
+        report["stages"]["bubbles"] = "OK"
+        report["bubbles"] = {
+            "fill_threshold": FILL_THRESHOLD,
+            "max_fill": round(float(matrix.max()), 4),
+            "above_threshold": int(np.sum(matrix > FILL_THRESHOLD)),
+            "top_30_fills": top_fills,
+        }
+    else:
+        report["stages"]["bubbles"] = "SKIPPED: columns not detected"
+
+    if not conf.ok:
+        report["stages"]["confidence"] = f"REJECTED: {conf.reason}"
+        return report
+    report["stages"]["confidence"] = "OK"
 
     # 7. Answers
     from answers import extract_answers
