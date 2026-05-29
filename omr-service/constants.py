@@ -51,10 +51,17 @@ BINARIZE_THRESHOLD = 60
 # Name box  — wide left field, "PRINT NAME IN BLOCK LETTERS"
 # Zones are intentionally generous (±30 px vertical, ±20 px horizontal)
 # to tolerate minor warp variance from phone-photo scans.
-OCR_NAME_ZONE     = (55,  245, 1910, 420)
+# MEASURED by cropping diag_warped.jpg: the handwriting baseline sits at
+# y ≈ 250–330. The prior y1=315 zone captured only the box's bottom border
+# line (no text), which is why "2023…" OCR'd as garbage. Name zone verified
+# to read "Chaba Mac" cleanly at this range.
+OCR_NAME_ZONE     = (95,   250, 1540, 330)
 #
-# Student number box — right field, format YYYY-XXXXX-LQ-0
-OCR_STUDENT_ZONE  = (1885, 245, 2500, 420)
+# Student number box — right field, format YYYY-XXXXX-LQ-0.
+# Zone now captures the full "2023-00033-LQ-0". NOTE: handwritten digits
+# remain unreliable under Tesseract regardless of crop — roster matching
+# must tolerate OCR digit errors (fuzzy match / manual correction).
+OCR_STUDENT_ZONE  = (1915, 250, 2495, 330)
 
 # ── Bubble grid ──────────────────────────────────────────────────────
 # Questions  1–25 : left column
@@ -62,47 +69,43 @@ OCR_STUDENT_ZONE  = (1885, 245, 2500, 420)
 # Questions 51–75 : right column
 #
 # Y-coordinate of row-1 bubble centre (after warp).
-# Previously 395 — reference scans show first bubble at ≈ 565 px.
-GRID_TOP = 565
+# MEASURED via measure.py from left/right timing marks on the warped
+# reference scan: 25 marks at y = 722 … 2850. Row 1 centre = 722.
+# (Prior hand-guessed values 395/565 were 150-330 px too high.)
+GRID_TOP = 722
 
 # Vertical distance (px) between consecutive row centres.
-# 25 rows, last row ≈ y = 2989 → (2989 − 565) / 24 = 101 px.
-ROW_PITCH = 101
+# MEASURED: (2850 − 722) / 24 = 88.7 px. Timing-mark spacing 87–90 px.
+# (Prior guess 101 over-spaced the grid, drifting ~12 px/row off the bubbles.)
+ROW_PITCH = 89
 
 # X-coordinates of each choice (A=0, B=1, C=2, D=3, E=4) centre
 # for each question-column group.
 #
-# Calibration history (each iteration confirmed via live upload):
-#   v1 (original): Col1 A= 158, Col2 A= 893, Col3 A=1628  ← wrong
-#   v2 (visual):   Col1 A= 395, Col2 A=1097, Col3 A=1785  ← still wrong
-#   v3 (live #1):  Col2 "B" circle at 1170 hit filled A → shift all +73
-#                  Col1 A= 468, Col2 A=1170✓, Col3 A=1858
-#   v4 (live #2):  Col2 A confirmed. Col3 "B" circle at 1931 hit filled A.
-#                  Col1: zero detections → symmetric spacing:
-#                    gap col2→col3 = 1931-1170 = 761 px
-#                    col1 A = 1170-761 = 409
-#                  Col1 A= 409, Col2 A=1170✓, Col3 A=1931✓
-# Inter-choice pitch ≈ 73 px (≈ 0.24" at 300 DPI).
+# MEASURED via measure.py: HoughCircles on the warped reference scan
+# detected the printed bubble outlines; their x-centres cluster into the
+# three column groups below. Inter-choice pitch = 66 px; inter-column
+# gap ≈ 824 px. Column 2 detected cleanly as 5 circles (1137…1402);
+# columns 1 and 3 reconstructed at the same 66 px pitch.
+# (Prior hand-guessed pitch 73 and A-positions 409/1170/1931 were all off.)
 COLUMN_CHOICE_X = [
-    [ 409,  482,  555,  628,  701],  # Column 1 (Q  1–25): A  B  C  D  E
-    [1170, 1243, 1316, 1389, 1462],  # Column 2 (Q 26–50): A  B  C  D  E  ✓ confirmed
-    [1931, 2004, 2077, 2150, 2223],  # Column 3 (Q 51–75): A  B  C  D  E  ✓ confirmed
+    [ 312,  378,  445,  511,  578],  # Column 1 (Q  1–25): A  B  C  D  E
+    [1137, 1203, 1270, 1336, 1402],  # Column 2 (Q 26–50): A  B  C  D  E
+    [1960, 2027, 2093, 2160, 2226],  # Column 3 (Q 51–75): A  B  C  D  E
 ]
 
 # Radius (px) of the sampling circle per bubble.
-# Bubble circles in canonical image ≈ 32–34 px radius (≈ 6.5 mm printed).
-# Sample radius is set smaller than the printed circle to avoid capturing
-# the stroke edge. Set to 24 (≈ 70 % of bubble radius).
-# Previously 18 — too small relative to actual bubble size.
-BUBBLE_SAMPLE_RADIUS = 24
+# MEASURED bubble radius ≈ 27 px (HoughCircles median). Sample radius is
+# kept well inside the printed outline so an EMPTY bubble samples only the
+# white interior (~0) rather than the dark stroke. Set to 18 (≈ 67 %).
+BUBBLE_SAMPLE_RADIUS = 18
 
 # Fill ratio threshold — bubble is "shaded" if dark_px / total_px > this.
-# Live test (phone-photo JPEG, pen fill): col2 correct at 0.25 detected
-# only 7/25 bubbles. Empty circle outlines sample near-zero (sampling
-# circle radius 24 is inside the hollow interior, far from the stroke).
-# Lowered to 0.15 to catch JPEG-compressed lighter pen fills while
-# remaining comfortably above empty-circle baselines (~0.02–0.08).
-FILL_THRESHOLD = 0.15
+# Empty bubble interiors (hollow circles) sample ~0.02–0.10 in JPEG scans.
+# Pen-filled bubbles sample ~0.35–0.65. 0.30 sits comfortably between the
+# two populations while guarding against JPEG-compressed lighter fills.
+# History: 0.25 → "Double A,B,C" false positives (empty interiors exceeded it).
+FILL_THRESHOLD = 0.30
 
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50
