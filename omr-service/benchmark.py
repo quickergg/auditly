@@ -435,3 +435,129 @@ def write_failure_artifacts(
         f.write("\n".join(lines))
 
     return folder
+
+
+from fiducial import detect_fiducials, warp_to_canonical
+from normalize import flat_field
+from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
+from bubbles import sample_all_bubbles
+from confidence import assess_confidence
+from answers import extract_answers
+
+
+def _run_one_sheet(image_bytes: bytes):
+    """Run the OMR pipeline on a single image. Returns a dict with the
+    SheetResult-like fields plus the intermediates needed for artifacts.
+    Mirrors processor.process_image but exposes warp/grid/matrix."""
+    arr = _np.frombuffer(image_bytes, dtype=_np.uint8)
+    img = _cv2.imdecode(arr, _cv2.IMREAD_COLOR)
+    if img is None:
+        return {"accepted": False, "reason": "decode_failed", "answers": {},
+                "issues": [], "metrics": {}}
+
+    corners = detect_fiducials(img)
+    if corners is None:
+        return {"accepted": False, "reason": "no_fiducials", "answers": {},
+                "issues": [], "metrics": {}}
+
+    warped = warp_to_canonical(img, corners)
+    flat = flat_field(warped)
+    gray = _cv2.cvtColor(warped, _cv2.COLOR_BGR2GRAY)
+
+    det = detect_row_anchors(flat)
+    if det.anchors is None:
+        return {"accepted": False, "reason": f"grid: {det.reason}", "answers": {},
+                "issues": [], "metrics": {}, "warped": warped}
+
+    column_centers = detect_column_centers(flat, det.anchors)
+    matrix = None
+    grid = None
+    if column_centers is not None:
+        grid = build_bubble_grid(det.anchors, column_centers)
+        matrix = sample_all_bubbles(gray, grid)
+
+    conf = assess_confidence(gray, det.left_fit, det.right_fit, column_centers, matrix)
+    if not conf.ok:
+        return {"accepted": False, "reason": "confidence_gate",
+                "answers": {}, "issues": [], "metrics": conf.metrics,
+                "warped": warped, "matrix": matrix, "grid": grid}
+
+    answers, issues = extract_answers(matrix)
+    return {"accepted": True, "reason": "ok", "answers": answers,
+            "issues": issues, "metrics": conf.metrics,
+            "warped": warped, "matrix": matrix, "grid": grid}
+
+
+def _score_sheet(predicted: dict[str, str | None],
+                 expected: str,
+                 issues) -> tuple[bool, int, int, dict[str, int]]:
+    """Return (all_correct, num_correct, faint_count, verdict_counts)."""
+    double_qs = {iss.question for iss in issues if iss.issue_type == "double"}
+    faint_qs = {iss.question for iss in issues if iss.issue_type == "faint"}
+    counts: dict[str, int] = {v: 0 for v in QUESTION_VERDICTS}
+    num_correct = 0
+    for i in range(75):
+        verdict = score_question(
+            predicted.get(str(i + 1)),
+            expected[i],
+            faint=(i + 1) in faint_qs,
+            double_flagged=(i + 1) in double_qs,
+        )
+        counts[verdict] += 1
+        if verdict in ("correct", "double_correct"):
+            num_correct += 1
+    return num_correct == 75, num_correct, len(faint_qs), counts
+
+
+def run_benchmark(rows: list[ManifestRow], dataset_dir: str, out_dir: str) -> Report:
+    _os.makedirs(out_dir, exist_ok=True)
+    report = Report()
+    for row in rows:
+        path = _os.path.join(dataset_dir, row.filename)
+        with open(path, "rb") as f:
+            data = f.read()
+        result = _run_one_sheet(data)
+        accepted = result["accepted"]
+
+        if accepted:
+            all_correct, num_correct, faint_count, verdict_counts = _score_sheet(
+                result["answers"], row.answers, result["issues"]
+            )
+            num_q = 75
+        else:
+            all_correct, num_correct, faint_count, verdict_counts = (False, 0, 0, {})
+            num_q = 0
+
+        outcome = classify_sheet_outcome(row.should_accept, accepted, all_correct)
+
+        entry = SheetReportEntry(
+            filename=row.filename,
+            outcome=outcome,
+            conditions=row.conditions,
+            num_correct=num_correct,
+            num_questions_classified=num_q,
+            faint_count=faint_count,
+            confidence_metrics=result.get("metrics", {}),
+            verdict_counts=verdict_counts,
+        )
+
+        # Write artifacts for any non-correct outcome AND when we have
+        # warped/matrix/grid available (artifacts need the intermediates).
+        if outcome not in ("correctly_accepted", "correctly_rejected") \
+                and result.get("warped") is not None \
+                and result.get("matrix") is not None \
+                and result.get("grid") is not None:
+            entry.artifact_dir = write_failure_artifacts(
+                out_dir=out_dir,
+                filename=row.filename,
+                warped=result["warped"],
+                matrix=result["matrix"],
+                grid=result["grid"],
+                predicted_answers=result["answers"],
+                expected_answers=row.answers,
+                confidence_metrics=result.get("metrics", {}),
+                accepted=accepted,
+            )
+
+        report.add(entry)
+    return report

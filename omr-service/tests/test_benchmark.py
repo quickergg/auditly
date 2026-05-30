@@ -286,3 +286,52 @@ def test_writes_overlay_json_and_comparison(tmp_path):
     with open(os.path.join(out, "comparison.txt")) as f:
         body = f.read()
     assert "Q01" in body and "B" in body and "MISMATCH" in body
+
+
+from benchmark import run_benchmark, ManifestRow as MR
+
+
+def test_run_benchmark_accepts_synthetic_all_A(tmp_path):
+    """End-to-end: a synthetic all-A sheet must classify as correctly_accepted."""
+    import cv2
+    from test_helpers import make_synthetic_sheet_bytes
+    dataset_dir = tmp_path / "dataset"
+    out_dir = tmp_path / "out"
+    dataset_dir.mkdir()
+
+    # Build a synthetic sheet with all-A and write it.
+    img_bytes = make_synthetic_sheet_bytes(filled={q: 0 for q in range(75)})
+    (dataset_dir / "synth_all_A.jpg").write_bytes(img_bytes)
+
+    rows = [MR(
+        filename="synth_all_A.jpg",
+        should_accept=True,
+        answers="A" * 75,
+        conditions=["lighting=even", "content=single=A"],
+        notes="",
+    )]
+    report = run_benchmark(rows, str(dataset_dir), str(out_dir))
+    counts = report.outcome_counts()
+    assert counts["correctly_accepted"] == 1, report.outcome_counts()
+    # No artifact folder for the happy path.
+    assert not (out_dir / "synth_all_A").exists()
+
+
+def test_run_benchmark_writes_artifacts_on_mismatch(tmp_path):
+    """An all-A sheet labelled all-B should be 'accepted_wrong' with artifacts."""
+    from test_helpers import make_synthetic_sheet_bytes
+    dataset_dir = tmp_path / "dataset"
+    out_dir = tmp_path / "out"
+    dataset_dir.mkdir()
+    img_bytes = make_synthetic_sheet_bytes(filled={q: 0 for q in range(75)})
+    (dataset_dir / "mislabeled.jpg").write_bytes(img_bytes)
+    rows = [MR(
+        filename="mislabeled.jpg",
+        should_accept=True,
+        answers="B" * 75,
+        conditions=[], notes="",
+    )]
+    report = run_benchmark(rows, str(dataset_dir), str(out_dir))
+    assert report.outcome_counts()["accepted_wrong"] == 1
+    assert (out_dir / "mislabeled" / "diag_overlay.jpg").exists()
+    assert (out_dir / "mislabeled" / "comparison.txt").exists()
