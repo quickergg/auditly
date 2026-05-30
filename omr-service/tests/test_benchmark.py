@@ -62,3 +62,79 @@ class TestScoreQuestion:
         # faint is informational; the verdict only depends on choice match.
         assert score_question("A", "A", faint=True) == "correct"
         assert score_question("B", "A", faint=True) == "wrong_choice"
+
+
+import io
+import textwrap
+from benchmark import parse_manifest, ManifestRow
+
+
+def _csv(text):
+    return io.StringIO(textwrap.dedent(text).lstrip())
+
+
+class TestParseManifest:
+    def test_parses_valid_row(self):
+        rows = parse_manifest(_csv("""
+            filename,should_accept,answers,conditions,notes
+            flat_01.jpg,1,""" + "A" * 75 + """,lighting=even;angle=topdown;content=single=A,clean
+        """))
+        assert len(rows) == 1
+        r = rows[0]
+        assert r.filename == "flat_01.jpg"
+        assert r.should_accept is True
+        assert r.answers == "A" * 75
+        assert r.conditions == ["lighting=even", "angle=topdown", "content=single=A"]
+        assert r.notes == "clean"
+
+    def test_rejects_wrong_answer_length(self):
+        with pytest.raises(ValueError, match="75"):
+            parse_manifest(_csv("""
+                filename,should_accept,answers,conditions,notes
+                short.jpg,1,ABC,lighting=even,
+            """))
+
+    def test_rejects_illegal_answer_char(self):
+        bad = "A" * 74 + "Z"
+        with pytest.raises(ValueError, match="answer"):
+            parse_manifest(_csv("""
+                filename,should_accept,answers,conditions,notes
+                bad.jpg,1,""" + bad + """,lighting=even,
+            """))
+
+    def test_accepts_blank_and_double_markers(self):
+        ans = ("A" * 30) + ("_" * 30) + ("X" * 15)
+        rows = parse_manifest(_csv("""
+            filename,should_accept,answers,conditions,notes
+            mixed.jpg,1,""" + ans + """,content=mixed;hasBlanks;hasDoubles,
+        """))
+        assert rows[0].answers == ans
+
+    def test_rejects_unknown_condition_key(self):
+        with pytest.raises(ValueError, match="condition"):
+            parse_manifest(_csv("""
+                filename,should_accept,answers,conditions,notes
+                bad.jpg,1,""" + "A" * 75 + """,nonsense=value,
+            """))
+
+    def test_accepts_additive_tags(self):
+        rows = parse_manifest(_csv("""
+            filename,should_accept,answers,conditions,notes
+            f.jpg,1,""" + "A" * 75 + """,hasBlanks;hasDoubles,
+        """))
+        assert "hasBlanks" in rows[0].conditions
+        assert "hasDoubles" in rows[0].conditions
+
+    def test_should_accept_zero_parses_as_false(self):
+        rows = parse_manifest(_csv("""
+            filename,should_accept,answers,conditions,notes
+            bad.jpg,0,""" + "_" * 75 + """,lighting=uneven,
+        """))
+        assert rows[0].should_accept is False
+
+    def test_missing_required_column_rejected(self):
+        with pytest.raises(ValueError, match="column"):
+            parse_manifest(_csv("""
+                filename,answers,conditions,notes
+                x.jpg,""" + "A" * 75 + """,lighting=even,
+            """))

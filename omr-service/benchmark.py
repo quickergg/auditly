@@ -65,3 +65,85 @@ def score_question(
     if predicted is None:
         return "missed_mark"
     return "correct" if predicted == expected else "wrong_choice"
+
+
+import csv
+from dataclasses import dataclass, field
+from typing import TextIO
+
+
+# Allowed condition keys (the value side is free-form so the user can record
+# camera models / fill descriptions without code changes).
+_CONDITION_KEYS = {"lighting", "angle", "curve", "fill", "content", "camera"}
+# Additive tags that appear bare (no `key=value`).
+_ADDITIVE_TAGS = {"hasBlanks", "hasDoubles"}
+
+_REQUIRED_COLUMNS = ("filename", "should_accept", "answers", "conditions", "notes")
+_ALLOWED_ANSWER_CHARS = set("ABCDE_X")
+
+
+@dataclass
+class ManifestRow:
+    filename: str
+    should_accept: bool
+    answers: str                       # exactly 75 chars from {A,B,C,D,E,_,X}
+    conditions: list[str] = field(default_factory=list)
+    notes: str = ""
+
+
+def _validate_conditions(raw: str, row_no: int) -> list[str]:
+    tags = [t.strip() for t in raw.split(";") if t.strip()]
+    for tag in tags:
+        if tag in _ADDITIVE_TAGS:
+            continue
+        if "=" not in tag:
+            raise ValueError(
+                f"row {row_no}: condition tag {tag!r} is not a known additive "
+                f"tag and is not in key=value form"
+            )
+        key = tag.split("=", 1)[0]
+        if key not in _CONDITION_KEYS:
+            raise ValueError(
+                f"row {row_no}: unknown condition key {key!r} in tag {tag!r}; "
+                f"allowed keys: {sorted(_CONDITION_KEYS)} or additive "
+                f"tags {sorted(_ADDITIVE_TAGS)}"
+            )
+    return tags
+
+
+def parse_manifest(source: TextIO) -> list[ManifestRow]:
+    """Parse a manifest CSV; raise ValueError on schema violations.
+
+    `source` is a file-like with the CSV contents.
+    """
+    reader = csv.DictReader(source)
+    fields = reader.fieldnames or []
+    missing = [c for c in _REQUIRED_COLUMNS if c not in fields]
+    if missing:
+        raise ValueError(f"manifest missing required column(s): {missing}")
+
+    rows: list[ManifestRow] = []
+    for i, raw in enumerate(reader, start=2):  # header is row 1
+        ans = (raw.get("answers") or "").strip()
+        if len(ans) != 75:
+            raise ValueError(f"row {i}: answers must be 75 chars, got {len(ans)}")
+        bad = [c for c in ans if c not in _ALLOWED_ANSWER_CHARS]
+        if bad:
+            raise ValueError(
+                f"row {i}: illegal answer char(s) {sorted(set(bad))}; "
+                f"allowed: A B C D E _ X"
+            )
+        should_accept_raw = (raw.get("should_accept") or "").strip()
+        if should_accept_raw not in ("0", "1"):
+            raise ValueError(
+                f"row {i}: should_accept must be 0 or 1, got {should_accept_raw!r}"
+            )
+        conditions = _validate_conditions(raw.get("conditions") or "", i)
+        rows.append(ManifestRow(
+            filename=(raw.get("filename") or "").strip(),
+            should_accept=(should_accept_raw == "1"),
+            answers=ans,
+            conditions=conditions,
+            notes=(raw.get("notes") or "").strip(),
+        ))
+    return rows
