@@ -150,8 +150,6 @@ def parse_manifest(source: TextIO) -> list[ManifestRow]:
     return rows
 
 
-from collections import Counter
-
 
 def _pct(num: int, den: int) -> float:
     return (num / den * 100.0) if den else 0.0
