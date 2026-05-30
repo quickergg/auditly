@@ -5,3 +5,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+benchmark_dataset/*.jpg
+benchmark_dataset/*.jpeg
+benchmark_dataset/*.png
+benchmark_dataset/*.JPG
+benchmark_results/
