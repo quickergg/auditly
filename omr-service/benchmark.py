@@ -561,3 +561,40 @@ def run_benchmark(rows: list[ManifestRow], dataset_dir: str, out_dir: str) -> Re
 
         report.add(entry)
     return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    parser = argparse.ArgumentParser(description="OMR benchmark harness")
+    parser.add_argument("--manifest", required=True,
+                        help="path to manifest CSV")
+    parser.add_argument("--dataset",
+                        default=_os.path.join(_os.path.dirname(__file__),
+                                              "benchmark_dataset"),
+                        help="directory containing the scan files")
+    parser.add_argument("--out",
+                        default=_os.path.join(_os.path.dirname(__file__),
+                                              "benchmark_results"),
+                        help="output directory for report + artifacts")
+    args = parser.parse_args(argv)
+
+    with open(args.manifest) as f:
+        rows = parse_manifest(f)
+    print(f"Running benchmark on {len(rows)} sheet(s)...")
+    report = run_benchmark(rows, args.dataset, args.out)
+
+    _os.makedirs(args.out, exist_ok=True)
+    md = report.to_markdown()
+    with open(_os.path.join(args.out, "report.md"), "w") as f:
+        f.write(md)
+
+    counts = report.outcome_counts()
+    print("\nOutcome summary:")
+    for o in SHEET_OUTCOMES:
+        print(f"  {o}: {counts[o]}")
+    print(f"\nReport: {_os.path.join(args.out, 'report.md')}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

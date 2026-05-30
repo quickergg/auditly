@@ -335,3 +335,39 @@ def test_run_benchmark_writes_artifacts_on_mismatch(tmp_path):
     assert report.outcome_counts()["accepted_wrong"] == 1
     assert (out_dir / "mislabeled" / "diag_overlay.jpg").exists()
     assert (out_dir / "mislabeled" / "comparison.txt").exists()
+
+
+import subprocess
+import sys
+
+
+def test_cli_writes_report_md(tmp_path):
+    """Running `python benchmark.py --manifest ... --out ...` writes report.md."""
+    from test_helpers import make_synthetic_sheet_bytes
+    dataset = tmp_path / "ds"
+    out = tmp_path / "out"
+    dataset.mkdir()
+    (dataset / "synth.jpg").write_bytes(
+        make_synthetic_sheet_bytes(filled={q: 0 for q in range(75)})
+    )
+    manifest = tmp_path / "manifest.csv"
+    manifest.write_text(
+        "filename,should_accept,answers,conditions,notes\n"
+        f"synth.jpg,1,{'A'*75},lighting=even;content=single=A,\n"
+    )
+
+    # Run the CLI from the omr-service directory so its imports resolve.
+    cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../omr-service
+    proc = subprocess.run(
+        [sys.executable, "benchmark.py",
+         "--manifest", str(manifest),
+         "--dataset", str(dataset),
+         "--out", str(out)],
+        cwd=cwd, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    report_md = out / "report.md"
+    assert report_md.exists()
+    body = report_md.read_text()
+    assert "# OMR Benchmark Report" in body
+    assert "## Sheet-level outcomes" in body
