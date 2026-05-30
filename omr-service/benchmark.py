@@ -69,6 +69,7 @@ def score_question(
 
 import csv
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TextIO
 
 
@@ -152,6 +153,10 @@ def parse_manifest(source: TextIO) -> list[ManifestRow]:
 from collections import Counter
 
 
+def _pct(num: int, den: int) -> float:
+    return (num / den * 100.0) if den else 0.0
+
+
 @dataclass
 class SheetReportEntry:
     filename: str
@@ -205,3 +210,181 @@ class Report:
             for v, n in e.verdict_counts.items():
                 totals[v] = totals.get(v, 0) + n
         return totals
+
+    def exit_criteria(self) -> list[dict]:
+        oc = self.outcome_counts()
+        q = self.question_level_totals()
+
+        accepted_total = oc["correctly_accepted"] + oc["accepted_wrong"]
+        intended_good = oc["correctly_accepted"] + oc["accepted_wrong"] + oc["false_reject"]
+        intended_bad = oc["correctly_rejected"] + oc["false_accept"]
+
+        accuracy_pct = _pct(q["total_correct"], q["total_questions"])
+        accept_rate_good = _pct(accepted_total, intended_good)
+        false_reject_rate = _pct(oc["false_reject"], intended_good)
+        false_accept_rate = _pct(oc["false_accept"], intended_bad)
+
+        verdicts = self.verdict_totals()
+
+        return [
+            {
+                "name": "question_accuracy",
+                "threshold": ">= 95% on accepted sheets",
+                "value": f"{accuracy_pct:.1f}%",
+                "passed": accuracy_pct >= 95.0,
+            },
+            {
+                "name": "accepted_wrong_count",
+                "threshold": "= 0 silent-wrong grades",
+                "value": str(oc["accepted_wrong"]),
+                "passed": oc["accepted_wrong"] == 0,
+            },
+            {
+                "name": "false_accept_rate",
+                "threshold": "= 0% of intended-bad scans accepted",
+                "value": f"{false_accept_rate:.1f}%",
+                "passed": oc["false_accept"] == 0,
+            },
+            {
+                "name": "double_missed_count",
+                "threshold": "= 0 silently-resolved doubles",
+                "value": str(verdicts["double_missed"]),
+                "passed": verdicts["double_missed"] == 0,
+            },
+            {
+                "name": "accept_rate_on_good",
+                "threshold": ">= 90% of intended-good scans accepted",
+                "value": f"{accept_rate_good:.1f}%",
+                "passed": accept_rate_good >= 90.0,
+            },
+            {
+                "name": "false_reject_rate",
+                "threshold": "<= 10% of intended-good scans rejected",
+                "value": f"{false_reject_rate:.1f}%",
+                "passed": false_reject_rate <= 10.0,
+            },
+        ]
+
+    def _cv_vs_ml_verdict(self, criteria: list[dict]) -> str:
+        passed = [c for c in criteria if c["passed"]]
+        failed = [c for c in criteria if not c["passed"]]
+        if not failed:
+            return ("**All criteria met.** No evidence ML is needed; "
+                    "recommend ship the CV pipeline as-is.")
+        if len(failed) <= 2:
+            return ("**Some criteria failed: "
+                    + ", ".join(c["name"] for c in failed) + ".** "
+                    "CV is sufficient under most conditions but struggles "
+                    "in specific cases. Targeted CV improvements are the "
+                    "next step; ML would only help if applied specifically "
+                    "to the failing conditions, with uncertain payoff.")
+        return ("**Broad failures across criteria.** "
+                "The CV approach has structural limits at the dataset's "
+                "real-world variation. An ML-evaluation slice (per-bubble "
+                "CNN classifier on the bubble crops, trained on this "
+                "labelled dataset) is warranted as the next step.")
+
+    def to_markdown(self) -> str:
+        oc = self.outcome_counts()
+        per_cond = self.per_condition_outcome_counts()
+        q = self.question_level_totals()
+        criteria = self.exit_criteria()
+        total_sheets = len(self.entries)
+
+        lines: list[str] = []
+        lines.append(f"# OMR Benchmark Report")
+        lines.append("")
+        lines.append("## Overview")
+        lines.append("")
+        lines.append(f"- Run at: {datetime.now().isoformat(timespec='seconds')}")
+        lines.append(f"- Total sheets: {total_sheets}")
+        lines.append("")
+
+        lines.append("## Sheet-level outcomes")
+        lines.append("")
+        lines.append("| Outcome | Count | Rate |")
+        lines.append("|---|---:|---:|")
+        for o in SHEET_OUTCOMES:
+            rate = _pct(oc[o], total_sheets)
+            lines.append(f"| {o} | {oc[o]} | {rate:.1f}% |")
+        lines.append("")
+
+        lines.append("## Per-condition stratified tables")
+        lines.append("")
+        if not per_cond:
+            lines.append("_(no condition tags recorded)_")
+        else:
+            lines.append("| Condition | " + " | ".join(SHEET_OUTCOMES) + " |")
+            lines.append("|---|" + "---:|" * len(SHEET_OUTCOMES))
+            for tag in sorted(per_cond):
+                row = per_cond[tag]
+                lines.append("| " + tag + " | "
+                             + " | ".join(str(row[o]) for o in SHEET_OUTCOMES) + " |")
+        lines.append("")
+
+        lines.append("## Question-level breakdown")
+        lines.append("")
+        accuracy_pct = _pct(q["total_correct"], q["total_questions"])
+        lines.append(f"- Accepted sheets contributing: {q['accepted_sheets']}")
+        lines.append(f"- Total questions: {q['total_questions']}")
+        lines.append(f"- Correct: {q['total_correct']} ({accuracy_pct:.1f}%)")
+        lines.append(f"- Of which faint-recovered: {q['total_faint']}")
+        lines.append("")
+        verdicts = self.verdict_totals()
+        lines.append("| Verdict | Count | Rate |")
+        lines.append("|---|---:|---:|")
+        for v in QUESTION_VERDICTS:
+            count = verdicts[v]
+            rate = _pct(count, q["total_questions"])
+            lines.append(f"| {v} | {count} | {rate:.1f}% |")
+        lines.append("")
+
+        lines.append("## Confidence-metric distribution")
+        lines.append("")
+        keys: set[str] = set()
+        for e in self.entries:
+            keys.update(e.confidence_metrics.keys())
+        if not keys:
+            lines.append("_(no confidence metrics recorded)_")
+        else:
+            lines.append("| Metric | Min | Mean | Max |")
+            lines.append("|---|---:|---:|---:|")
+            for k in sorted(keys):
+                vals = [float(e.confidence_metrics[k])
+                        for e in self.entries
+                        if k in e.confidence_metrics
+                        and isinstance(e.confidence_metrics[k], (int, float))]
+                if not vals:
+                    continue
+                lines.append(f"| {k} | {min(vals):.3f} "
+                             f"| {sum(vals)/len(vals):.3f} | {max(vals):.3f} |")
+        lines.append("")
+
+        lines.append("## Exit-criteria assessment")
+        lines.append("")
+        lines.append("| Criterion | Threshold | Value | Passed |")
+        lines.append("|---|---|---:|:---:|")
+        for c in criteria:
+            mark = "PASS" if c["passed"] else "FAIL"
+            lines.append(f"| {c['name']} | {c['threshold']} | {c['value']} | {mark} |")
+        lines.append("")
+
+        lines.append("## Failure index")
+        lines.append("")
+        failed = [e for e in self.entries
+                  if e.outcome not in ("correctly_accepted", "correctly_rejected")]
+        if not failed:
+            lines.append("_(no failures)_")
+        else:
+            for e in failed:
+                link = f"[{e.filename}]({e.artifact_dir})" if e.artifact_dir else e.filename
+                lines.append(f"- {link} — {e.outcome}")
+        lines.append("")
+
+        lines.append("## CV-vs-ML recommendation")
+        lines.append("")
+        lines.append(self._cv_vs_ml_verdict(criteria))
+        lines.append("")
+        lines.append("_Write your final 1-paragraph human recommendation below._")
+        lines.append("")
+        return "\n".join(lines)

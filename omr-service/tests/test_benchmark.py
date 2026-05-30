@@ -206,3 +206,44 @@ class TestReportAggregation:
         assert v["wrong_choice"] == 2
         assert v["double_missed"] == 1
         assert v["missed_mark"] == 0   # zero-init for verdicts never seen
+
+
+class TestExitCriteriaAndMarkdown:
+    def test_perfect_run_passes_all_criteria(self):
+        r = Report()
+        for i in range(10):
+            r.add(_entry(f"a{i}.jpg", "correctly_accepted", ["lighting=even"]))
+        r.add(_entry("bad.jpg", "correctly_rejected", ["curve=crumpled"],
+                     num_correct=0, num_questions_classified=0))
+        result = r.exit_criteria()
+        assert all(c["passed"] for c in result), result
+
+    def test_silent_wrong_fails_criterion(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", []))
+        r.add(_entry("b.jpg", "accepted_wrong", [], num_correct=70))
+        result = {c["name"]: c for c in r.exit_criteria()}
+        assert not result["accepted_wrong_count"]["passed"]
+
+    def test_double_missed_fails_criterion(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", [],
+                     verdict_counts={"correct": 74, "double_missed": 1}))
+        result = {c["name"]: c for c in r.exit_criteria()}
+        assert not result["double_missed_count"]["passed"]
+
+    def test_markdown_contains_required_sections(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", ["lighting=even"]))
+        md = r.to_markdown()
+        for heading in (
+            "## Overview",
+            "## Sheet-level outcomes",
+            "## Per-condition stratified tables",
+            "## Question-level breakdown",
+            "## Confidence-metric distribution",
+            "## Exit-criteria assessment",
+            "## Failure index",
+            "## CV-vs-ML recommendation",
+        ):
+            assert heading in md, f"missing section: {heading}"
