@@ -147,3 +147,61 @@ def parse_manifest(source: TextIO) -> list[ManifestRow]:
             notes=(raw.get("notes") or "").strip(),
         ))
     return rows
+
+
+from collections import Counter
+
+
+@dataclass
+class SheetReportEntry:
+    filename: str
+    outcome: str
+    conditions: list[str]
+    num_correct: int                    # questions matching expected
+    num_questions_classified: int       # 75 if accepted, 0 if rejected
+    faint_count: int                    # questions answered via faint recovery
+    confidence_metrics: dict
+    verdict_counts: dict[str, int] = field(default_factory=dict)
+    artifact_dir: str | None = None     # set when failure artifacts were written
+
+
+class Report:
+    def __init__(self) -> None:
+        self.entries: list[SheetReportEntry] = []
+
+    def add(self, entry: SheetReportEntry) -> None:
+        self.entries.append(entry)
+
+    def outcome_counts(self) -> dict[str, int]:
+        counts: dict[str, int] = {o: 0 for o in SHEET_OUTCOMES}
+        for e in self.entries:
+            counts[e.outcome] = counts.get(e.outcome, 0) + 1
+        return counts
+
+    def per_condition_outcome_counts(self) -> dict[str, dict[str, int]]:
+        """For each condition tag, count outcomes among entries that carry it."""
+        result: dict[str, dict[str, int]] = {}
+        for e in self.entries:
+            for tag in e.conditions:
+                bucket = result.setdefault(tag, {o: 0 for o in SHEET_OUTCOMES})
+                bucket[e.outcome] += 1
+        return result
+
+    def question_level_totals(self) -> dict[str, int]:
+        accepted = [e for e in self.entries if e.num_questions_classified > 0]
+        return {
+            "accepted_sheets": len(accepted),
+            "total_questions": sum(e.num_questions_classified for e in accepted),
+            "total_correct": sum(e.num_correct for e in accepted),
+            "total_faint": sum(e.faint_count for e in accepted),
+        }
+
+    def verdict_totals(self) -> dict[str, int]:
+        """Sum each per-question verdict across accepted sheets, zero-initialised."""
+        totals: dict[str, int] = {v: 0 for v in QUESTION_VERDICTS}
+        for e in self.entries:
+            if e.num_questions_classified == 0:
+                continue
+            for v, n in e.verdict_counts.items():
+                totals[v] = totals.get(v, 0) + n
+        return totals

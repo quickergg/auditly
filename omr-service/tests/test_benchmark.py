@@ -138,3 +138,71 @@ class TestParseManifest:
                 filename,answers,conditions,notes
                 x.jpg,""" + "A" * 75 + """,lighting=even,
             """))
+
+
+from benchmark import Report, SheetReportEntry
+
+
+def _entry(filename, outcome, conditions, num_correct=75, faint_count=0,
+           confidence_metrics=None, num_questions_classified=75,
+           verdict_counts=None):
+    return SheetReportEntry(
+        filename=filename,
+        outcome=outcome,
+        conditions=list(conditions),
+        num_correct=num_correct,
+        num_questions_classified=num_questions_classified,
+        faint_count=faint_count,
+        confidence_metrics=confidence_metrics or {},
+        verdict_counts=verdict_counts or {},
+    )
+
+
+class TestReportAggregation:
+    def test_outcome_counts(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", ["lighting=even"]))
+        r.add(_entry("b.jpg", "accepted_wrong", ["lighting=even"], num_correct=70))
+        r.add(_entry("c.jpg", "false_reject", ["lighting=shadowed"]))
+        assert r.outcome_counts()["correctly_accepted"] == 1
+        assert r.outcome_counts()["accepted_wrong"] == 1
+        assert r.outcome_counts()["false_reject"] == 1
+        assert r.outcome_counts()["correctly_rejected"] == 0
+        assert r.outcome_counts()["false_accept"] == 0
+
+    def test_per_condition_counts(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", ["lighting=even"]))
+        r.add(_entry("b.jpg", "correctly_accepted", ["lighting=even"]))
+        r.add(_entry("c.jpg", "accepted_wrong", ["lighting=shadowed"], num_correct=70))
+        per_cond = r.per_condition_outcome_counts()
+        assert per_cond["lighting=even"]["correctly_accepted"] == 2
+        assert per_cond["lighting=shadowed"]["accepted_wrong"] == 1
+
+    def test_question_level_totals_only_count_accepted(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", [], num_correct=75))
+        r.add(_entry("b.jpg", "accepted_wrong", [], num_correct=70))
+        # Rejected sheets do NOT contribute to question-level totals.
+        r.add(_entry("c.jpg", "false_reject", [], num_correct=0,
+                     num_questions_classified=0))
+        total = r.question_level_totals()
+        assert total["accepted_sheets"] == 2
+        assert total["total_questions"] == 150
+        assert total["total_correct"] == 145
+
+    def test_verdict_counts_aggregate_across_accepted_sheets(self):
+        r = Report()
+        r.add(_entry("a.jpg", "correctly_accepted", [],
+                     verdict_counts={"correct": 75}))
+        r.add(_entry("b.jpg", "accepted_wrong", [], num_correct=72,
+                     verdict_counts={"correct": 72, "wrong_choice": 2,
+                                     "double_missed": 1}))
+        # Rejected sheets contribute 0 to verdict aggregation.
+        r.add(_entry("c.jpg", "false_reject", [], num_correct=0,
+                     num_questions_classified=0))
+        v = r.verdict_totals()
+        assert v["correct"] == 147
+        assert v["wrong_choice"] == 2
+        assert v["double_missed"] == 1
+        assert v["missed_mark"] == 0   # zero-init for verdicts never seen
