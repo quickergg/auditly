@@ -388,3 +388,50 @@ class Report:
         lines.append("_Write your final 1-paragraph human recommendation below._")
         lines.append("")
         return "\n".join(lines)
+
+
+import json as _json
+import os as _os
+
+import cv2 as _cv2
+import numpy as _np
+
+from processor import _draw_bubble_overlay
+
+
+def write_failure_artifacts(
+    out_dir: str,
+    filename: str,
+    warped: _np.ndarray,
+    matrix: _np.ndarray,
+    grid: _np.ndarray,
+    predicted_answers: dict[str, str | None],
+    expected_answers: str,
+    confidence_metrics: dict,
+    accepted: bool,
+) -> str:
+    """Write diag_overlay.jpg, confidence.json, comparison.txt to a per-sheet folder.
+
+    Returns the path of the folder. Reuses processor._draw_bubble_overlay.
+    """
+    stem = _os.path.splitext(_os.path.basename(filename))[0]
+    folder = _os.path.join(out_dir, stem)
+    _os.makedirs(folder, exist_ok=True)
+
+    overlay = _draw_bubble_overlay(warped, matrix, grid)
+    _cv2.imwrite(_os.path.join(folder, "diag_overlay.jpg"), overlay)
+
+    with open(_os.path.join(folder, "confidence.json"), "w") as f:
+        _json.dump({"accepted": accepted, "metrics": confidence_metrics}, f, indent=2)
+
+    lines = [f"sheet: {filename}", f"accepted: {accepted}", ""]
+    for q_idx in range(75):
+        exp = expected_answers[q_idx]
+        pred = predicted_answers.get(str(q_idx + 1))
+        pred_disp = pred if pred is not None else "_"
+        marker = "" if pred_disp == exp else "  <-- MISMATCH"
+        lines.append(f"Q{q_idx+1:02d}: expected={exp}  predicted={pred_disp}{marker}")
+    with open(_os.path.join(folder, "comparison.txt"), "w") as f:
+        f.write("\n".join(lines))
+
+    return folder

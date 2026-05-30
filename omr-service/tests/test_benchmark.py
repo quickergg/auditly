@@ -247,3 +247,42 @@ class TestExitCriteriaAndMarkdown:
             "## CV-vs-ML recommendation",
         ):
             assert heading in md, f"missing section: {heading}"
+
+
+import json
+import os
+import numpy as np
+from benchmark import write_failure_artifacts
+
+
+def test_writes_overlay_json_and_comparison(tmp_path):
+    # Tiny synthetic inputs: 100x100 warped, dummy matrix + grid, mismatched answers.
+    warped = np.full((100, 100, 3), 255, np.uint8)
+    matrix = np.zeros((75, 5), dtype=np.float32)
+    grid = np.zeros((75, 5, 2), dtype=np.float32)
+    # Place grid points inside the image so the overlay draw doesn't crash.
+    for q in range(75):
+        for c in range(5):
+            grid[q, c] = (50, 50)
+    predicted = {str(q): None for q in range(1, 76)}
+    predicted["1"] = "B"
+    expected = ("A" * 75)
+
+    out = write_failure_artifacts(
+        out_dir=str(tmp_path),
+        filename="x.jpg",
+        warped=warped, matrix=matrix, grid=grid,
+        predicted_answers=predicted, expected_answers=expected,
+        confidence_metrics={"pitch_diff": 0.0, "spacing_diff": 0.0},
+        accepted=True,
+    )
+
+    assert os.path.isdir(out)
+    assert os.path.isfile(os.path.join(out, "diag_overlay.jpg"))
+    with open(os.path.join(out, "confidence.json")) as f:
+        cj = json.load(f)
+    assert cj["accepted"] is True
+    assert cj["metrics"]["pitch_diff"] == 0.0
+    with open(os.path.join(out, "comparison.txt")) as f:
+        body = f.read()
+    assert "Q01" in body and "B" in body and "MISMATCH" in body
