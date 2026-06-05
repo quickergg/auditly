@@ -1,4 +1,5 @@
 import json
+import numpy as np
 import pytest
 from processor import process_image, SheetResult
 from test_helpers import make_synthetic_sheet_bytes
@@ -54,3 +55,35 @@ class TestProcessImage:
         parsed = json.loads(serialized)
         assert parsed["processing_error"] is not None
         assert parsed["answers"] == {}
+
+
+def test_page_rejection_returns_specific_error():
+    """A scan with no rectangular bright region should be rejected at the
+    page-detection stage with a specific reason.
+
+    The image uses a Letter-like aspect (2000x1546 ~ 0.773) so it clears the
+    earlier validate stage (which enforces page aspect) and actually reaches
+    page detection; its noisy content contains no rectangular page, so
+    detect_page rejects it."""
+    import cv2 as _cv2
+    # Noisy uniform image at a valid page aspect; no quadrilateral page-shape.
+    img = np.full((2000, 1546, 3), 128, np.uint8)
+    img = img + np.random.randint(-20, 21, img.shape, dtype=np.int16).astype(np.uint8)
+    _, buf = _cv2.imencode(".jpg", img.astype(np.uint8))
+    result = process_image(buf.tobytes())
+    assert result.failed_stage == "page_detection"
+    assert result.processing_error.startswith("page_not_detected:")
+
+
+def test_synthetic_sheet_passes_page_detection():
+    """The existing make_synthetic_sheet_bytes generator produces a tightly
+    framed sheet; page detection should choose pass_through and the rest
+    of the pipeline should still answer 75 questions."""
+    img_bytes = make_synthetic_sheet_bytes()
+    result = process_image(img_bytes)
+    # The fixture's sheet is tightly framed -> pass_through. Fiducial
+    # detection then runs on the full image as before. We don't assert any
+    # specific answer here, just that the pipeline progressed past the
+    # page-detection stage.
+    assert result.failed_stage != "page_detection"
+    assert len(result.answers) == 75

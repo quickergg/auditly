@@ -14,6 +14,7 @@ import cv2
 import numpy as np
 
 from fiducial import detect_fiducials, warp_to_canonical
+from page_detect import detect_page, crop_to_page_bbox, render_page_overlay
 from normalize import flat_field
 from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
 from bubbles import sample_all_bubbles
@@ -177,11 +178,42 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
             tag, aspect, EXPECTED_ASPECT, est_dpi,
         )
 
+        # ── Stage 2.5: Page detection ────────────────────────────────────
+        page = detect_page(img)
+        logger.info(
+            "[%s] page — action=%s reason=%s metrics=%s",
+            tag, page.action, page.reason, page.metrics,
+        )
+        if DEBUG_OMR:
+            # Recompute the Otsu binary so the spec's 02a_page_binary
+            # artifact matches exactly what detect_page saw. Tiny duplication;
+            # confined to the DEBUG path; keeps detect_page pure (no I/O).
+            _dbg_gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+            _dbg_blur = cv2.GaussianBlur(_dbg_gray, (5, 5), 0)
+            _, _dbg_binary = cv2.threshold(_dbg_blur, 0, 255,
+                                           cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+            _save_artifact("02a_page_binary", _dbg_binary, tag)
+            _save_artifact("02b_page_overlay", render_page_overlay(img, page), tag)
+
+        if page.action == "reject":
+            logger.error("[%s] page detection FAILED — %s", tag, page.reason)
+            return SheetResult(
+                processing_error=f"page_not_detected: {page.reason}",
+                failed_stage="page_detection",
+            )
+
+        if page.action == "crop":
+            img_for_fiducial = crop_to_page_bbox(img, page.corners)
+            if DEBUG_OMR:
+                _save_artifact("02c_page_cropped", img_for_fiducial, tag)
+        else:
+            img_for_fiducial = img
+
         # ── Stage 3: Fiducial detection ──────────────────────────────────
-        corners = detect_fiducials(img)
+        corners = detect_fiducials(img_for_fiducial)
         if corners is None:
             logger.error("[%s] fiducial FAILED — could not detect 4 corner markers", tag)
-            gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+            gray = cv2.cvtColor(img_for_fiducial, cv2.COLOR_BGR2GRAY)
             _, binary = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
             _save_artifact("03_binary_no_fiducials", binary, tag)
             return SheetResult(
@@ -195,7 +227,7 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
         )
 
         # ── Stage 4: Perspective warp ────────────────────────────────────
-        warped = warp_to_canonical(img, corners)
+        warped = warp_to_canonical(img_for_fiducial, corners)
         wh, ww = warped.shape[:2]
         logger.info("[%s] warp OK — %dx%d", tag, ww, wh)
         _save_artifact("04_warped", warped, tag)
