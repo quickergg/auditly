@@ -161,3 +161,69 @@ class TestCheckGates:
         passed, reason = _check_gates(_good_metrics(rectangularity=0.80))
         assert passed is False
         assert reason == "not_rectangular_enough"
+
+
+from page_detect import detect_page
+
+
+def _white_rect_on_dark(img_w, img_h, page_x, page_y, page_w, page_h, bg=30):
+    """Build a BGR image: dark background with a single white rectangle."""
+    img = np.full((img_h, img_w, 3), bg, np.uint8)
+    img[page_y:page_y + page_h, page_x:page_x + page_w] = 255
+    return img
+
+
+class TestDetectPage:
+    def test_loosely_framed_page_returns_crop(self):
+        # 3000x4000 image, page is 1800x2350 centered: covers ~35% of image.
+        img = _white_rect_on_dark(3000, 4000, 600, 825, 1800, 2350)
+        d = detect_page(img)
+        assert d.action == "crop"
+        assert d.corners is not None
+        assert len(d.corners) == 4
+        assert d.reason == "ok"
+        # TL corner near (600, 825)
+        tl = d.corners[0]
+        assert abs(tl[0] - 600) < 10 and abs(tl[1] - 825) < 10
+
+    def test_tightly_framed_page_returns_pass_through(self):
+        # Page covers ~96% of frame.
+        img = _white_rect_on_dark(2400, 3120, 30, 30, 2340, 3060)
+        d = detect_page(img)
+        assert d.action == "pass_through"
+        assert d.corners is None
+        assert d.reason == "ok"
+
+    def test_no_quadrilateral_returns_reject(self):
+        # Big white CIRCLE on dark background -> not a quad.
+        img = np.full((2000, 2000, 3), 30, np.uint8)
+        cv2.circle(img, (1000, 1000), 600, (255, 255, 255), -1)
+        d = detect_page(img)
+        assert d.action == "reject"
+        assert d.corners is None
+        # Reason can be no_quadrilateral OR not_rectangular_enough since a
+        # circle's bounding rect contains a lot of empty corners.
+        assert d.reason in ("no_quadrilateral", "not_rectangular_enough")
+
+    def test_implausible_aspect_returns_reject(self):
+        # Very narrow rectangle (e.g. credit-card aspect 0.6).
+        img = _white_rect_on_dark(3000, 4000, 400, 1500, 2200, 1320)
+        d = detect_page(img)
+        assert d.action == "reject"
+        # Either aspect or rectangularity, depending on contour fitting
+        assert d.reason in ("aspect_implausible", "not_rectangular_enough")
+
+    def test_metrics_populated_on_success(self):
+        img = _white_rect_on_dark(3000, 4000, 600, 825, 1800, 2350)
+        d = detect_page(img)
+        assert "area_fraction" in d.metrics
+        assert "shape_ratio" in d.metrics
+        assert "rectangularity" in d.metrics
+        assert "vertex_count" in d.metrics
+        assert 0.30 < d.metrics["area_fraction"] < 0.40
+
+    def test_metrics_populated_on_reject(self):
+        img = np.full((1000, 1000, 3), 128, np.uint8)  # uniform image
+        d = detect_page(img)
+        assert d.action == "reject"
+        assert isinstance(d.metrics, dict)

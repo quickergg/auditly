@@ -126,6 +126,7 @@ from constants import (
     PAGE_AREA_FRAC_MIN,
     PAGE_SHAPE_RATIO_MIN, PAGE_SHAPE_RATIO_MAX,
     PAGE_RECTANGULARITY_MIN,
+    PAGE_PASS_THROUGH_FRAC_MIN,
 )
 
 
@@ -148,3 +149,67 @@ def _check_gates(m: _CandidateMetrics) -> tuple[bool, str]:
     if m.rectangularity < PAGE_RECTANGULARITY_MIN:
         return False, "not_rectangular_enough"
     return True, "ok"
+
+
+def _metrics_to_dict(m: _CandidateMetrics) -> dict:
+    return {
+        "area_fraction": round(m.area_fraction, 4),
+        "vertex_count": m.vertex_count,
+        "is_convex": m.is_convex,
+        "shape_ratio": round(m.shape_ratio, 4),
+        "rectangularity": round(m.rectangularity, 4),
+    }
+
+
+def detect_page(img: np.ndarray) -> PageDetection:
+    """Locate the answer sheet in `img` and decide crop / pass_through / reject.
+
+    Algorithm (see spec for full rationale):
+      1. Convert to grayscale + light Gaussian blur (noise suppression).
+      2. Otsu auto-threshold.
+      3. External contours, sorted largest to smallest.
+      4. For each contour: measure metrics + try epsilon-cascade quad
+         approximation; check the five gates; if passed, decide pass_through
+         vs crop based on area_fraction.
+      5. If no contour passes, return reject with the highest-area
+         candidate's specific failure reason.
+    """
+    h, w = img.shape[:2]
+    image_area = float(h * w)
+
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+    _, binary = cv2.threshold(blurred, 0, 255,
+                              cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL,
+                                   cv2.CHAIN_APPROX_SIMPLE)
+
+    if not contours:
+        return PageDetection("reject", None, "no_contours_found", {})
+
+    # Sort largest-first; iterate until a candidate passes all gates.
+    sorted_contours = sorted(contours, key=cv2.contourArea, reverse=True)
+    best_failed_metrics: Optional[_CandidateMetrics] = None
+    best_failed_reason = "no_candidate_above_min_area"
+
+    for c in sorted_contours:
+        m = _measure_candidate(c, image_area)
+        if m.area_fraction < PAGE_AREA_FRAC_MIN:
+            # All remaining contours are even smaller; stop iterating.
+            break
+
+        passed, reason = _check_gates(m)
+        if passed:
+            corners = _order_corners(m.approx.reshape(-1, 2).tolist())
+            metrics = _metrics_to_dict(m)
+            if m.area_fraction > PAGE_PASS_THROUGH_FRAC_MIN:
+                return PageDetection("pass_through", None, "ok", metrics)
+            return PageDetection("crop", corners, "ok", metrics)
+
+        # Track the highest-area failure for the reject reason.
+        if best_failed_metrics is None:
+            best_failed_metrics = m
+            best_failed_reason = reason
+
+    metrics = _metrics_to_dict(best_failed_metrics) if best_failed_metrics else {}
+    return PageDetection("reject", None, best_failed_reason, metrics)
