@@ -33,6 +33,7 @@ function humanizeError(code: string): string {
     const val = code.split(":")[1]?.trim() ?? "";
     return `OCR confidence too low${val ? ` (${val})` : ""}`;
   }
+  if (code.startsWith("page_not_detected")) return "Cannot locate the answer sheet — place it on a contrasting background, fully in frame, with no glare.";
   if (code.startsWith("no_fiducials"))  return "Corner markers not detected";
   if (code.startsWith("grid_detection_failed")) return "Couldn't locate the answer grid — re-scan flatter and fully in frame";
   if (code.startsWith("confidence_gate")) return "Scan quality too poor — place the sheet flat and retake the photo";
