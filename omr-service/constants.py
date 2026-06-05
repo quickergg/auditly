@@ -75,6 +75,35 @@ CONF_COL_PITCH_MAX = 80.0
 CONF_MIN_CLASSIFIABLE = 0.85      # ≥85% of questions must be clearly mark-or-blank
 CONF_SHARPNESS_MIN = 80.0         # Laplacian variance floor (blur guard)
 
+# ── Paper-first page detection ───────────────────────────────────────
+# detect_page() in page_detect.py locates the answer sheet in the input
+# image so that detect_fiducials() runs on an image whose dimensions
+# approximate the page (its area-filter scaling assumes this). All five
+# gates are INITIAL DEFAULTS derived from a small empirical sample
+# (IMG_4828, IMG_4828CROP, IMG_5319, all-A pen, all-B pen reference).
+# Tuning trigger: >= 2 valid scans failing the same gate.
+
+# Smallest area fraction that can plausibly be a page. Rejects sub-15% noise.
+PAGE_AREA_FRAC_MIN = 0.15
+
+# minAreaRect short/long side ratio gate. Letter portrait is 0.773.
+# Observed range across the 5-scan sample: 0.743-0.799 (Letter +/- ~5%).
+# Tightening below 0.70/above 0.82 would reject phones (0.46), credit cards
+# (0.63), and most non-page rectangular objects.
+PAGE_SHAPE_RATIO_MIN = 0.70
+PAGE_SHAPE_RATIO_MAX = 0.82
+
+# Rectangularity = contour_area / minAreaRect_area. Clean rectangles hit
+# 0.92+; the IMG_4828 page+glare merge hit 0.80 (concave bite between page
+# and glare blob). 0.90 cleanly separates them.
+PAGE_RECTANGULARITY_MIN = 0.90
+
+# Above this area fraction the page already fills the frame and the
+# existing pipeline works without cropping. Conservative starting point;
+# real safe-boundary lies somewhere in the 67-92% data gap. Bias when
+# tuning: prefer LOWER (more cropping) once we have data in that range.
+PAGE_PASS_THROUGH_FRAC_MIN = 0.90
+
 # ── OCR zones (x1, y1, x2, y2) in canonical image ───────────────────
 # Measured from the PUP-Lopez BSA reference template.
 #
