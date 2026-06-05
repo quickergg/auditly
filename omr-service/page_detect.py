@@ -120,3 +120,31 @@ def _measure_candidate(contour, image_area: float) -> _CandidateMetrics:
         rectangularity=rectangularity,
         approx=approx,
     )
+
+
+from constants import (
+    PAGE_AREA_FRAC_MIN,
+    PAGE_SHAPE_RATIO_MIN, PAGE_SHAPE_RATIO_MAX,
+    PAGE_RECTANGULARITY_MIN,
+)
+
+
+def _check_gates(m: _CandidateMetrics) -> tuple[bool, str]:
+    """Apply all five page-detection gates to a candidate's metrics.
+
+    Returns (True, 'ok') if every gate passes; otherwise (False, reason)
+    where reason is one of the specific gate-failure codes. Gates are
+    evaluated in a stable order so the same failing input always reports
+    the same reason.
+    """
+    if m.area_fraction < PAGE_AREA_FRAC_MIN:
+        return False, "region_too_small"
+    if m.approx is None:
+        return False, "no_quadrilateral"
+    if not m.is_convex:
+        return False, "quad_not_convex"
+    if not (PAGE_SHAPE_RATIO_MIN <= m.shape_ratio <= PAGE_SHAPE_RATIO_MAX):
+        return False, "aspect_implausible"
+    if m.rectangularity < PAGE_RECTANGULARITY_MIN:
+        return False, "not_rectangular_enough"
+    return True, "ok"

@@ -109,3 +109,55 @@ class TestMeasureCandidate:
         assert m.vertex_count != 4 or m.approx is None
         # A circle of radius 200 in a 1000x1000 -> area ~ pi*200^2 = 125664
         assert m.area_fraction == pytest.approx(np.pi * 200 * 200 / 1000000, abs=0.02)
+
+
+from page_detect import _check_gates, _CandidateMetrics
+
+
+def _good_metrics(**overrides):
+    base = dict(
+        area_fraction=0.5, vertex_count=4, is_convex=True,
+        shape_ratio=0.77, rectangularity=0.95, approx=np.zeros((4, 1, 2), np.int32),
+    )
+    base.update(overrides)
+    return _CandidateMetrics(**base)
+
+
+class TestCheckGates:
+    def test_all_gates_pass(self):
+        passed, reason = _check_gates(_good_metrics())
+        assert passed is True
+        assert reason == "ok"
+
+    def test_region_too_small(self):
+        passed, reason = _check_gates(_good_metrics(area_fraction=0.05))
+        assert passed is False
+        assert reason == "region_too_small"
+
+    def test_no_quadrilateral(self):
+        passed, reason = _check_gates(_good_metrics(approx=None, vertex_count=6))
+        assert passed is False
+        assert reason == "no_quadrilateral"
+
+    def test_quad_not_convex(self):
+        # vertex_count is 4 but approx is None means convexity failed earlier.
+        # Test the convexity path explicitly with is_convex=False.
+        passed, reason = _check_gates(_good_metrics(
+            approx=np.zeros((4, 1, 2), np.int32), is_convex=False, vertex_count=4))
+        assert passed is False
+        assert reason == "quad_not_convex"
+
+    def test_aspect_too_low(self):
+        passed, reason = _check_gates(_good_metrics(shape_ratio=0.60))
+        assert passed is False
+        assert reason == "aspect_implausible"
+
+    def test_aspect_too_high(self):
+        passed, reason = _check_gates(_good_metrics(shape_ratio=0.90))
+        assert passed is False
+        assert reason == "aspect_implausible"
+
+    def test_not_rectangular_enough(self):
+        passed, reason = _check_gates(_good_metrics(rectangularity=0.80))
+        assert passed is False
+        assert reason == "not_rectangular_enough"
