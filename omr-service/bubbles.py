@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 from constants import (
     CANONICAL_H, CANONICAL_W,
-    BUBBLE_SAMPLE_RADIUS,
+    BUBBLE_SAMPLE_RADIUS, BUBBLE_DARK_THRESHOLD,
 )
 
 # Precomputed circular mask for interior bubbles (full-radius ROI, no edge clamping).
@@ -19,7 +19,9 @@ def compute_fill_ratio(img: np.ndarray, cx: int, cy: int, radius: int) -> float:
     Compute the fraction of dark pixels within a circular region
     centered at (cx, cy) with the given radius.
 
-    Dark pixels: those with grayscale value < 128.
+    Dark pixels: those with grayscale value < BUBBLE_DARK_THRESHOLD (170).
+    The cutoff is set above pencil graphite (~140) so pencil-shaded bubbles
+    register, while still rejecting paper/printed-outline noise (~190+).
     Returns a float in [0.0, 1.0].
     """
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
@@ -50,7 +52,7 @@ def compute_fill_ratio(img: np.ndarray, cx: int, cy: int, radius: int) -> float:
     if total == 0:
         return 0.0
 
-    dark = int(((roi < 128) & mask).sum())
+    dark = int(((roi < BUBBLE_DARK_THRESHOLD) & mask).sum())
     return dark / total
 
 

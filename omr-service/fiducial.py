@@ -40,6 +40,14 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
          scaled relative to image size vs canonical 2550x3300.
       2. Fallback: corner-patch centroid search — looks for dark pixels
          in 15% corner regions, to handle fiducials clipped at the edge.
+
+    Uses RETR_LIST (not RETR_EXTERNAL) so that fiducials nested inside a
+    dark-background blob are still discoverable. On a dark surface (gray <
+    BINARIZE_THRESHOLD), the inverted binary makes the whole surrounding
+    background one giant "ink" region with the page as a hole and the
+    fiducials as ink islands inside that hole — RETR_EXTERNAL would miss
+    them entirely. The area/aspect/fill filters narrow the contour list to
+    the 4 real fiducials regardless of nesting.
     """
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     _, binary = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
@@ -47,7 +55,7 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
     h, w = img.shape[:2]
 
     # ── Primary: contour-based detection ────────────────────────────────
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    contours, _ = cv2.findContours(binary, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
 
     # Scale area thresholds relative to input image size vs canonical dimensions
     scale = (h * w) / (CANONICAL_W * CANONICAL_H)

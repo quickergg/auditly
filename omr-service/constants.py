@@ -85,13 +85,19 @@ CONF_SHARPNESS_MIN = 80.0         # Laplacian variance floor (blur guard)
 # y ≈ 250–330. The prior y1=315 zone captured only the box's bottom border
 # line (no text), which is why "2023…" OCR'd as garbage. Name zone verified
 # to read "Chaba Mac" cleanly at this range.
-OCR_NAME_ZONE     = (95,   250, 1540, 330)
+# Re-measured 2026-05-30 after the answer-sheet layout was resized — both
+# boxes are now noticeably larger and the name box extends much further left.
+# Outer box rectangles detected from diag_warped.jpg via Canny + contour:
+#   NAME outer:    (11, 239, 1540, 350)   w=1529 h=111
+#   STUDENT outer: (1861, 238, 2540, 349) w= 679 h=111
+# Insets of ~20 px keep the printed border out of the crop while still
+# capturing the full handwriting. Verified by feeding the crops to Tesseract:
+# NAME → "Chaba Mac", STUDENT → "2023-00033 -LQ-0" (handwritten digits
+# now legible end-to-end; roster matcher tolerates the spacing).
+OCR_NAME_ZONE     = (35,   260, 1515, 333)
 #
 # Student number box — right field, format YYYY-XXXXX-LQ-0.
-# Zone now captures the full "2023-00033-LQ-0". NOTE: handwritten digits
-# remain unreliable under Tesseract regardless of crop — roster matching
-# must tolerate OCR digit errors (fuzzy match / manual correction).
-OCR_STUDENT_ZONE  = (1915, 250, 2495, 330)
+OCR_STUDENT_ZONE  = (1876, 253, 2525, 334)
 
 # ── Bubble grid ──────────────────────────────────────────────────────
 # Bubble ROW and COLUMN positions are detected PER SCAN (see grid.py:
@@ -105,10 +111,20 @@ OCR_STUDENT_ZONE  = (1915, 250, 2495, 330)
 # white interior (~0) rather than the dark stroke. Set to 18 (≈ 67 %).
 BUBBLE_SAMPLE_RADIUS = 18
 
+# Grayscale cutoff used by compute_fill_ratio: pixels darker than this count
+# as "ink" toward the fill ratio. The original 128 was tuned for pen ink
+# (gray ~30–60) and rejected real PENCIL marks (graphite ~140 — above 128,
+# so counted as paper). On the pencil reference, raising to 170 jumped
+# whole-sheet detection from 12/75 to 71/75 unique answers; on the all-A
+# pen scan it jumped from 65/75 to 74/75. Empty-bubble max stays at ~0.25,
+# well below FILL_THRESHOLD (0.30). 180 reads slightly better but shrinks
+# the empty margin to 0.025 — too tight for noisier real-world scans.
+BUBBLE_DARK_THRESHOLD = 170
+
 # Fill ratio threshold — bubble is "shaded" if dark_px / total_px > this.
-# Empty bubble interiors (hollow circles) sample ~0.02–0.10 in JPEG scans.
-# Pen-filled bubbles sample ~0.35–0.65. 0.30 sits comfortably between the
-# two populations while guarding against JPEG-compressed lighter fills.
+# Empty bubble interiors (hollow circles) sample ~0.02–0.10 in JPEG scans
+# (at threshold BUBBLE_DARK_THRESHOLD). Pen/pencil fills land 0.5–1.0.
+# 0.30 sits well above empty-bubble noise and well below real fills.
 # History: 0.25 → "Double A,B,C" false positives (empty interiors exceeded it).
 FILL_THRESHOLD = 0.30
 
