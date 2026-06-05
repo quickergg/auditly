@@ -1,1 +1,32 @@
 filename,should_accept,answers,conditions,notes
+IMG_5186.JPEG,1,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,lighting=uneven;angle=rotated;curve=slight;fill=full;content=single=B;camera=iphone13,clean capture
+IMG_5187.JPEG,0,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,lighting=shadowed;angle=rotate;angle=tilted;curve=slight;fill=full;content=single=B;camera=iphone13,not clean capture
+IMG_5188.JPEG,0,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,lighting=even;angle=rotate;angle=tilted;curve=slight;fill=mixed;content=single=B;camera=iphone13,not clean capture
+IMG_5189.JPEG,1,BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB,lighting=even;angle=rotate;angle=tilted;curve=slight;fill=full;content=single=B;camera=iphone13,clean capture
+IMG_5190.JPEG,1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,lighting=uneven;angle=tilted;curve=slight;fill=full;content=single=A;camera=iphone13,clean capture
+IMG_5191.JPEG,0,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,lighting=shadowed;angle=tilted;curve=slight;fill=mixed;content=single=A;camera=iphone13,bad capture
+IMG_5192.JPEG,1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,lighting=even;angle=tilted;curve=slight;fill=mixed;content=single=A;camera=iphone13,clean capture
+IMG_5193.JPEG,1,ABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDE,lighting=uneven;angle=tilted;curve=flat;fill=full;content=mixed;camera=iphone13,clean capture
+IMG_5194.JPEG,0,ABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDE,lighting=shadowed;angle=tilted;curve=flat;fill=mixed;content=mixed;camera=iphone13,dark capture
+IMG_5195.JPEG,0,ABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDE,lighting=uneven;angle=tilted;curve=flat;fill=mixed;content=mixed;camera=iphone13,slightly clean capture
+IMG_5196.JPEG,1,ABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDEABCDE,lighting=even;angle=tilted;curve=slight;fill=mixed;content=mixed;camera=iphone13,clean capture
+IMG_5197.JPEG,0,ABCDEAB_CDEABC_DEA_CDEABCDE_ABCD_EABCDE_ABCDE_ABCDE_ABCDEAB_DEABCDE_ABCDEAB,lighting=uneven;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,slightly clean capture
+IMG_5198.JPEG,0,ABCDEAB_CDEABC_DEA_CDEABCDE_ABCD_EABCDE_ABCDE_ABCDE_ABCDEAB_DEABCDE_ABCDEAB,lighting=shadowed;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,bad capture
+IMG_5199.JPEG,0,ABCDEAB_CDEABC_DEA_CDEABCDE_ABCD_EABCDE_ABCDE_ABCDE_ABCDEAB_DEABCDE_ABCDEAB,lighting=shadowed;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,bad lighting
+IMG_5200.JPEG,1,ABCDEAB_CDEABC_DEA_CDEABCDE_ABCD_EABCDE_ABCDE_ABCDE_ABCDEAB_DEABCDE_ABCDEAB,lighting=even;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,
+IMG_5201.JPEG,1,ABBABCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABB,lighting=uneven;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;camera=iphone13,
+IMG_5202.JPEG,0,ABBABCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABB,lighting=shadowed;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;camera=iphone13,
+IMG_5203.JPEG,0,ABBABCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABB,lighting=uneven;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;camera=iphone13,
+IMG_5204.JPEG,1,ABBABCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABBCCDDEEAABB,lighting=even;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;camera=iphone13,
+IMG_5205.JPEG,0,ABCDXAXCDEXBCDEABXDEXBCDEXBCDEAXCDEAXCDEABXDEABXDEABXDEABXDEABCXEABCXEABXDX,lighting=shadowed;angle=topdown;curve=slight;fill=mixed;content=mixed;hasDoubles;camera=iphone13,
+IMG_5206.JPEG,0,ABCDXAXCDEXBCDEABXDEXBCDEXBCDEAXCDEAXCDEABXDEABXDEABXDEABXDEABCXEABCXEABXDX,lighting=shadowed;angle=topdown;curve=slight;fill=mixed;content=mixed;hasDoubles;camera=iphone13,too shadowed
+IMG_5207.JPEG,0,ABCDXAXCDEXBCDEABXDEXBCDEXBCDEAXCDEAXCDEABXDEABXDEABXDEABXDEABCXEABCXEABXDX,lighting=shadowed;angle=rotated;curve=slight;fill=mixed;content=mixed;hasDoubles;camera=iphone13,bad capture and corner fiducial got cropped
+IMG_5208.JPEG,0,ABCDXAXCDEXBCDEABXDEXBCDEXBCDEAXCDEAXCDEABXDEABXDEABXDEABXDEABCXEABCXEABXDX,lighting=shadowed;angle=tilted;angle=topdown;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,bad lighting
+IMG_5209.JPEG,1,ABCDXAXCDEXBCDEABXDEXBCDEXBCDEAXCDEAXCDEABXDEABXDEABXDEABXDEABCXEABCXEABXDX,lighting=even;angle=tilted;angle=topdown;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,good lighting
+IMG_5210.JPEG,0,ABCDEAX_DEABCDEAB_DEABX_AABCDE_ABXEABCX_ABCDEXBC_EABCDEABCDEAX_DE__ABCDEABC,lighting=shadowed;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;camera=iphone13,bad lighting
+IMG_5211.JPEG,1,ABCDEAX_DEABCDEAB_DEABX_AABCDE_ABXEABCX_ABCDEXBC_EABCDEABCDEAX_DE__ABCDEABC,lighting=even;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;hasDoubles;camera=iphone13,fair capture
+IMG_5212.JPEG,1,ABCDEAX_DEABCDEAB_DEABX_AABCDE_ABXEABCX_ABCDEXBC_EABCDEABCDEAX_DE__ABCDEABC,lighting=uneven;angle=topdown;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;hasDoubles;camera=iphone13,clean capture
+IMG_5213.JPEG,0,ABCDEAX_DEABCDEAB_DEABX_AABCDE_ABXEABCX_ABCDEXBC_EABCDEABCDEAX_DE__ABCDEABC,lighting=even;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;hasDoubles;camera=iphone13,good lighting but over tilt
+IMG_5214.JPEG,0,ABCDEAX_DEABCDEAB_DEABX_AABCDE_ABXEABCX_ABCDEXBC_EABCDEABCDEAX_DE__ABCDEABC,lighting=even;angle=tilted;curve=slight;fill=mixed;content=mixed;hasBlanks;hasDoubles;camera=iphone13,clean capture
+IMG_5215.JPG,1,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,lighting=even;angle=topdown;angle=tilted;curve=flat;fill=full;content=single=A;camera=iphone13,clean capture
+IMG_5216.JPG,0,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA,lighting=even;angle=tilted;curve=flat;fill=full;content=single=A;camera=iphone13,clean capture
