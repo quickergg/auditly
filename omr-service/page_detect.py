@@ -6,6 +6,7 @@ See docs/superpowers/specs/2026-06-05-omr-paper-first-detection-design.md
 from dataclasses import dataclass, field
 from typing import Optional
 
+import cv2
 import numpy as np
 
 
@@ -59,3 +60,63 @@ def _order_corners(pts) -> list[tuple[int, int]]:
     tr = max(pts, key=lambda p: (p[0] - p[1],  p[0]))   # max diff, break ties by x (larger x = righter = TR)
     bl = min(pts, key=lambda p: (p[0] - p[1],  p[0]))   # min diff, break ties by x (smaller x = lefter = BL)
     return [tl, tr, br, bl]
+
+
+@dataclass
+class _CandidateMetrics:
+    """Internal: computed properties of a single candidate contour."""
+    area_fraction: float
+    vertex_count: int
+    is_convex: bool
+    shape_ratio: float        # minAreaRect short/long side ratio
+    rectangularity: float     # contour_area / minAreaRect_area
+    approx: Optional[np.ndarray]  # 4-vertex polygon if found, else None
+
+
+_EPSILON_CASCADE = (0.02, 0.03, 0.04)
+
+
+def _measure_candidate(contour, image_area: float) -> _CandidateMetrics:
+    """Compute the full metrics dict for one contour. Pure function.
+
+    The epsilon cascade tries successively looser polyDP approximations
+    so real scans whose edges have small kinks still yield a 4-vertex
+    polygon. Vertex_count records the FIRST attempt (eps=0.02) result for
+    diagnostic logging even when no eps produces 4 vertices.
+    """
+    area = cv2.contourArea(contour)
+    perimeter = cv2.arcLength(contour, True)
+
+    # First attempt for vertex_count reporting
+    first_approx = cv2.approxPolyDP(contour, _EPSILON_CASCADE[0] * perimeter, True)
+    vertex_count = len(first_approx)
+
+    # Epsilon cascade: pick the loosest eps that yields exactly 4 convex vertices
+    approx: Optional[np.ndarray] = None
+    is_convex = False
+    for eps_frac in _EPSILON_CASCADE:
+        cand = cv2.approxPolyDP(contour, eps_frac * perimeter, True)
+        if len(cand) == 4 and cv2.isContourConvex(cand):
+            approx = cand
+            is_convex = True
+            break
+
+    # minAreaRect: rotation-invariant tightest bounding rectangle
+    rect = cv2.minAreaRect(contour)
+    (_, _), (rw, rh), _ = rect
+    if min(rw, rh) > 0:
+        shape_ratio = float(min(rw, rh) / max(rw, rh))
+        rect_area = float(rw * rh)
+        rectangularity = float(area / rect_area) if rect_area > 0 else 0.0
+    else:
+        shape_ratio = 0.0
+        rectangularity = 0.0
+
+    return _CandidateMetrics(
+        area_fraction=float(area / image_area) if image_area > 0 else 0.0,
+        vertex_count=vertex_count,
+        is_convex=is_convex,
+        shape_ratio=shape_ratio,
+        rectangularity=rectangularity,
+        approx=approx,
+    )

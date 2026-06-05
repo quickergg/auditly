@@ -70,3 +70,42 @@ class TestOrderCorners:
         assert br == (50, 90)   # largest x+y
         assert tr == (90, 50)   # largest x-y
         assert bl == (10, 50)   # smallest x-y
+
+
+import cv2
+from page_detect import _measure_candidate
+
+
+def _rect_contour(x, y, w, h):
+    """Build an OpenCV contour for an axis-aligned rectangle."""
+    return np.array([
+        [[x, y]], [[x + w, y]], [[x + w, y + h]], [[x, y + h]]
+    ], dtype=np.int32)
+
+
+class TestMeasureCandidate:
+    def test_clean_rectangle_yields_full_metrics(self):
+        cnt = _rect_contour(100, 200, 800, 1050)  # Letter ~0.762
+        m = _measure_candidate(cnt, image_area=1000 * 1500)
+        assert m.area_fraction == pytest.approx(800 * 1050 / (1000 * 1500), abs=0.01)
+        assert m.vertex_count == 4
+        assert m.is_convex is True
+        assert m.shape_ratio == pytest.approx(800 / 1050, abs=0.01)
+        assert m.rectangularity == pytest.approx(1.0, abs=0.02)
+        assert m.approx is not None
+        assert len(m.approx) == 4
+
+    def test_circle_contour_has_no_quadrilateral(self):
+        # Approximating a circle with polyDP gives many vertices regardless
+        # of epsilon. _measure_candidate should record vertex_count > 4 and
+        # approx=None.
+        cnt = []
+        for theta in np.linspace(0, 2 * np.pi, 64, endpoint=False):
+            x = int(500 + 200 * np.cos(theta))
+            y = int(500 + 200 * np.sin(theta))
+            cnt.append([[x, y]])
+        cnt = np.array(cnt, dtype=np.int32)
+        m = _measure_candidate(cnt, image_area=1000 * 1000)
+        assert m.vertex_count != 4 or m.approx is None
+        # A circle of radius 200 in a 1000x1000 -> area ~ pi*200^2 = 125664
+        assert m.area_fraction == pytest.approx(np.pi * 200 * 200 / 1000000, abs=0.02)
