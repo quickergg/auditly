@@ -227,3 +227,38 @@ class TestDetectPage:
         d = detect_page(img)
         assert d.action == "reject"
         assert isinstance(d.metrics, dict)
+
+
+from page_detect import render_page_overlay
+
+
+class TestRenderPageOverlay:
+    def test_overlay_returns_image_of_same_shape(self):
+        img = np.full((400, 300, 3), 200, np.uint8)
+        det = PageDetection(action="crop",
+                            corners=[(50, 60), (250, 60), (250, 340), (50, 340)],
+                            reason="ok",
+                            metrics={"area_fraction": 0.5, "shape_ratio": 0.77,
+                                     "rectangularity": 0.95, "vertex_count": 4})
+        overlay = render_page_overlay(img, det)
+        assert overlay.shape == img.shape
+        # Original should not be mutated
+        assert img[0, 0, 0] == 200
+
+    def test_overlay_for_reject_still_renders(self):
+        img = np.full((400, 300, 3), 200, np.uint8)
+        det = PageDetection(action="reject", corners=None,
+                            reason="not_rectangular_enough",
+                            metrics={"area_fraction": 0.6, "shape_ratio": 0.80,
+                                     "rectangularity": 0.75, "vertex_count": 4})
+        overlay = render_page_overlay(img, det)
+        assert overlay.shape == img.shape
+
+    def test_overlay_handles_grayscale_input(self):
+        img = np.full((400, 300), 200, np.uint8)
+        det = PageDetection(action="pass_through", corners=None,
+                            reason="ok",
+                            metrics={"area_fraction": 0.95})
+        overlay = render_page_overlay(img, det)
+        # Output is BGR (3 channels) so it can be written as JPEG with color text
+        assert overlay.shape == (400, 300, 3)

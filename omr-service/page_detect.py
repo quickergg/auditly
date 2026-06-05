@@ -213,3 +213,43 @@ def detect_page(img: np.ndarray) -> PageDetection:
 
     metrics = _metrics_to_dict(best_failed_metrics) if best_failed_metrics else {}
     return PageDetection("reject", None, best_failed_reason, metrics)
+
+
+def render_page_overlay(img: np.ndarray, det: PageDetection) -> np.ndarray:
+    """Render a debug overlay showing the detected quad + metrics.
+
+    Used by processor.py when DEBUG_OMR=1 is set. Returns a BGR copy
+    of `img` with the page polygon drawn (green if action!='reject',
+    red otherwise), corners labelled TL/TR/BR/BL, and the metrics dict
+    text-overlaid at the top-left so the debug image is self-explanatory
+    without needing to consult logs.
+    """
+    if img.ndim == 2:
+        overlay = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    else:
+        overlay = img.copy()
+
+    color = (0, 200, 0) if det.action != "reject" else (0, 0, 220)
+
+    if det.corners is not None:
+        pts = np.array(det.corners, dtype=np.int32)
+        cv2.polylines(overlay, [pts], isClosed=True, color=color, thickness=4)
+        labels = ("TL", "TR", "BR", "BL")
+        for (x, y), label in zip(det.corners, labels):
+            cv2.circle(overlay, (int(x), int(y)), 12, color, -1)
+            cv2.putText(overlay, label, (int(x) + 14, int(y) - 8),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2, cv2.LINE_AA)
+
+    # Metrics text block at the top-left
+    h = overlay.shape[0]
+    text_lines = [f"action={det.action}", f"reason={det.reason}"]
+    for k in ("area_fraction", "shape_ratio", "rectangularity", "vertex_count"):
+        if k in det.metrics:
+            text_lines.append(f"{k}={det.metrics[k]}")
+    y0 = max(40, h // 40)
+    for i, line in enumerate(text_lines):
+        cv2.putText(overlay, line, (20, y0 + i * 32),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 4, cv2.LINE_AA)
+        cv2.putText(overlay, line, (20, y0 + i * 32),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2, cv2.LINE_AA)
+    return overlay
