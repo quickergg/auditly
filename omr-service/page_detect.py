@@ -39,3 +39,23 @@ def crop_to_page_bbox(img: np.ndarray, corners: list) -> np.ndarray:
     x_min, x_max = min(xs), max(xs)
     y_min, y_max = min(ys), max(ys)
     return img[y_min:y_max + 1, x_min:x_max + 1]
+
+
+def _order_corners(pts) -> list[tuple[int, int]]:
+    """Reorder 4 vertices into canonical [TL, TR, BR, BL].
+
+    TL = argmin(x+y) ; BR = argmax(x+y)
+    TR = argmax(x-y) ; BL = argmin(x-y)
+
+    Ties in sum are broken by y (TL has smaller y; BR has larger y).
+    Ties in diff are broken by x (TR has larger x; BL has smaller x).
+
+    Robust for any rotation up to ~45 degrees. `pts` may be a list of
+    (x, y) tuples or an iterable of length-2 sequences.
+    """
+    pts = [(int(p[0]), int(p[1])) for p in pts]
+    tl = min(pts, key=lambda p: (p[0] + p[1],  p[1]))   # min sum, break ties by y (smaller y = higher = TL)
+    br = max(pts, key=lambda p: (p[0] + p[1],  p[1]))   # max sum, break ties by y (larger y = lower = BR)
+    tr = max(pts, key=lambda p: (p[0] - p[1],  p[0]))   # max diff, break ties by x (larger x = righter = TR)
+    bl = min(pts, key=lambda p: (p[0] - p[1],  p[0]))   # min diff, break ties by x (smaller x = lefter = BL)
+    return [tl, tr, br, bl]

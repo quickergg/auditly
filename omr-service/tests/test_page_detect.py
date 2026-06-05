@@ -39,3 +39,34 @@ class TestCropToPageBbox:
         assert out.shape == (21, 21)
         out[0, 0] = 50
         assert img[0, 0] in (50, 100)
+
+
+from page_detect import _order_corners
+
+
+class TestOrderCorners:
+    def test_axis_aligned_rectangle_already_in_order(self):
+        pts = [(10, 10), (90, 10), (90, 60), (10, 60)]  # TL TR BR BL already
+        out = _order_corners(pts)
+        assert out == [(10, 10), (90, 10), (90, 60), (10, 60)]
+
+    def test_axis_aligned_rectangle_starting_at_BR(self):
+        pts = [(90, 60), (10, 60), (10, 10), (90, 10)]  # rotated start
+        out = _order_corners(pts)
+        assert out == [(10, 10), (90, 10), (90, 60), (10, 60)]
+
+    def test_axis_aligned_rectangle_reverse_winding(self):
+        # CCW order starting from TL: TL, BL, BR, TR
+        pts = [(10, 10), (10, 60), (90, 60), (90, 10)]
+        out = _order_corners(pts)
+        assert out == [(10, 10), (90, 10), (90, 60), (10, 60)]
+
+    def test_rotated_diamond_orders_by_sum_and_diff(self):
+        # 45-deg-rotated square; convention: smallest x+y = TL, largest = BR,
+        # max x-y = TR, min x-y = BL.
+        pts = [(50, 10), (90, 50), (50, 90), (10, 50)]
+        tl, tr, br, bl = _order_corners(pts)
+        assert tl == (50, 10)   # smallest x+y
+        assert br == (50, 90)   # largest x+y
+        assert tr == (90, 50)   # largest x-y
+        assert bl == (10, 50)   # smallest x-y
