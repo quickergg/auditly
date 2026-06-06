@@ -134,6 +134,7 @@ class TestWarpToCanonical:
 
 
 from fiducial import (
+    detect_fiducials_with_fallback,
     FiducialResult,
     _estimate_fiducials_from_page_corners,
 )
@@ -204,3 +205,59 @@ class TestEstimateFiducialsFromPageCorners:
         for pt in result:
             assert pt.dtype == np.float32
             assert pt.shape == (2,)
+
+
+class TestDetectFiducialsWithFallback:
+    """
+    Tests for the wrapper that owns fallback policy.
+    Uses make_synthetic_sheet() from TestDetectFiducials for convenience.
+    """
+
+    def test_returns_fiducials_source_when_primary_succeeds(self):
+        """Clean image with real fiducials -> source='fiducials'."""
+        img = make_synthetic_sheet()
+        result = detect_fiducials_with_fallback(img, page_corners=None)
+        assert result is not None
+        assert result.source == "fiducials"
+        assert len(result.corners) == 4
+
+    def test_returns_none_when_primary_fails_and_no_page_corners(self):
+        """Blank image, no page_corners -> None."""
+        img = np.ones((1100, 850, 3), dtype=np.uint8) * 255  # no fiducials
+        result = detect_fiducials_with_fallback(img, page_corners=None)
+        assert result is None
+
+    def test_returns_page_corners_source_when_primary_fails_and_corners_provided(self):
+        """Blank image but page_corners provided -> source='page_corners'."""
+        img = np.ones((1100, 850, 3), dtype=np.uint8) * 255  # no fiducials
+        page_corners = [(0, 0), (849, 0), (849, 1099), (0, 1099)]
+        result = detect_fiducials_with_fallback(img, page_corners=page_corners)
+        assert result is not None
+        assert result.source == "page_corners"
+        assert len(result.corners) == 4
+
+    def test_page_corners_result_has_float32_arrays(self):
+        """Estimated corners must be float32 for warp_to_canonical."""
+        img = np.ones((1100, 850, 3), dtype=np.uint8) * 255
+        page_corners = [(0, 0), (849, 0), (849, 1099), (0, 1099)]
+        result = detect_fiducials_with_fallback(img, page_corners=page_corners)
+        assert result is not None
+        for c in result.corners:
+            assert c.dtype == np.float32
+
+    def test_primary_success_takes_precedence_over_page_corners(self):
+        """When primary succeeds, source is 'fiducials' even if page_corners given."""
+        img = make_synthetic_sheet()
+        page_corners = [(0, 0), (849, 0), (849, 1099), (0, 1099)]
+        result = detect_fiducials_with_fallback(img, page_corners=page_corners)
+        assert result is not None
+        assert result.source == "fiducials"
+
+    def test_corners_can_be_passed_to_warp_to_canonical(self):
+        """FiducialResult.corners must be consumable by warp_to_canonical."""
+        img = make_synthetic_sheet()
+        result = detect_fiducials_with_fallback(img, page_corners=None)
+        assert result is not None
+        warped = warp_to_canonical(img, result.corners)
+        assert warped.shape[1] == CANONICAL_W
+        assert warped.shape[0] == CANONICAL_H

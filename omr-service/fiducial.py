@@ -65,6 +65,39 @@ def _estimate_fiducials_from_page_corners(
     return [np.array(p, dtype=np.float32) for p in pts]
 
 
+def detect_fiducials_with_fallback(
+    img: np.ndarray,
+    page_corners: list[tuple[int, int]] | None = None,
+) -> FiducialResult | None:
+    """
+    Try primary contour-based fiducial detection; fall back to page-corner
+    estimation if primary finds < 4 fiducials and page_corners is provided.
+
+    This is the public entry point for all production callers.
+    detect_fiducials() is called internally for the primary path.
+
+    Args:
+        img:          Image to detect fiducials in.  Should be the page-cropped
+                      image (crop_to_page_bbox output) when detect_page returned
+                      action='crop', or the full image for pass_through.
+        page_corners: [TL, TR, BR, BL] page quad corners in img's coordinate
+                      space, or None.  Only provided when detect_page returned
+                      action='crop'.  Ignored if primary detection succeeds.
+
+    Returns:
+        FiducialResult(corners, source) or None if no method finds 4 positions.
+        source='fiducials'    when the primary contour path succeeded.
+        source='page_corners' when primary failed and page_corners was used.
+    """
+    primary = detect_fiducials(img)
+    if primary is not None:
+        return FiducialResult(corners=primary, source="fiducials")
+    if page_corners is not None:
+        estimated = _estimate_fiducials_from_page_corners(page_corners)
+        return FiducialResult(corners=estimated, source="page_corners")
+    return None
+
+
 def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
     """
     Detect 4 corner fiducials (black squares) in the image using contour-based
