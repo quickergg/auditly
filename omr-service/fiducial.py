@@ -7,22 +7,6 @@ from constants import (
 )
 
 
-def _corner_centroid(binary: np.ndarray, x1: int, y1: int, x2: int, y2: int):
-    """Return centroid of dark pixels in a corner patch, or None if too few.
-
-    The 50-pixel floor is a sanity check: even a tiny clipped fiducial should
-    contribute at least a small dark blob. Contours that pass the area filter
-    will have orders of magnitude more dark pixels.
-    """
-    roi = binary[y1:y2, x1:x2]
-    ys, xs = np.where(roi > 0)
-    if len(xs) < 50:
-        return None
-    cx = int(np.mean(xs)) + x1
-    cy = int(np.mean(ys)) + y1
-    return (cx, cy)
-
-
 def _points_to_corners(pts: list[tuple[int, int]]) -> list[np.ndarray]:
     """Convert a [tl, tr, br, bl] list of (x, y) tuples to float32 arrays."""
     return [np.array(pt, dtype=np.float32) for pt in pts]
@@ -30,34 +14,24 @@ def _points_to_corners(pts: list[tuple[int, int]]) -> list[np.ndarray]:
 
 def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
     """
-    Detect 4 corner fiducials (black squares) in the image.
+    Detect 4 corner fiducials (black squares) in the image using contour-based
+    detection with area/aspect/fill filters.
 
-    Returns a list of 4 corner points [tl, tr, br, bl] (each a 2D point
-    [x, y] in float32), or None if fewer than 4 are found.
+    Returns a list of 4 corner points [tl, tr, br, bl] (each a 2D float32
+    array [x, y]), or None if fewer than 4 candidates are found.
 
-    Strategy:
-      1. Primary: contour-based detection with area/aspect/fill filters,
-         scaled relative to image size vs canonical 2550x3300.
-      2. Fallback: corner-patch centroid search — looks for dark pixels
-         in 15% corner regions, to handle fiducials clipped at the edge.
-
-    Uses RETR_LIST (not RETR_EXTERNAL) so that fiducials nested inside a
-    dark-background blob are still discoverable. On a dark surface (gray <
-    BINARIZE_THRESHOLD), the inverted binary makes the whole surrounding
-    background one giant "ink" region with the page as a hole and the
-    fiducials as ink islands inside that hole — RETR_EXTERNAL would miss
-    them entirely. The area/aspect/fill filters narrow the contour list to
-    the 4 real fiducials regardless of nesting.
+    Uses RETR_LIST so fiducials nested inside a dark-background blob are
+    still discoverable. Area thresholds are scaled relative to image size
+    vs the canonical 2550x3300 dimensions.
     """
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
     _, binary = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
 
     h, w = img.shape[:2]
 
-    # ── Primary: contour-based detection ────────────────────────────────
+    # ── Contour-based detection ──────────────────────────────────────────
     contours, _ = cv2.findContours(binary, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
 
-    # Scale area thresholds relative to input image size vs canonical dimensions
     scale = (h * w) / (CANONICAL_W * CANONICAL_H)
     min_area = FIDUCIAL_MIN_AREA * scale
     max_area = FIDUCIAL_MAX_AREA * scale
@@ -81,8 +55,7 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
         candidates.append((cx, cy))
 
     if len(candidates) >= 4:
-        # Pick the 4 candidates closest to the 4 corners
-        corner_targets = [(0, 0), (w, 0), (w, h), (0, h)]  # tl, tr, br, bl
+        corner_targets = [(0, 0), (w, 0), (w, h), (0, h)]
         chosen = []
         used = set()
         for tx, ty in corner_targets:
@@ -92,30 +65,9 @@ def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
             )
             chosen.append(candidates[best_idx])
             used.add(best_idx)
-
         return _points_to_corners(chosen)
 
-    # ── Fallback: corner-patch centroid search ───────────────────────────
-    # Look for dark pixels in each 15% corner region. This handles fiducials
-    # that are partially clipped at the image edges after rotation/cropping.
-    margin_w = max(1, int(w * 0.15))
-    margin_h = max(1, int(h * 0.15))
-
-    corner_patches = [
-        (0,       0,       margin_w, margin_h),   # TL
-        (w - margin_w, 0, w,        margin_h),    # TR
-        (w - margin_w, h - margin_h, w, h),       # BR
-        (0,       h - margin_h, margin_w, h),     # BL
-    ]
-
-    chosen = []
-    for x1, y1, x2, y2 in corner_patches:
-        pt = _corner_centroid(binary, x1, y1, x2, y2)
-        if pt is None:
-            return None
-        chosen.append(pt)
-
-    return _points_to_corners(chosen)
+    return None
 
 
 def warp_to_canonical(img: np.ndarray, corners: list[np.ndarray]) -> np.ndarray:
