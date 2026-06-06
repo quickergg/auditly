@@ -18,7 +18,7 @@ import glob
 import cv2
 import numpy as np
 
-from fiducial import detect_fiducials, warp_to_canonical
+from fiducial import detect_fiducials_with_fallback, warp_to_canonical
 from normalize import flat_field
 from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
 from bubbles import sample_all_bubbles
@@ -49,13 +49,15 @@ def main(path: str | None = None) -> None:
         return
     print(f"decoded: {img.shape[1]}x{img.shape[0]}")
 
-    corners = detect_fiducials(img)
-    if corners is None:
+    fid_result = detect_fiducials_with_fallback(img, page_corners=None)
+    if fid_result is None:
         print("FIDUCIAL DETECTION FAILED")
         return
-    print("fiducials (tl,tr,br,bl):", [[round(float(c[0])), round(float(c[1]))] for c in corners])
+    print("fiducials (tl,tr,br,bl):",
+          [[round(float(c[0])), round(float(c[1]))] for c in fid_result.corners],
+          f"(source={fid_result.source})")
 
-    warped = warp_to_canonical(img, corners)
+    warped = warp_to_canonical(img, fid_result.corners)
     cv2.imwrite("diag_warped.jpg", warped)
     flat = flat_field(warped)
     gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)

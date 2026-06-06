@@ -148,19 +148,20 @@ async def debug_sheet(
     logger.info("debug: validate=%s", report["stages"]["validate"])
 
     # 3. Fiducial detection
-    from fiducial import detect_fiducials, warp_to_canonical
-    corners = detect_fiducials(img)
-    if corners is None:
+    from fiducial import detect_fiducials_with_fallback, warp_to_canonical
+    fid_result = detect_fiducials_with_fallback(img, page_corners=None)
+    if fid_result is None:
         report["stages"]["fiducial"] = "FAILED: could not detect 4 corner markers"
         report["fiducials"] = None
         return report
-    pts = [[round(float(c[0]), 1), round(float(c[1]), 1)] for c in corners]
+    pts = [[round(float(c[0]), 1), round(float(c[1]), 1)] for c in fid_result.corners]
     report["stages"]["fiducial"] = "OK"
-    report["fiducials"] = {"tl": pts[0], "tr": pts[1], "br": pts[2], "bl": pts[3]}
-    logger.info("debug: fiducials=%s", pts)
+    report["fiducials"] = {"tl": pts[0], "tr": pts[1], "br": pts[2], "bl": pts[3],
+                           "source": fid_result.source}
+    logger.info("debug: fiducials=%s source=%s", pts, fid_result.source)
 
     # 4. Perspective warp
-    warped = warp_to_canonical(img, corners)
+    warped = warp_to_canonical(img, fid_result.corners)
     wh, ww = warped.shape[:2]
     report["stages"]["warp"] = "OK"
     report["warp"] = {"width": ww, "height": wh}
