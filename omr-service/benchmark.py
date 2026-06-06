@@ -160,12 +160,13 @@ class SheetReportEntry:
     filename: str
     outcome: str
     conditions: list[str]
-    num_correct: int                    # questions matching expected
-    num_questions_classified: int       # 75 if accepted, 0 if rejected
-    faint_count: int                    # questions answered via faint recovery
+    num_correct: int
+    num_questions_classified: int
+    faint_count: int
     confidence_metrics: dict
     verdict_counts: dict[str, int] = field(default_factory=dict)
-    artifact_dir: str | None = None     # set when failure artifacts were written
+    artifact_dir: str | None = None
+    warp_source: str | None = None      # "fiducials" | "page_corners" | None
 
 
 class Report:
@@ -376,7 +377,8 @@ class Report:
         else:
             for e in failed:
                 link = f"[{e.filename}]({e.artifact_dir})" if e.artifact_dir else e.filename
-                lines.append(f"- {link} — {e.outcome}")
+                ws = f" (warp={e.warp_source})" if e.warp_source else ""
+                lines.append(f"- {link} — {e.outcome}{ws}")
         lines.append("")
 
         lines.append("## CV-vs-ML recommendation")
@@ -435,7 +437,7 @@ def write_failure_artifacts(
     return folder
 
 
-from fiducial import detect_fiducials, warp_to_canonical
+from fiducial import detect_fiducials_with_fallback, warp_to_canonical
 from normalize import flat_field
 from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
 from bubbles import sample_all_bubbles
@@ -446,26 +448,49 @@ from answers import extract_answers
 def _run_one_sheet(image_bytes: bytes):
     """Run the OMR pipeline on a single image. Returns a dict with the
     SheetResult-like fields plus the intermediates needed for artifacts.
-    Mirrors processor.process_image but exposes warp/grid/matrix."""
+    Mirrors processor.process_image (Stages 2.5–6c) including page detection."""
+    from page_detect import detect_page as _detect_page
+    from page_detect import crop_to_page_bbox as _crop_to_page_bbox
+
     arr = _np.frombuffer(image_bytes, dtype=_np.uint8)
     img = _cv2.imdecode(arr, _cv2.IMREAD_COLOR)
     if img is None:
         return {"accepted": False, "reason": "decode_failed", "answers": {},
-                "issues": [], "metrics": {}}
+                "issues": [], "metrics": {}, "warp_source": None}
 
-    corners = detect_fiducials(img)
-    if corners is None:
+    # ── Mirror processor.py Stage 2.5 ────────────────────────────────────────
+    page = _detect_page(img)
+    if page.action == "crop":
+        xs = [c[0] for c in page.corners]
+        ys = [c[1] for c in page.corners]
+        x_min, y_min = min(xs), min(ys)
+        img_for_fid = _crop_to_page_bbox(img, page.corners)
+        local_page_corners = [
+            (c[0] - x_min, c[1] - y_min) for c in page.corners
+        ]
+    elif page.action == "pass_through":
+        img_for_fid = img
+        local_page_corners = None
+    else:  # reject
+        return {"accepted": False, "reason": f"page_not_detected:{page.reason}",
+                "answers": {}, "issues": [], "metrics": {}, "warp_source": None}
+    # ─────────────────────────────────────────────────────────────────────────
+
+    fid_result = detect_fiducials_with_fallback(img_for_fid, local_page_corners)
+    if fid_result is None:
         return {"accepted": False, "reason": "no_fiducials", "answers": {},
-                "issues": [], "metrics": {}}
+                "issues": [], "metrics": {}, "warp_source": None}
 
-    warped = warp_to_canonical(img, corners)
+    warp_source = fid_result.source
+    warped = warp_to_canonical(img_for_fid, fid_result.corners)
     flat = flat_field(warped)
     gray = _cv2.cvtColor(warped, _cv2.COLOR_BGR2GRAY)
 
     det = detect_row_anchors(flat)
     if det.anchors is None:
         return {"accepted": False, "reason": f"grid: {det.reason}", "answers": {},
-                "issues": [], "metrics": {}, "warped": warped}
+                "issues": [], "metrics": {}, "warped": warped,
+                "warp_source": warp_source}
 
     column_centers = detect_column_centers(flat, det.anchors)
     matrix = None
@@ -478,12 +503,14 @@ def _run_one_sheet(image_bytes: bytes):
     if not conf.ok:
         return {"accepted": False, "reason": "confidence_gate",
                 "answers": {}, "issues": [], "metrics": conf.metrics,
-                "warped": warped, "matrix": matrix, "grid": grid}
+                "warped": warped, "matrix": matrix, "grid": grid,
+                "warp_source": warp_source}
 
     answers, issues = extract_answers(matrix)
     return {"accepted": True, "reason": "ok", "answers": answers,
             "issues": issues, "metrics": conf.metrics,
-            "warped": warped, "matrix": matrix, "grid": grid}
+            "warped": warped, "matrix": matrix, "grid": grid,
+            "warp_source": warp_source}
 
 
 def _score_sheet(predicted: dict[str, str | None],
@@ -537,6 +564,7 @@ def run_benchmark(rows: list[ManifestRow], dataset_dir: str, out_dir: str) -> Re
             faint_count=faint_count,
             confidence_metrics=result.get("metrics", {}),
             verdict_counts=verdict_counts,
+            warp_source=result.get("warp_source"),
         )
 
         # Write artifacts for any non-correct outcome AND when we have
