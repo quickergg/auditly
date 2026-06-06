@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import cv2
 import numpy as np
 
-from fiducial import detect_fiducials, warp_to_canonical
+from fiducial import detect_fiducials_with_fallback, warp_to_canonical
 from page_detect import detect_page, crop_to_page_bbox, render_page_overlay
 from normalize import flat_field
 from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
@@ -206,12 +206,19 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
             img_for_fiducial = crop_to_page_bbox(img, page.corners)
             if DEBUG_OMR:
                 _save_artifact("02c_page_cropped", img_for_fiducial, tag)
+            xs = [c[0] for c in page.corners]
+            ys = [c[1] for c in page.corners]
+            x_min, y_min = min(xs), min(ys)
+            local_page_corners = [
+                (c[0] - x_min, c[1] - y_min) for c in page.corners
+            ]
         else:
             img_for_fiducial = img
+            local_page_corners = None
 
         # ── Stage 3: Fiducial detection ──────────────────────────────────
-        corners = detect_fiducials(img_for_fiducial)
-        if corners is None:
+        fid_result = detect_fiducials_with_fallback(img_for_fiducial, local_page_corners)
+        if fid_result is None:
             logger.error("[%s] fiducial FAILED — could not detect 4 corner markers", tag)
             gray = cv2.cvtColor(img_for_fiducial, cv2.COLOR_BGR2GRAY)
             _, binary = cv2.threshold(gray, BINARIZE_THRESHOLD, 255, cv2.THRESH_BINARY_INV)
@@ -220,14 +227,14 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
                 processing_error="no_fiducials: could not detect 4 corner markers",
                 failed_stage="fiducial_detection",
             )
-        pts = [(round(float(c[0]), 1), round(float(c[1]), 1)) for c in corners]
+        pts = [(round(float(c[0]), 1), round(float(c[1]), 1)) for c in fid_result.corners]
         logger.info(
-            "[%s] fiducial OK — TL=%s TR=%s BR=%s BL=%s",
-            tag, pts[0], pts[1], pts[2], pts[3],
+            "[%s] fiducial OK — source=%s TL=%s TR=%s BR=%s BL=%s",
+            tag, fid_result.source, pts[0], pts[1], pts[2], pts[3],
         )
 
         # ── Stage 4: Perspective warp ────────────────────────────────────
-        warped = warp_to_canonical(img_for_fiducial, corners)
+        warped = warp_to_canonical(img_for_fiducial, fid_result.corners)
         wh, ww = warped.shape[:2]
         logger.info("[%s] warp OK — %dx%d", tag, ww, wh)
         _save_artifact("04_warped", warped, tag)
