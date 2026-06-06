@@ -131,3 +131,76 @@ class TestWarpToCanonical:
         assert corners is not None
         with pytest.raises(ValueError, match="exactly 4 corners"):
             warp_to_canonical(img, corners[:3])
+
+
+from fiducial import (
+    FiducialResult,
+    _estimate_fiducials_from_page_corners,
+)
+from constants import (
+    FIDUCIAL_INSET_X_CANONICAL,
+    FIDUCIAL_INSET_Y_CANONICAL,
+    CANONICAL_W,
+    CANONICAL_H,
+)
+
+
+class TestFiducialResult:
+    def test_dataclass_fields(self):
+        corners = [np.array([0.0, 0.0], dtype=np.float32)] * 4
+        r = FiducialResult(corners=corners, source="fiducials")
+        assert r.source == "fiducials"
+        assert len(r.corners) == 4
+
+    def test_source_literal_page_corners(self):
+        corners = [np.array([0.0, 0.0], dtype=np.float32)] * 4
+        r = FiducialResult(corners=corners, source="page_corners")
+        assert r.source == "page_corners"
+
+
+class TestEstimateFiducialsFromPageCorners:
+    """
+    For a rectangular (fronto-parallel) page quad the perspective homography
+    degenerates to a uniform scale.  Estimated fiducial positions should be
+    at exactly (FRAC_X * W, FRAC_Y * H) etc., within floating-point tolerance.
+    """
+
+    _PAGE_W = CANONICAL_W + 2 * FIDUCIAL_INSET_X_CANONICAL   # 2690
+    _PAGE_H = CANONICAL_H + 2 * FIDUCIAL_INSET_Y_CANONICAL   # 3432
+    _FRAC_X = FIDUCIAL_INSET_X_CANONICAL / _PAGE_W
+    _FRAC_Y = FIDUCIAL_INSET_Y_CANONICAL / _PAGE_H
+
+    _W, _H = 1000, 1000
+    # page corners: TL, TR, BR, BL of a rectangle
+    _RECT_CORNERS = [(0, 0), (_W, 0), (_W, _H), (0, _H)]
+
+    def test_tl_position(self):
+        result = _estimate_fiducials_from_page_corners(self._RECT_CORNERS)
+        tl = result[0]
+        assert abs(tl[0] - self._FRAC_X * self._W) < 0.1, f"TL x={tl[0]}"
+        assert abs(tl[1] - self._FRAC_Y * self._H) < 0.1, f"TL y={tl[1]}"
+
+    def test_tr_position(self):
+        result = _estimate_fiducials_from_page_corners(self._RECT_CORNERS)
+        tr = result[1]
+        assert abs(tr[0] - (1 - self._FRAC_X) * self._W) < 0.1, f"TR x={tr[0]}"
+        assert abs(tr[1] - self._FRAC_Y * self._H) < 0.1, f"TR y={tr[1]}"
+
+    def test_br_position(self):
+        result = _estimate_fiducials_from_page_corners(self._RECT_CORNERS)
+        br = result[2]
+        assert abs(br[0] - (1 - self._FRAC_X) * self._W) < 0.1, f"BR x={br[0]}"
+        assert abs(br[1] - (1 - self._FRAC_Y) * self._H) < 0.1, f"BR y={br[1]}"
+
+    def test_bl_position(self):
+        result = _estimate_fiducials_from_page_corners(self._RECT_CORNERS)
+        bl = result[3]
+        assert abs(bl[0] - self._FRAC_X * self._W) < 0.1, f"BL x={bl[0]}"
+        assert abs(bl[1] - (1 - self._FRAC_Y) * self._H) < 0.1, f"BL y={bl[1]}"
+
+    def test_returns_four_float32_arrays(self):
+        result = _estimate_fiducials_from_page_corners(self._RECT_CORNERS)
+        assert len(result) == 4
+        for pt in result:
+            assert pt.dtype == np.float32
+            assert pt.shape == (2,)

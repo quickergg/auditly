@@ -1,15 +1,68 @@
 import cv2
 import numpy as np
+from dataclasses import dataclass
+from typing import Literal
 from constants import (
     CANONICAL_W, CANONICAL_H,
     FIDUCIAL_MIN_AREA, FIDUCIAL_MAX_AREA,
     BINARIZE_THRESHOLD,
+    FIDUCIAL_INSET_X_CANONICAL, FIDUCIAL_INSET_Y_CANONICAL,
 )
 
 
 def _points_to_corners(pts: list[tuple[int, int]]) -> list[np.ndarray]:
     """Convert a [tl, tr, br, bl] list of (x, y) tuples to float32 arrays."""
     return [np.array(pt, dtype=np.float32) for pt in pts]
+
+
+@dataclass
+class FiducialResult:
+    """Result from detect_fiducials_with_fallback.
+
+    corners: [TL, TR, BR, BL] float32 arrays — passed directly to warp_to_canonical.
+    source:  'fiducials'    = primary contour detection succeeded.
+             'page_corners' = primary failed; positions estimated from page quad.
+    """
+    corners: list[np.ndarray]
+    source: Literal["fiducials", "page_corners"]
+
+
+# Derived from inset constants — used by _estimate_fiducials_from_page_corners.
+_PAGE_W_CAN = CANONICAL_W + 2 * FIDUCIAL_INSET_X_CANONICAL   # 2690
+_PAGE_H_CAN = CANONICAL_H + 2 * FIDUCIAL_INSET_Y_CANONICAL   # 3432
+_FRAC_X = FIDUCIAL_INSET_X_CANONICAL / _PAGE_W_CAN             # ≈ 0.0260
+_FRAC_Y = FIDUCIAL_INSET_Y_CANONICAL / _PAGE_H_CAN             # ≈ 0.0192
+
+
+def _estimate_fiducials_from_page_corners(
+    page_corners: list[tuple[int, int]]
+) -> list[np.ndarray]:
+    """
+    Estimate fiducial centroid positions in input-image space from the page quad.
+
+    Uses a perspective-correct 4-point homography mapping fractional positions
+    on the page quad to input-image coordinates.  Exact for a planar surface
+    under perspective projection.
+
+    Args:
+        page_corners: [TL, TR, BR, BL] page quad corners in input-image space,
+                      as returned by detect_page() transformed to the cropped
+                      image's coordinate system.
+
+    Returns:
+        [TL, TR, BR, BL] float32 arrays in the same format as detect_fiducials().
+    """
+    src = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=np.float32)
+    dst = np.array(page_corners, dtype=np.float32)
+    H = cv2.getPerspectiveTransform(src, dst)
+    frac_pts = np.array([
+        [_FRAC_X,       _FRAC_Y      ],   # TL
+        [1 - _FRAC_X,   _FRAC_Y      ],   # TR
+        [1 - _FRAC_X,   1 - _FRAC_Y  ],   # BR
+        [_FRAC_X,       1 - _FRAC_Y  ],   # BL
+    ], dtype=np.float32).reshape(1, -1, 2)
+    pts = cv2.perspectiveTransform(frac_pts, H).reshape(-1, 2)
+    return [np.array(p, dtype=np.float32) for p in pts]
 
 
 def detect_fiducials(img: np.ndarray) -> list[np.ndarray] | None:
