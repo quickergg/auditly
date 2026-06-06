@@ -41,6 +41,14 @@ CANONICAL_H = 3300
 FIDUCIAL_MIN_AREA = 4000   # px² canonical  (timing marks: ≤ 2 200)
 FIDUCIAL_MAX_AREA = 25000  # px² canonical  (corner fiducials: ≈ 8 000–10 000)
 
+# ── Fiducial-to-page-edge inset (page-corner fallback) ───────────────
+# Canonical-pixel distance from the physical paper edge to the fiducial
+# centroid, measured from reference scan 721a1abe (3024×4032, page=crop,
+# 4 real fiducials). X mean = 70 px (std 10), Y mean = 66 px (std 23).
+# These are empirical defaults — see spec §7.4 for re-measurement criteria.
+FIDUCIAL_INSET_X_CANONICAL = 70   # canonical px, x-axis
+FIDUCIAL_INSET_Y_CANONICAL = 66   # canonical px, y-axis
+
 # Grayscale threshold for binarization: pixels darker than this are
 # treated as black (fiducials, text, filled bubbles).
 BINARIZE_THRESHOLD = 60
