@@ -72,3 +72,40 @@ class TestAssessConfidence:
         r = assess_confidence(_sharp_gray(), _good_fit(), _good_fit(),
                               _even_centers(), m)
         assert not r.ok
+
+    def test_low_whole_image_sharpness_alone_does_not_reject(self):
+        """Regression guard: locks in the 2026-06-08 sharpness-gate removal.
+
+        A confidence-gate input that passes every other metric must accept
+        even when whole-image Laplacian variance is very low. If a future
+        change re-introduces a sharpness rejection (whether against the
+        whole image, the bubble region, or a different metric), this test
+        will FAIL — making the reintroduction visible to reviewers.
+        """
+        # Start with the sharp baseline that other tests use.
+        gray = _sharp_gray()
+        # Heavy Gaussian blur drops Laplacian variance well below any
+        # plausible historical threshold. Verify it really is low.
+        blurred = cv2.GaussianBlur(gray, (31, 31), 10)
+        sharpness = float(cv2.Laplacian(blurred, cv2.CV_64F).var())
+        assert sharpness < 50, (
+            f"Test setup failure: expected blurred sharpness < 50, got {sharpness}. "
+            f"Adjust the Gaussian blur kernel/sigma."
+        )
+
+        r = assess_confidence(blurred, _good_fit(), _good_fit(),
+                              _even_centers(), _clear_matrix())
+        assert r.ok, (
+            f"Sharpness alone must not reject. "
+            f"r.ok={r.ok!r} r.reason={r.reason!r} metrics={r.metrics}"
+        )
+        # Diagnostic preservation: sharpness must still appear in metrics
+        # even though it no longer gates.
+        assert "sharpness" in r.metrics, (
+            f"sharpness key missing from metrics dict (diagnostic should be "
+            f"preserved). Got keys: {sorted(r.metrics.keys())}"
+        )
+        assert r.metrics["sharpness"] < 50, (
+            f"Reported sharpness should match the blurred image. "
+            f"Got metrics['sharpness']={r.metrics['sharpness']}"
+        )
