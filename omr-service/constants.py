@@ -73,6 +73,24 @@ COL_BAND_MERGE_GAP = 120    # px, dips smaller than this stay within one band
 COL_BAND_MIN_WIDTH = 180    # px, a page-column band must be at least this wide
 COL_DARK_FRAC = 0.08        # band activity threshold = this * profile max
 
+# Inside each merged column band, sub-segments whose profile peak is below
+# COL_BAND_PEAK_RATIO * strongest_sub_peak are treated as noise (e.g. row-
+# number text printed adjacent to a bubble column) and excluded from the
+# band's extent.
+#
+# Measured ratios on PUP-Lopez BSA crop-path scans:
+#   text-peak : strongest-sub-peak       = 0.27, 0.32, 0.33  (must REJECT)
+#   empty-outline : filled-bubble peak   = 0.55, 0.58         (must KEEP)
+#
+# At 0.40:
+#   text-rejection margin = 0.07 above worst-text 0.33 (21% relative)
+#   empty-keep margin     = 0.15 below worst-keep 0.55 (27% relative)
+#
+# Asymmetric in favour of keeping legitimate bubble columns. False-positive
+# text admission is caught downstream by col_spacing_diff; false-negative
+# bubble rejection has no such backstop.
+COL_BAND_PEAK_RATIO = 0.40
+
 # ── Confidence gate thresholds (reject poor scans) ───────────────────
 # Validated separation: all-A pitch-diff 0.0% / spacing-diff 0.2% (ACCEPT);
 # all-B (crumpled) 8.0% / 11.5% (REJECT).
