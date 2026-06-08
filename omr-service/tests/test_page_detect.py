@@ -160,6 +160,23 @@ class TestCheckGates:
         assert passed is False
         assert reason == "aspect_implausible"
 
+    def test_aspect_boundary_admits_0p85(self):
+        """Real PUP-Lopez captures land in 0.83-0.87 per the 2026-06-08
+        distribution sweep. shape_ratio=0.85 must pass the aspect gate after
+        the recalibration. (Downstream gates may still reject the candidate;
+        this test only asserts the aspect gate doesn't block.)"""
+        passed, reason = _check_gates(_good_metrics(shape_ratio=0.85))
+        assert passed is True, f"shape_ratio=0.85 should pass aspect gate; got reason={reason}"
+        assert reason == "ok"
+
+    def test_aspect_boundary_rejects_0p93(self):
+        """The observed reject outlier cluster sits at >= 0.9261.
+        shape_ratio=0.93 must remain rejected as aspect_implausible after
+        the recalibration."""
+        passed, reason = _check_gates(_good_metrics(shape_ratio=0.93))
+        assert passed is False
+        assert reason == "aspect_implausible"
+
     def test_not_rectangular_enough(self):
         passed, reason = _check_gates(_good_metrics(rectangularity=0.80))
         assert passed is False
