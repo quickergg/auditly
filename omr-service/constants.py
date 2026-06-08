@@ -99,7 +99,6 @@ CONF_COL_SPACING_DIFF_MAX = 0.08  # page-column center spacing relative diff
 CONF_COL_PITCH_MIN = 55.0         # intra-band choice pitch bounds
 CONF_COL_PITCH_MAX = 80.0
 CONF_MIN_CLASSIFIABLE = 0.85      # ≥85% of questions must be clearly mark-or-blank
-CONF_SHARPNESS_MIN = 80.0         # Laplacian variance floor (blur guard)
 
 # ── Paper-first page detection ───────────────────────────────────────
 # detect_page() in page_detect.py locates the answer sheet in the input

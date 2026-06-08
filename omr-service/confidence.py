@@ -16,7 +16,7 @@ from constants import (
     FILL_THRESHOLD, REL_FILL_FLOOR,
     CONF_MARK_PITCH_DIFF_MAX, CONF_COL_SPACING_DIFF_MAX,
     CONF_COL_PITCH_MIN, CONF_COL_PITCH_MAX,
-    CONF_MIN_CLASSIFIABLE, CONF_SHARPNESS_MIN,
+    CONF_MIN_CLASSIFIABLE,
     MARK_MIN_REAL, MARK_FIT_TOLERANCE,
 )
 
@@ -109,10 +109,8 @@ def assess_confidence(
         if frac < CONF_MIN_CLASSIFIABLE:
             return ConfidenceResult(False, REJECT_MESSAGE, m)
 
-    # 8 — sharpness (blur guard)
+    # 8 — sharpness (diagnostic only; no longer gates)
     sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
     m["sharpness"] = round(sharpness, 1)
-    if sharpness < CONF_SHARPNESS_MIN:
-        return ConfidenceResult(False, REJECT_MESSAGE, m)
 
     return ConfidenceResult(True, "ok", m)
