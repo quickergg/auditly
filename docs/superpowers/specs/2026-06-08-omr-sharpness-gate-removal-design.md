@@ -160,16 +160,40 @@ sharpness gating. They pass without modification.
 
 | Scan | Before this slice | After this slice |
 |---|---|---|
-| **IMG_5319** | reject at confidence_gate (sharpness 69.8) | **ACCEPT** with ≥ 72/75 answers (3 faint/absent marks) |
-| **IMG_5323** | reject at confidence_gate (sharpness 76.9) | **ACCEPT** with 75/75 answers |
-| **IMG_4828CROP** | reject at confidence_gate (sharpness 32.9) | **ACCEPT** with ≥ 49/75 answers (rest blank rows) |
+| **IMG_5319** | reject at confidence_gate (sharpness 69.8) | **ACCEPT** with ≥ 70/75 answers (faint/absent marks) |
+| **IMG_5323** | reject at confidence_gate (sharpness 76.9) | **ACCEPT** with ≥ 72/75 answers |
+| **IMG_4828CROP** | reject at confidence_gate (sharpness 32.9) | **Still rejects at confidence_gate** (classifiable 0.827 < 0.85) — see note below |
 | ref_721a1abe | ACCEPT (sharpness 133.3) | ACCEPT (unchanged) |
 | PT all-A scans | ACCEPT (sharpness 279.7) | ACCEPT (unchanged) |
 | IMG_4828 | reject at page_detection | reject at page_detection (unchanged) |
 | b6ed3474 | reject at fiducial_detection | reject at fiducial_detection (unchanged) |
 
-Three scans move from reject → accept. The investigation established that
-all three produce correct extraction (no silent mis-grading risk).
+Two scans move from reject → accept. The investigation initially predicted
+three (including IMG_4828CROP), but implementation revealed a discrepancy
+between the investigation's `classifiable_fraction` helper and the
+production `_classifiable_fraction` in `confidence.py`:
+
+- **Investigation helper** (`fid_inv/sharpness_full.py`):
+  `classifiable += 1 if max_fill >= FILL_THRESHOLD else if max_fill < REL_FILL_FLOOR`.
+- **Production formula** (`confidence.py`): additionally requires the top
+  fill to be ≥ 1.5× the second-highest fill — protecting against
+  "ambiguous between two close fills" cases.
+
+IMG_4828CROP measured `classifiable = 1.000` under the investigation helper
+but `0.827` under production. Its real blocker was always `classifiable`,
+not sharpness; the sharpness gate happened to fire first in the metric
+order. With the sharpness gate removed, the truer blocker is now exposed.
+
+This does not invalidate the sharpness gate removal — the gate's lack of
+empirical basis and the IMG_5319 / IMG_5323 wins stand independently.
+`CONF_MIN_CLASSIFIABLE = 0.85` remains deliberately unchanged in this
+slice; whether 0.827 represents a real student capture that should accept
+is a separate calibration question with its own evidence needs.
+
+Three scans move from reject → accept *if you also lower the classifiable
+threshold*. Two scans move from reject → accept under this slice's scope.
+No silent mis-grading risk — IMG_4828CROP correctly fails on a metric that
+genuinely measures answer ambiguity.
 
 The user-facing error message in `OmrUploadModal.tsx` for `confidence_gate`
 still applies to the other failing-gate paths (`col_spacing_diff`,
