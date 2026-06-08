@@ -14,6 +14,7 @@ from constants import (
     MARK_PITCH_MIN, MARK_PITCH_MAX, MARK_FIT_TOLERANCE, MARK_MIN_REAL,
     MARK_MARGIN_FRAC, MARK_AREA_MIN, MARK_AREA_MAX,
     BUBBLE_RING_RADIUS, COL_BAND_MERGE_GAP, COL_BAND_MIN_WIDTH, COL_DARK_FRAC,
+    COL_BAND_PEAK_RATIO,
 )
 
 
@@ -224,6 +225,33 @@ def detect_column_bands(flat: np.ndarray, anchors: list[tuple[Point, Point]]) ->
             merged[-1][1] = b
         else:
             merged.append([a, b])
+
+    # ── Peak-strength sub-segment filter ───────────────────────────────────
+    # Each sub-segment was created where profile crossed the activity threshold
+    # (strictly positive). Therefore peaks[i] > 0 for every i, and the strongest
+    # sub-segment always satisfies (strongest >= strongest * COL_BAND_PEAK_RATIO),
+    # so `strong` is never empty. The merge step extends `hi` only — sub-segments
+    # are never split — so every segment is fully contained in exactly one merged
+    # band, validating the `a >= band_lo and b <= band_hi` predicate.
+    #
+    # Limitation: reconstruction `[strong[0][0], strong[-1][1]]` assumes filtered
+    # sub-segments are at band edges. On the PUP-Lopez BSA template, row-text
+    # annotations only appear at column edges, never between bubble sub-segments
+    # of the same column. If applied to a template with mid-column annotations,
+    # the reconstruction would erroneously include the gap region.
+    refined: list[list[int]] = []
+    for band_lo, band_hi in merged:
+        subs = [(a, b) for (a, b) in segments if a >= band_lo and b <= band_hi]
+        if len(subs) <= 1:
+            refined.append([band_lo, band_hi])
+            continue
+        peaks = [float(profile[a:b+1].max()) for a, b in subs]
+        strongest = max(peaks)
+        strong = [sub for sub, p in zip(subs, peaks)
+                  if p >= strongest * COL_BAND_PEAK_RATIO]
+        refined.append([strong[0][0], strong[-1][1]])
+    merged = refined
+
     bands = [(a, b) for a, b in merged if b - a > COL_BAND_MIN_WIDTH]
     return bands if len(bands) == 3 else []
 
