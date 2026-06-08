@@ -153,7 +153,10 @@ class TestCheckGates:
         assert reason == "aspect_implausible"
 
     def test_aspect_too_high(self):
-        passed, reason = _check_gates(_good_metrics(shape_ratio=0.90))
+        # 0.95 is firmly inside the observed outlier band (>= 0.9261 per
+        # 2026-06-08 calibration). The new MAX is 0.90 (inclusive), so 0.90
+        # itself now PASSES; this test uses a value safely above the boundary.
+        passed, reason = _check_gates(_good_metrics(shape_ratio=0.95))
         assert passed is False
         assert reason == "aspect_implausible"
 
