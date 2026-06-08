@@ -176,3 +176,168 @@ class TestBuildBubbleGrid:
         grid = build_bubble_grid(anchors, centers)
         # rightmost page-column choice has higher y than leftmost in row 0 (skew)
         assert grid[50, 4, 1] > grid[0, 0, 1]
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Peak-strength sub-segment filter in detect_column_bands
+#
+# These tests construct synthetic `flat` images whose `(flat < 160).sum(axis=0)`
+# projection along x reproduces specific profile shapes (text + bubble columns
+# etc.) and verify that detect_column_bands produces the expected band extent.
+# No real scan files are required.
+# ──────────────────────────────────────────────────────────────────────────────
+from grid import detect_column_bands  # noqa: E402
+
+_BANDS_LEFT_X = 25
+_BANDS_RIGHT_X = 2525
+
+
+def _bands_flat_with_profile(segments: list[tuple[int, int, int]]) -> np.ndarray:
+    """Build a `flat` image whose dark-pixel projection along x reproduces the
+    requested profile. Each segment is `(x_lo, x_hi, peak)` — `peak` pixels in
+    each column x in [x_lo, x_hi] are set to 0 (dark). Outside any segment the
+    column is white (255). Image dimensions match canonical so the function's
+    LEFT_X/RIGHT_X margins behave as in production.
+    """
+    flat = np.full((CANONICAL_H, CANONICAL_W), 255, dtype=np.uint8)
+    y_band_top = 700
+    for x_lo, x_hi, peak in segments:
+        if peak <= 0:
+            continue
+        flat[y_band_top:y_band_top + peak, x_lo:x_hi + 1] = 0
+    return flat
+
+
+def _bands_anchors() -> list[tuple[tuple[float, float], tuple[float, float]]]:
+    """Build 25 row anchors with consistent left/right margin x positions.
+
+    detect_column_bands reads anchors[0][0][0] (left_x), anchors[0][1][0]
+    (right_x), and min/max of anchors[i][0][1] to fix the y-band.
+    """
+    ys = np.linspace(700, 2900, 25)
+    return [((float(_BANDS_LEFT_X), float(y)),
+             (float(_BANDS_RIGHT_X), float(y))) for y in ys]
+
+
+class TestDetectColumnBandsPeakFilter:
+    """Tests for the peak-strength sub-segment filter inside detect_column_bands."""
+
+    def test_filter_excludes_row_text_from_col2_band(self):
+        """T1 — BEHAVIORAL DIFF: reproduces the IMG_5319 bug pattern.
+
+        Text segment (peak 140) sits 119 px from col-2 A bubble (peak 420),
+        which is below COL_BAND_MERGE_GAP=120 and triggers the merge. The
+        filter must remove the text; the band must start at bubble A.
+        """
+        flat = _bands_flat_with_profile([
+            # left column: 5 bubble sub-segments
+            (305, 363, 420), (372, 430, 420), (439, 497, 420),
+            (506, 564, 420), (573, 631, 420),
+            # row-number text: peak 140, gap 119 to col-2 A
+            (961, 989, 140),
+            # col-2: 5 bubble sub-segments
+            (1108, 1166, 420), (1175, 1233, 420), (1241, 1300, 420),
+            (1307, 1366, 420), (1374, 1432, 420),
+            # right column: 5 bubble sub-segments
+            (1931, 1989, 420), (1998, 2056, 420), (2065, 2123, 420),
+            (2132, 2190, 420), (2199, 2257, 420),
+        ])
+        bands = detect_column_bands(flat, _bands_anchors())
+        assert len(bands) == 3, f"Expected 3 bands, got {bands}"
+        mid_lo, mid_hi = bands[1]
+        assert mid_lo >= 1100, (
+            f"Middle band should start at bubble A (~1108), not at row text "
+            f"(~961). Got [{mid_lo}, {mid_hi}]."
+        )
+        assert mid_hi >= 1432 - 5, (
+            f"Middle band should end at bubble E (~1432). Got hi={mid_hi}."
+        )
+
+    def test_filter_preserves_heavy_fill_all_A_pattern(self):
+        """T2 — REGRESSION GUARD: locks in the 0.40 calibration.
+
+        All-A pattern: A heavily filled (peak 900) and B-E outlined (peak 510).
+        Ratio 510/900 = 0.567 — close to the constraining real-world observation
+        (0.58 on the PT all-A reference). Filter threshold at 0.40 × 900 = 360.
+        All four outline sub-segments at 510 must survive (510 > 360).
+
+        If a future change raises COL_BAND_PEAK_RATIO above 0.567, this test
+        FAILS — exactly the protection it provides.
+        """
+        flat = _bands_flat_with_profile([
+            (305, 363, 420), (372, 430, 420), (439, 497, 420),
+            (506, 564, 420), (573, 631, 420),
+            # middle column: A heavily filled, B-E outlined
+            (1108, 1166, 900),  # A — filled
+            (1175, 1233, 510),  # B — outline only
+            (1241, 1300, 510),  # C
+            (1307, 1366, 510),  # D
+            (1374, 1432, 510),  # E
+            (1931, 1989, 420), (1998, 2056, 420), (2065, 2123, 420),
+            (2132, 2190, 420), (2199, 2257, 420),
+        ])
+        bands = detect_column_bands(flat, _bands_anchors())
+        assert len(bands) == 3, f"Expected 3 bands, got {bands}"
+        mid_lo, mid_hi = bands[1]
+        assert mid_lo <= 1108 + 5, (
+            f"Middle band lo should include bubble A (1108), got {mid_lo}"
+        )
+        assert mid_hi >= 1432 - 5, (
+            f"Middle band hi should include bubble E (1432), got {mid_hi}"
+        )
+
+    def test_filter_drops_band_when_only_one_subsegment_survives(self):
+        """T3 — NEW BEHAVIOUR: filter shrinks a band below COL_BAND_MIN_WIDTH.
+
+        Text segment + one strong bubble far to its right. Filter removes the
+        text; the remaining single sub-segment of width 58 falls below the
+        180 width threshold. Only 2 bands survive — detect_column_bands
+        returns [] (graceful failure leading to grid_detection rejection).
+        """
+        flat = _bands_flat_with_profile([
+            # left column (normal)
+            (305, 363, 420), (372, 430, 420), (439, 497, 420),
+            (506, 564, 420), (573, 631, 420),
+            # middle band: text + ONE strong bubble (others vanished)
+            (961, 989, 140),
+            (1374, 1432, 900),
+            # right column (normal)
+            (1931, 1989, 420), (1998, 2056, 420), (2065, 2123, 420),
+            (2132, 2190, 420), (2199, 2257, 420),
+        ])
+        bands = detect_column_bands(flat, _bands_anchors())
+        assert bands == [], (
+            f"Expected [] (only 2 bands survive width filter); got {bands}"
+        )
+
+    def test_filter_applies_independently_to_multiple_bands(self):
+        """T4 — NEW BEHAVIOUR: filter applies per-band independently.
+
+        Weak text adjacent to BOTH the left and middle columns. Each band
+        must independently exclude its text. Right column is unaffected.
+        """
+        flat = _bands_flat_with_profile([
+            # Text LEFT of column 1
+            (160, 188, 140),
+            (305, 363, 420), (372, 430, 420), (439, 497, 420),
+            (506, 564, 420), (573, 631, 420),
+            # Text LEFT of column 2
+            (961, 989, 140),
+            (1108, 1166, 420), (1175, 1233, 420), (1241, 1300, 420),
+            (1307, 1366, 420), (1374, 1432, 420),
+            # Right column: no contamination
+            (1931, 1989, 420), (1998, 2056, 420), (2065, 2123, 420),
+            (2132, 2190, 420), (2199, 2257, 420),
+        ])
+        bands = detect_column_bands(flat, _bands_anchors())
+        assert len(bands) == 3, f"Expected 3 bands, got {bands}"
+        left_lo, left_hi = bands[0]
+        mid_lo, mid_hi = bands[1]
+        assert left_lo >= 300, (
+            f"Left band should start at bubble (~305), not text (~160). "
+            f"Got [{left_lo}, {left_hi}]"
+        )
+        assert mid_lo >= 1100, (
+            f"Middle band should start at bubble (~1108), not text (~961). "
+            f"Got [{mid_lo}, {mid_hi}]"
+        )

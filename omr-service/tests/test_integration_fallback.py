@@ -11,9 +11,11 @@ Acceptance criteria tested:
 """
 import os
 import sys
-import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
+
+from _helpers import skip_if_missing  # noqa: E402
 
 _DATASET = os.path.join(os.path.dirname(__file__), "..", "benchmark_dataset")
 
@@ -23,10 +25,9 @@ def _path(fname: str) -> str:
 
 
 def _skip_if_missing(fname: str) -> str:
-    p = _path(fname)
-    if not os.path.exists(p):
-        pytest.skip(f"Benchmark image not present (gitignored): {p}")
-    return p
+    """Thin wrapper preserving the existing call site signature."""
+    return skip_if_missing(_path(fname),
+                           purpose="page-corner fallback smoke test")
 
 
 class TestPageCornerFallbackSmoke:
