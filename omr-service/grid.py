@@ -211,7 +211,14 @@ def detect_column_bands(flat: np.ndarray, anchors: list[tuple[Point, Point]]) ->
     if not segments:
         return []
 
-    merged = [segments[0]]
+    # Copy segments[0] into a new list so the subsequent
+    # `merged[-1][1] = b` mutation does not alias into the `segments` list.
+    # Latent bug: original code shared the reference, so the merge step
+    # silently mutated segments[0]'s `hi` boundary. Harmless to existing
+    # callers (nothing else reads `segments` after the merge), but it would
+    # corrupt any post-merge consumer that expects original sub-segment
+    # extents.
+    merged = [list(segments[0])]
     for a, b in segments[1:]:
         if a - merged[-1][1] < COL_BAND_MERGE_GAP:
             merged[-1][1] = b
