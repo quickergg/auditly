@@ -112,11 +112,15 @@ CONF_MIN_CLASSIFIABLE = 0.85      # ≥85% of questions must be clearly mark-or-
 PAGE_AREA_FRAC_MIN = 0.15
 
 # minAreaRect short/long side ratio gate. Letter portrait is 0.773.
-# Observed range across the 5-scan sample: 0.743-0.799 (Letter +/- ~5%).
-# Tightening below 0.70/above 0.82 would reject phones (0.46), credit cards
-# (0.63), and most non-page rectangular objects.
-PAGE_SHAPE_RATIO_MIN = 0.70
-PAGE_SHAPE_RATIO_MAX = 0.82
+# Empirical recalibration 2026-06-08 against ~64 scans on disk
+# (benchmark_dataset + uploads, with disk duplicates):
+#   observed admissible band: 0.6783 - 0.8657
+#   reject outlier cluster:   0.9261 - 0.9978
+# The 0.65 / 0.90 bounds admit the entire admissible band with ~3%
+# safety margin and still cleanly reject the outlier cluster.
+# Non-page rectangles (phones ~0.46, credit cards ~0.63) remain rejected.
+PAGE_SHAPE_RATIO_MIN = 0.65
+PAGE_SHAPE_RATIO_MAX = 0.90
 
 # Rectangularity = contour_area / minAreaRect_area. Clean rectangles hit
 # 0.92+; the IMG_4828 page+glare merge hit 0.80 (concave bite between page
