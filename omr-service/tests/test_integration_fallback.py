@@ -127,3 +127,42 @@ class TestPageCornerFallbackSmoke:
             f"Expected page_detection, got failed_stage={result.failed_stage!r}  "
             f"error={result.processing_error!r}"
         )
+
+    def test_b914b582_reaches_past_page_detection(self):
+        """b914b582 (shape_ratio 0.8433) was rejected at page_detection with
+        reason=aspect_implausible before the 2026-06-08 shape_ratio recalibration.
+        After the change the aspect gate must no longer block it; another gate
+        (rectangularity) may still reject, but the aspect rejection is gone."""
+        path = skip_if_missing(
+            os.path.join(os.path.dirname(__file__), "..", "..",
+                         "uploads", "omr", "cmpfoyt430001cgxc3ae8yd2m",
+                         "b914b582-1edf-4c83-861b-559eeda04765.JPG"),
+            purpose="shape_ratio recalibration regression for b914b582",
+        )
+        from processor import process_image
+        with open(path, "rb") as f:
+            result = process_image(f.read(), sheet_id="smoke_b914b582")
+
+        assert "aspect_implausible" not in (result.processing_error or ""), (
+            f"b914b582 is still being blocked by the aspect gate; recalibration "
+            f"did not take effect. processing_error={result.processing_error!r}"
+        )
+
+    def test_cd8ff3f4_reaches_past_page_detection(self):
+        """cd8ff3f4 (shape_ratio 0.8511) was rejected at page_detection with
+        reason=aspect_implausible before the 2026-06-08 shape_ratio recalibration.
+        After the change the aspect gate must no longer block it."""
+        path = skip_if_missing(
+            os.path.join(os.path.dirname(__file__), "..", "..",
+                         "uploads", "omr", "cmpfoyt430001cgxc3ae8yd2m",
+                         "cd8ff3f4-9f61-4075-9e1c-556338ebdfb2.JPG"),
+            purpose="shape_ratio recalibration regression for cd8ff3f4",
+        )
+        from processor import process_image
+        with open(path, "rb") as f:
+            result = process_image(f.read(), sheet_id="smoke_cd8ff3f4")
+
+        assert "aspect_implausible" not in (result.processing_error or ""), (
+            f"cd8ff3f4 is still being blocked by the aspect gate; recalibration "
+            f"did not take effect. processing_error={result.processing_error!r}"
+        )
