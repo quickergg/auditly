@@ -1,3 +1,4 @@
+// src/components/ui/Label.tsx
 import { LabelHTMLAttributes } from "react";
 import { clsx } from "clsx";
 
@@ -12,7 +13,9 @@ export function Label({ className, required, children, ...rest }: LabelProps) {
       {...rest}
     >
       {children}
-      {required && <span className="text-red-500 ml-0.5">*</span>}
+      {required && (
+        <span className="text-brand-600 ml-0.5" aria-hidden="true">*</span>
+      )}
     </label>
   );
 }
