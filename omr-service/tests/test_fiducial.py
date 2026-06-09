@@ -293,4 +293,4 @@ class TestFiducialMinAreaThreshold:
             "detect_fiducials returned None for 16×16 fiducials — "
             "FIDUCIAL_MIN_AREA may still be 4000 (too high for these fiducials)"
         )
-        assert len(result) == 4
+        assert len(result) == 4, f"Expected 4 fiducials, got {len(result)}"
