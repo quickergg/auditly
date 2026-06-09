@@ -61,15 +61,16 @@ def test_page_rejection_returns_specific_error():
     """A scan with no rectangular bright region should be rejected at the
     page-detection stage with a specific reason.
 
-    The image uses a Letter-like aspect (2000x1546 ~ 0.773) so it clears the
-    earlier validate stage (which enforces page aspect) and actually reaches
-    page detection; its noisy content contains no rectangular page, so
-    detect_page rejects it."""
+    The image has a Letter-like aspect (2000x1546) so it clears the validate
+    stage, but contains only a large circle on a dark background. A circle
+    cannot be approximated as a 4-vertex convex polygon, so detect_page
+    reliably rejects it at no_quadrilateral or not_rectangular_enough.
+    Using a circle instead of random noise makes the test deterministic."""
     import cv2 as _cv2
-    # Noisy uniform image at a valid page aspect; no quadrilateral page-shape.
-    img = np.full((2000, 1546, 3), 128, np.uint8)
-    img = img + np.random.randint(-20, 21, img.shape, dtype=np.int16).astype(np.uint8)
-    _, buf = _cv2.imencode(".jpg", img.astype(np.uint8))
+    # Dark background with a large white circle — no quadrilateral page-shape.
+    img = np.full((2000, 1546, 3), 30, np.uint8)
+    _cv2.circle(img, (773, 1000), 600, (255, 255, 255), -1)
+    _, buf = _cv2.imencode(".jpg", img)
     result = process_image(buf.tobytes())
     assert result.failed_stage == "page_detection"
     assert result.processing_error.startswith("page_not_detected:")

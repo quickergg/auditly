@@ -178,7 +178,10 @@ class TestCheckGates:
         assert reason == "aspect_implausible"
 
     def test_not_rectangular_enough(self):
-        passed, reason = _check_gates(_good_metrics(rectangularity=0.80))
+        # 0.80 is now at the inclusive acceptance boundary (PAGE_RECTANGULARITY_MIN=0.80);
+        # use 0.75 to stay firmly in the reject zone and represent genuinely
+        # malformed contours (glare merges, severely distorted backgrounds).
+        passed, reason = _check_gates(_good_metrics(rectangularity=0.75))
         assert passed is False
         assert reason == "not_rectangular_enough"
 
