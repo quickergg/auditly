@@ -11,8 +11,9 @@ Acceptance criteria tested:
   - IMG_4828CROP rejects at confidence_gate. The failing metric inside the
     gate has shifted from sharpness (pre 2026-06-08) to classifiable
     (2026-06-08+); the gate-level assertion remains the same.
-  - IMG_4828 still fails at page_detection (page=reject — out of scope,
-    intentional reject)
+  - IMG_4828 (original) gets soft_crop from page_detection (rectangularity
+    0.799, glare-blob merge) and proceeds to fiducial_detection where it
+    fails — the glare contour prevents reliable fiducial recovery.
 """
 import os
 import sys
@@ -111,21 +112,28 @@ class TestPageCornerFallbackSmoke:
             f"error={result.processing_error!r}"
         )
 
-    def test_img4828_fails_at_page_detection(self):
+    def test_img4828_gets_soft_crop_and_fails_at_fiducial_detection(self):
         """
-        IMG_4828 (original, not cropped): detect_page returns reject due to
-        rectangularity < 0.80 (observed: 0.799 — glare blob merges with page
-        contour, inflating the bounding rect).  No fiducial fallback is possible;
-        the pipeline must fail at page_detection.  This is the correct, expected
-        behaviour for this scan — it is explicitly out of scope for this fix.
+        IMG_4828 (original, not cropped): detect_page returns soft_crop due to
+        rectangularity 0.799 (glare blob merges with page contour, inflating
+        the bounding rect). With soft_crop implemented (2026-06-09), the
+        pipeline proceeds past page_detection and attempts fiducial detection
+        using the best-effort quad corners, but fails there because the
+        glare-merged contour prevents reliable fiducial marker recovery.
         """
         path = _skip_if_missing("IMG_4828.JPG")
         from processor import process_image
         with open(path, "rb") as f:
             result = process_image(f.read(), sheet_id="smoke_4828")
 
-        assert result.failed_stage == "page_detection", (
-            f"Expected page_detection, got failed_stage={result.failed_stage!r}  "
+        assert result.failed_stage != "page_detection", (
+            f"IMG_4828 should pass page_detection via soft_crop; "
+            f"got failed_stage={result.failed_stage!r}  "
+            f"error={result.processing_error!r}"
+        )
+        assert result.failed_stage == "fiducial_detection", (
+            f"Expected fiducial_detection after soft_crop, "
+            f"got failed_stage={result.failed_stage!r}  "
             f"error={result.processing_error!r}"
         )
 

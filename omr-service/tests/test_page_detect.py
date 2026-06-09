@@ -251,14 +251,41 @@ class TestDetectPage:
 
     def test_no_quadrilateral_returns_reject(self):
         # Big white CIRCLE on dark background -> not a quad.
+        # A circle's approxPolyDP never reduces to exactly 4 convex vertices,
+        # so detect_page must return reject with reason no_quadrilateral.
         img = np.full((2000, 2000, 3), 30, np.uint8)
         cv2.circle(img, (1000, 1000), 600, (255, 255, 255), -1)
         d = detect_page(img)
         assert d.action == "reject"
         assert d.corners is None
-        # Reason can be no_quadrilateral OR not_rectangular_enough since a
-        # circle's bounding rect contains a lot of empty corners.
-        assert d.reason in ("no_quadrilateral", "not_rectangular_enough")
+        assert d.reason == "no_quadrilateral"
+
+    def test_soft_crop_returned_for_near_quad_below_rectangularity(self):
+        """A wide trapezoid on dark background: passes area_fraction and
+        shape_ratio gates, has a valid 4-vertex convex approx, but fails
+        rectangularity (~0.65 << 0.80). detect_page must return soft_crop.
+
+        Geometry (3000x4000 image):
+          vertices: (1150,400), (1850,400), (2700,3600), (300,3600)
+          Narrow top (700 px) and wide bottom (2400 px), centred at x=1500.
+          shape_ratio ≈ 0.75  ∈ [0.65, 0.90]  ✓ passes gate
+          rectangularity ≈ 0.65  <  PAGE_RECTANGULARITY_MIN (0.80)  ✓ fails gate
+          area_fraction ≈ 0.41  >  0.15  ✓ passes gate
+        """
+        img = np.full((4000, 3000, 3), 30, np.uint8)
+        pts = np.array(
+            [[1150, 400], [1850, 400], [2700, 3600], [300, 3600]],
+            dtype=np.int32,
+        )
+        cv2.fillPoly(img, [pts], (255, 255, 255))
+        d = detect_page(img)
+        assert d.action == "soft_crop", (
+            f"Expected soft_crop for low-rectangularity quad, "
+            f"got action={d.action!r} reason={d.reason!r} metrics={d.metrics}"
+        )
+        assert d.corners is not None
+        assert len(d.corners) == 4
+        assert d.reason == "not_rectangular_enough"
 
     def test_implausible_aspect_returns_reject(self):
         # Very narrow rectangle (e.g. credit-card aspect 0.6).

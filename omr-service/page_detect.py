@@ -212,6 +212,11 @@ def detect_page(img: np.ndarray) -> PageDetection:
             best_failed_reason = reason
 
     metrics = _metrics_to_dict(best_failed_metrics) if best_failed_metrics else {}
+    if (best_failed_metrics is not None
+            and best_failed_metrics.approx is not None
+            and best_failed_reason == "not_rectangular_enough"):
+        corners = _order_corners(best_failed_metrics.approx.reshape(-1, 2).tolist())
+        return PageDetection("soft_crop", corners, best_failed_reason, metrics)
     return PageDetection("reject", None, best_failed_reason, metrics)
 
 
