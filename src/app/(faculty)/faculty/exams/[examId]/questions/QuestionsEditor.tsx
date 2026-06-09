@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { Table, THead, TH, TBody, TR, TD } from "@/components/ui/Table";
+import { EmptyState } from "@/components/EmptyState";
+import { FormField } from "@/components/ui/FormField";
 
 type Choice = "A" | "B" | "C" | "D" | "E";
 const CHOICES: Choice[] = ["A", "B", "C", "D", "E"];
@@ -305,50 +308,45 @@ export function QuestionsEditor({
                   {bulkError && (
                     <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{bulkError}</p>
                   )}
-                  <div>
-                    <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">Topic Name</label>
+                  <FormField label="Topic Name" htmlFor="bulk-topic">
                     <input
+                      id="bulk-topic"
                       type="text"
                       value={bulkTopic}
                       onChange={(e) => { setBulkTopic(e.target.value); setBulkError(null); }}
                       placeholder="e.g. Auditing Standards"
                       autoFocus
-                      className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors"
+                      className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-colors"
                     />
-                  </div>
+                  </FormField>
                   <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">From Item</label>
+                    <FormField label="From Item" htmlFor="bulk-from">
                       <input
+                        id="bulk-from"
                         type="number" min={1} max={totalItems} value={bulkFrom}
                         onChange={(e) => { setBulkFrom(Number(e.target.value)); setBulkError(null); }}
-                        className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors"
+                        className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-colors"
                       />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-500 uppercase tracking-wide mb-1">To Item</label>
+                    </FormField>
+                    <FormField label="To Item" htmlFor="bulk-to">
                       <input
+                        id="bulk-to"
                         type="number" min={1} max={totalItems} value={bulkTo}
                         onChange={(e) => { setBulkTo(Number(e.target.value)); setBulkError(null); }}
-                        className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-colors"
+                        className="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition-colors"
                       />
-                    </div>
+                    </FormField>
                   </div>
                   <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={applyBulkTopic}
-                      className="flex-1 rounded-lg bg-indigo-600 text-white text-sm font-medium py-1.5 hover:bg-indigo-700 transition-colors"
-                    >
+                    <Button onClick={applyBulkTopic} className="flex-1">
                       Apply Topic Range
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      variant="ghost"
                       onClick={() => { setBulkOpen(false); setBulkError(null); }}
-                      className="px-3 py-1.5 text-sm text-slate-500 hover:text-slate-700 transition-colors"
                     >
                       Cancel
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -366,165 +364,179 @@ export function QuestionsEditor({
       )}
 
       {/* ── Question table ────────────────────────────────────── */}
-      <div className="rounded-xl bg-white shadow-card overflow-hidden">
-
-        {/* Column header */}
-        <div
-          className="hidden md:grid items-center gap-x-2 px-3 py-2 bg-slate-50 border-b border-slate-100 text-[10px] font-semibold text-slate-400 uppercase tracking-wider select-none"
-          style={{ gridTemplateColumns: GRID }}
-        >
-          <div />
-          <div>#</div>
-          <div>Question</div>
-          <div>Answer</div>
-          <div>Topic</div>
-          <div />
-        </div>
-
-        {/* Rows */}
-        {pageRows.map((q, pageRowIdx) => {
-          const globalIdx = page * PAGE_SIZE + pageRowIdx;
-          const complete = isComplete(q);
-          const isDragTarget = dragOverIdx === pageRowIdx;
-          const isMenuOpen = menuFor === q.number;
-          const hasContent = q.prompt.trim().length > 0;
-
-          return (
-            <div
-              key={q.number}
-              className={`group border-b border-slate-50 last:border-0 transition-colors ${
-                isDragTarget ? "bg-indigo-50/70 border-indigo-200" : "hover:bg-slate-50/40"
-              }`}
-              draggable={!readOnly}
-              onDragStart={() => onDragStart(pageRowIdx)}
-              onDragOver={(e) => onDragOver(e, pageRowIdx)}
-              onDrop={(e) => onDrop(e, pageRowIdx)}
-              onDragEnd={() => { setDragOverIdx(null); dragIdxRef.current = null; }}
+      {pageRows.length === 0 ? (
+        <EmptyState
+          icon={
+            <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          }
+          title="No questions yet"
+          message="Add your first question below."
+        />
+      ) : (
+        <Table density="comfortable">
+          {/* Column header */}
+          <THead>
+            <tr
+              className="hidden md:grid items-center gap-x-2 px-3 py-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider select-none"
+              style={{ gridTemplateColumns: GRID }}
             >
-              <div
-                className="grid items-center gap-x-2 px-3 py-1.5"
-                style={{ gridTemplateColumns: GRID }}
-              >
-                {/* Drag handle — hover-reveal */}
-                {!readOnly ? (
-                  <div className="flex items-center justify-center text-transparent group-hover:text-slate-300 cursor-grab active:cursor-grabbing transition-colors">
-                    <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor">
-                      <circle cx="3" cy="2.5"  r="1.1" />
-                      <circle cx="9" cy="2.5"  r="1.1" />
-                      <circle cx="3" cy="7"    r="1.1" />
-                      <circle cx="9" cy="7"    r="1.1" />
-                      <circle cx="3" cy="11.5" r="1.1" />
-                      <circle cx="9" cy="11.5" r="1.1" />
-                    </svg>
-                  </div>
-                ) : <div />}
+              <TH className="p-0" />
+              <TH className="p-0">#</TH>
+              <TH className="p-0">Question</TH>
+              <TH className="p-0">Answer</TH>
+              <TH className="p-0">Topic</TH>
+              <TH className="p-0" />
+            </tr>
+          </THead>
 
-                {/* # + status dot */}
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${complete ? "bg-green-500" : "bg-amber-400"}`} />
-                  <span className="text-xs font-mono text-slate-500 tabular-nums">{q.number}</span>
-                </div>
+          <TBody>
+            {pageRows.map((q, pageRowIdx) => {
+              const globalIdx = page * PAGE_SIZE + pageRowIdx;
+              const complete = isComplete(q);
+              const isDragTarget = dragOverIdx === pageRowIdx;
+              const isMenuOpen = menuFor === q.number;
+              const hasContent = q.prompt.trim().length > 0;
 
-                {/* Question prompt */}
-                <input
-                  type="text"
-                  value={q.prompt}
-                  disabled={readOnly}
-                  onChange={(e) => update(globalIdx, { prompt: e.target.value })}
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder="Question prompt…"
-                  className="flex-1 min-w-0 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700 cursor-text"
-                />
+              return (
+                <TR
+                  key={q.number}
+                  className={`group border-b border-slate-50 last:border-0 transition-colors ${
+                    isDragTarget ? "bg-brand-50/70 border-brand-200" : ""
+                  }`}
+                  draggable={!readOnly}
+                  onDragStart={() => onDragStart(pageRowIdx)}
+                  onDragOver={(e) => onDragOver(e, pageRowIdx)}
+                  onDrop={(e) => onDrop(e, pageRowIdx)}
+                  onDragEnd={() => { setDragOverIdx(null); dragIdxRef.current = null; }}
+                  style={{ display: "grid", gridTemplateColumns: GRID, alignItems: "center", gap: "0 0.5rem", padding: "0.375rem 0.75rem" } as React.CSSProperties}
+                >
+                  {/* Drag handle — hover-reveal */}
+                  {!readOnly ? (
+                    <td className="flex items-center justify-center text-transparent group-hover:text-slate-300 cursor-grab active:cursor-grabbing transition-colors p-0">
+                      <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor">
+                        <circle cx="3" cy="2.5"  r="1.1" />
+                        <circle cx="9" cy="2.5"  r="1.1" />
+                        <circle cx="3" cy="7"    r="1.1" />
+                        <circle cx="9" cy="7"    r="1.1" />
+                        <circle cx="3" cy="11.5" r="1.1" />
+                        <circle cx="9" cy="11.5" r="1.1" />
+                      </svg>
+                    </td>
+                  ) : <td className="p-0" />}
 
-                {/* Answer column — click-to-cycle */}
-                <div onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    disabled={readOnly}
-                    onClick={() => cycleAnswer(globalIdx, q.correctChoice)}
-                    title={readOnly ? undefined : "Click to cycle answer"}
-                    className={`inline-flex items-center justify-center w-8 h-6 rounded text-[11px] font-bold transition-colors disabled:cursor-default ${
-                      hasContent
-                        ? "bg-indigo-600 text-white hover:bg-indigo-700 cursor-pointer"
-                        : "bg-slate-100 text-slate-300 cursor-default"
-                    }`}
-                  >
-                    {hasContent ? q.correctChoice : "—"}
-                  </button>
-                </div>
+                  {/* # + status dot */}
+                  <td className="flex items-center gap-1.5 min-w-0 p-0">
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${complete ? "bg-green-500" : "bg-amber-400"}`} />
+                    <span className="text-xs font-mono text-slate-500 tabular-nums">{q.number}</span>
+                  </td>
 
-                {/* Topic — quiet at rest, visible on hover/focus */}
-                <input
-                  type="text"
-                  value={q.topic}
-                  disabled={readOnly}
-                  onChange={(e) => update(globalIdx, { topic: e.target.value })}
-                  onClick={(e) => e.stopPropagation()}
-                  placeholder="Topic…"
-                  className="text-xs bg-transparent border-none outline-none focus:ring-0 p-0 min-w-0 text-slate-300 group-hover:text-slate-500 focus:text-slate-600 placeholder:text-transparent group-hover:placeholder:text-slate-300 focus:placeholder:text-slate-300 transition-colors cursor-text"
-                />
+                  {/* Question prompt */}
+                  <td className="p-0 min-w-0">
+                    <input
+                      type="text"
+                      value={q.prompt}
+                      disabled={readOnly}
+                      onChange={(e) => update(globalIdx, { prompt: e.target.value })}
+                      onClick={(e) => e.stopPropagation()}
+                      placeholder="Question prompt…"
+                      className="flex-1 min-w-0 w-full text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700 cursor-text"
+                    />
+                  </td>
 
-                {/* ⋯ overflow menu — hover-reveal */}
-                {!readOnly ? (
-                  <div className="relative flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+                  {/* Answer column — click-to-cycle */}
+                  <td className="p-0" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      onClick={() => setMenuFor(isMenuOpen ? null : q.number)}
-                      className="flex items-center justify-center w-6 h-6 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-100 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all"
+                      disabled={readOnly}
+                      onClick={() => cycleAnswer(globalIdx, q.correctChoice)}
+                      title={readOnly ? undefined : "Click to cycle answer"}
+                      className={`inline-flex items-center justify-center w-8 h-6 rounded text-[11px] font-bold transition-colors disabled:cursor-default ${
+                        hasContent
+                          ? "bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
+                          : "bg-slate-100 text-slate-300 cursor-default"
+                      }`}
                     >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
-                        <circle cx="12" cy="5"  r="1.5" />
-                        <circle cx="12" cy="12" r="1.5" />
-                        <circle cx="12" cy="19" r="1.5" />
-                      </svg>
+                      {hasContent ? q.correctChoice : "—"}
                     </button>
-                    {isMenuOpen && (
-                      <div
-                        ref={menuRef}
-                        className="absolute right-0 top-full mt-1 w-36 bg-white rounded-lg shadow-dropdown border border-slate-100 z-20 py-1"
+                  </td>
+
+                  {/* Topic — quiet at rest, visible on hover/focus */}
+                  <td className="p-0 min-w-0">
+                    <input
+                      type="text"
+                      value={q.topic}
+                      disabled={readOnly}
+                      onChange={(e) => update(globalIdx, { topic: e.target.value })}
+                      onClick={(e) => e.stopPropagation()}
+                      placeholder="Topic…"
+                      className="text-xs bg-transparent border-none outline-none focus:ring-0 p-0 min-w-0 w-full text-slate-300 group-hover:text-slate-500 focus:text-slate-600 placeholder:text-transparent group-hover:placeholder:text-slate-300 focus:placeholder:text-slate-300 transition-colors cursor-text"
+                    />
+                  </td>
+
+                  {/* ⋯ overflow menu — hover-reveal */}
+                  {!readOnly ? (
+                    <td className="relative flex items-center justify-center p-0" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        type="button"
+                        onClick={() => setMenuFor(isMenuOpen ? null : q.number)}
+                        className="flex items-center justify-center w-6 h-6 rounded text-slate-300 hover:text-slate-600 hover:bg-slate-100 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all"
                       >
-                        <button
-                          type="button"
-                          onClick={() => { setChoicesFor(q.number); setMenuFor(null); }}
-                          className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 text-left transition-colors"
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                          <circle cx="12" cy="5"  r="1.5" />
+                          <circle cx="12" cy="12" r="1.5" />
+                          <circle cx="12" cy="19" r="1.5" />
+                        </svg>
+                      </button>
+                      {isMenuOpen && (
+                        <div
+                          ref={menuRef}
+                          className="absolute right-0 top-full mt-1 w-36 bg-white rounded-lg shadow-dropdown border border-slate-100 z-20 py-1"
                         >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                            <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5" />
-                            <path d="M17.586 3.586a2 2 0 112.828 2.828L12 15l-4 1 1-4 8.586-8.414z" />
-                          </svg>
-                          Edit choices
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => duplicateRow(q.number)}
-                          className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 text-left transition-colors"
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                            <rect x="9" y="9" width="13" height="13" rx="2" />
-                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-                          </svg>
-                          Duplicate
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => clearRow(q.number)}
-                          className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 text-left transition-colors"
-                        >
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                            <polyline points="3 6 5 6 21 6" />
-                            <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2" />
-                          </svg>
-                          Clear row
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : <div />}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                          <button
+                            type="button"
+                            onClick={() => { setChoicesFor(q.number); setMenuFor(null); }}
+                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 text-left transition-colors"
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                              <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5" />
+                              <path d="M17.586 3.586a2 2 0 112.828 2.828L12 15l-4 1 1-4 8.586-8.414z" />
+                            </svg>
+                            Edit choices
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => duplicateRow(q.number)}
+                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 text-left transition-colors"
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                              <rect x="9" y="9" width="13" height="13" rx="2" />
+                              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                            </svg>
+                            Duplicate
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => clearRow(q.number)}
+                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 text-left transition-colors"
+                          >
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                              <polyline points="3 6 5 6 21 6" />
+                              <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2" />
+                            </svg>
+                            Clear row
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  ) : <td className="p-0" />}
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
+      )}
 
       {/* ── Edit Choices modal ──────────────────────────────────── */}
       {editingRow && (
@@ -554,39 +566,37 @@ export function QuestionsEditor({
                 const globalIdx = editingRow.number - 1;
                 const isCorrect = editingRow.correctChoice === c;
                 return (
-                  <div
-                    key={c}
-                    className={`flex items-center gap-3 rounded-lg border px-3 py-2 transition-colors ${
-                      isCorrect ? "border-green-200 bg-green-50" : "border-slate-100 hover:border-slate-200"
-                    }`}
-                  >
-                    <span className={`flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold shrink-0 ${
-                      isCorrect ? "bg-green-500 text-white" : "bg-slate-100 text-slate-400"
-                    }`}>
-                      {c}
-                    </span>
-                    <input
-                      type="text"
-                      value={editingRow[`choice${c}` as `choice${Choice}`]}
-                      // eslint-disable-next-line jsx-a11y/no-autofocus
-                      autoFocus={i === 0}
-                      disabled={readOnly}
-                      onChange={(e) => update(globalIdx, { [`choice${c}`]: e.target.value } as Partial<Q>)}
-                      placeholder={`Choice ${c}…`}
-                      className="flex-1 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800"
-                    />
-                  </div>
+                  <FormField key={c} label={`Choice ${c}`} htmlFor={`choice-${c}`}>
+                    <div
+                      className={`flex items-center gap-3 rounded-lg border px-3 py-2 transition-colors ${
+                        isCorrect ? "border-green-200 bg-green-50" : "border-slate-100 hover:border-slate-200"
+                      }`}
+                    >
+                      <span className={`flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold shrink-0 ${
+                        isCorrect ? "bg-green-500 text-white" : "bg-slate-100 text-slate-400"
+                      }`}>
+                        {c}
+                      </span>
+                      <input
+                        id={`choice-${c}`}
+                        type="text"
+                        value={editingRow[`choice${c}` as `choice${Choice}`]}
+                        // eslint-disable-next-line jsx-a11y/no-autofocus
+                        autoFocus={i === 0}
+                        disabled={readOnly}
+                        onChange={(e) => update(globalIdx, { [`choice${c}`]: e.target.value } as Partial<Q>)}
+                        placeholder={`Choice ${c}…`}
+                        className="flex-1 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800"
+                      />
+                    </div>
+                  </FormField>
                 );
               })}
             </div>
             <div className="px-5 py-4 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setChoicesFor(null)}
-                className="rounded-lg bg-indigo-600 text-white text-sm font-medium px-5 py-2 hover:bg-indigo-700 transition-colors"
-              >
+              <Button onClick={() => setChoicesFor(null)}>
                 Done
-              </button>
+              </Button>
             </div>
           </div>
         </div>
