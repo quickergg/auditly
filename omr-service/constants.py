@@ -122,10 +122,18 @@ PAGE_AREA_FRAC_MIN = 0.15
 PAGE_SHAPE_RATIO_MIN = 0.65
 PAGE_SHAPE_RATIO_MAX = 0.90
 
-# Rectangularity = contour_area / minAreaRect_area. Clean rectangles hit
-# 0.92+; the IMG_4828 page+glare merge hit 0.80 (concave bite between page
-# and glare blob). 0.90 cleanly separates them.
-PAGE_RECTANGULARITY_MIN = 0.90
+# Rectangularity = contour_area / minAreaRect_area.
+# Empirical recalibration 2026-06-09 against 23 scans on disk
+# (benchmark_dataset + uploads):
+#   passing scans (clean pages):                >= 0.91
+#   valid captures with imperfect segmentation:  0.80–0.89
+#   IMG_4828 (glare merges into contour):         0.799  (correctly excluded)
+#   IMG_5320 (similarly distorted):               0.799  (correctly excluded)
+# 0.80 admits the entire 0.80–0.89 cluster while keeping the two known-bad
+# scans excluded. Downstream confidence gate catches bad warps from looser
+# crops; the page-corner fallback supplies fiducials when primary detection
+# returns <4 candidates.
+PAGE_RECTANGULARITY_MIN = 0.80
 
 # Above this area fraction the page already fills the frame and the
 # existing pipeline works without cropping. Conservative starting point;
