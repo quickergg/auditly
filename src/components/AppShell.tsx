@@ -1,0 +1,155 @@
+// src/components/AppShell.tsx
+"use client";
+import { ReactNode, useState, useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { clsx } from "clsx";
+import { Sidebar } from "./Sidebar";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useSidebarSwipe } from "@/hooks/useSidebarSwipe";
+import { getNavForRole, NavRole } from "@/lib/nav-config";
+
+interface AppShellProps {
+  /** Display name for the logged-in user */
+  userName: string;
+  userEmail: string;
+  /** "FACULTY" | "ADMIN" | "STUDENT" */
+  role: string;
+  /** Unread notification count — passed to nav badge */
+  unreadCount?: number;
+  /** Use max-w-7xl for analytics-heavy pages */
+  wide?: boolean;
+  children: ReactNode;
+}
+
+export function AppShell({
+  userName,
+  userEmail,
+  role,
+  unreadCount = 0,
+  wide = false,
+  children,
+}: AppShellProps) {
+  const pathname           = usePathname();
+  const [drawerOpen, setDrawerOpen]   = useState(false);
+  const [collapsed, setCollapsed]     = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+
+  // Focus trap for mobile drawer
+  useFocusTrap(drawerRef, drawerOpen);
+
+  // Swipe to close mobile drawer
+  useSidebarSwipe(drawerRef, () => setDrawerOpen(false), drawerOpen);
+
+  // Close drawer on route change
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  // Collapse to icon-mode on tablet
+  useEffect(() => {
+    function handleResize() {
+      const w = window.innerWidth;
+      if (w >= 1024)      setCollapsed(false);  // desktop: full
+      else if (w >= 768)  setCollapsed(true);   // tablet: icons only
+      // mobile: drawer, no collapse state needed
+    }
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
+
+  // Close drawer on Escape
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setDrawerOpen(false);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const navRole = (role.toLowerCase() as NavRole) in { faculty: 1, admin: 1, student: 1 }
+    ? (role.toLowerCase() as NavRole)
+    : "faculty";
+  const navGroups = getNavForRole(navRole);
+
+  const sidebarProps = { navGroups, userName, userEmail, role, unreadCount, collapsed };
+
+  return (
+    <div className="min-h-screen bg-[--color-surface]">
+
+      {/* ── Desktop / Tablet sidebar (fixed) ── */}
+      <div
+        className={clsx(
+          "fixed inset-y-0 left-0 z-30 hidden md:flex",
+          "transition-[width] duration-[--duration-base]",
+          collapsed ? "w-[72px]" : "w-[240px]"
+        )}
+      >
+        <Sidebar {...sidebarProps} />
+      </div>
+
+      {/* ── Mobile drawer ── */}
+      <>
+        {/* Backdrop */}
+        <div
+          className={clsx(
+            "fixed inset-0 z-40 md:hidden",
+            "bg-navy-900/50 backdrop-blur-sm",
+            "transition-opacity duration-[--duration-slow]",
+            drawerOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          )}
+          onClick={() => setDrawerOpen(false)}
+          aria-hidden="true"
+        />
+
+        {/* Drawer panel */}
+        <div
+          ref={drawerRef}
+          className={clsx(
+            "fixed inset-y-0 left-0 z-50 w-[240px] md:hidden",
+            "transition-transform duration-[--duration-slow]",
+            drawerOpen ? "translate-x-0" : "-translate-x-full"
+          )}
+          aria-label="Navigation drawer"
+          aria-modal="true"
+          role="dialog"
+        >
+          <Sidebar {...sidebarProps} collapsed={false} />
+        </div>
+      </>
+
+      {/* ── Mobile top bar (hamburger) ── */}
+      <header className="fixed top-0 left-0 right-0 z-20 h-12 bg-white border-b border-slate-100 flex items-center px-4 md:hidden">
+        <button
+          onClick={() => setDrawerOpen(true)}
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+          aria-label="Open navigation"
+          aria-expanded={drawerOpen}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
+          </svg>
+        </button>
+        <div className="ml-3 font-semibold text-navy-600 text-sm tracking-tight">AUDITLY</div>
+      </header>
+
+      {/* ── Content area ── */}
+      <main
+        className={clsx(
+          "transition-[margin] duration-[--duration-base]",
+          "pt-12 md:pt-0",          // offset for mobile top bar
+          collapsed ? "md:ml-[72px]" : "md:ml-[240px]"
+        )}
+      >
+        <div
+          className={clsx(
+            "mx-auto px-6 py-8",
+            wide ? "max-w-7xl" : "max-w-6xl"
+          )}
+        >
+          {children}
+        </div>
+      </main>
+    </div>
+  );
+}
