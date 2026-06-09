@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
+import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/EmptyState";
 import { CreateAcademicYearModal } from "./CreateAcademicYearModal";
 import { ActivateYearButton } from "./ActivateYearButton";
 
@@ -17,54 +17,57 @@ export default async function AcademicYearsPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <h1 className="page-title">Academic Years</h1>
-      <Card>
-        <CardHeader className="flex items-center justify-between">
-          <h2 className="font-medium">All years</h2>
-          <CreateAcademicYearModal />
-        </CardHeader>
-        <CardBody>
-          {years.length === 0 ? (
-            <p className="text-sm text-slate-500">No academic years yet. Create one to get started.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Label</TH>
-                    <TH>Starts</TH>
-                    <TH>Ends</TH>
-                    <TH>Classes</TH>
-                    <TH>Status</TH>
-                    <TH>Actions</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {years.map((y) => (
-                    <TR key={y.id}>
-                      <TD className="font-medium">{y.label}</TD>
-                      <TD>{new Date(y.startsOn).toLocaleDateString()}</TD>
-                      <TD>{new Date(y.endsOn).toLocaleDateString()}</TD>
-                      <TD>{y._count.classes}</TD>
-                      <TD>
-                        {y.isActive ? (
-                          <Badge variant="success">Active</Badge>
-                        ) : (
-                          <Badge variant="default">Inactive</Badge>
-                        )}
-                      </TD>
-                      <TD>
-                        {!y.isActive && <ActivateYearButton yearId={y.id} />}
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            </div>
-          )}
-        </CardBody>
-      </Card>
+    <div className="space-y-6 max-w-2xl">
+      <div className="flex items-center justify-between">
+        <h1 className="page-title">Academic Years</h1>
+        <CreateAcademicYearModal />
+      </div>
+
+      {years.length === 0 ? (
+        <EmptyState
+          icon={
+            <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" strokeWidth="1.5" />
+              <line x1="16" y1="2" x2="16" y2="6" strokeWidth="1.5" strokeLinecap="round" />
+              <line x1="8" y1="2" x2="8" y2="6" strokeWidth="1.5" strokeLinecap="round" />
+              <line x1="3" y1="10" x2="21" y2="10" strokeWidth="1.5" />
+            </svg>
+          }
+          title="No academic years yet"
+          message="Create the first academic year to get started."
+          action={<CreateAcademicYearModal />}
+        />
+      ) : (
+        <Card>
+          <div className="divide-y divide-slate-100">
+            {years.map((year) => (
+              <div
+                key={year.id}
+                className={[
+                  "flex items-center justify-between px-5 py-4",
+                  year.isActive ? "bg-brand-50/40 border-l-4 border-l-brand-300" : "",
+                ].join(" ").trim()}
+              >
+                <div>
+                  <p className="font-semibold text-slate-900">{year.label}</p>
+                  <p className="caption-text mt-0.5">
+                    {new Date(year.startsOn).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
+                    {" – "}
+                    {new Date(year.endsOn).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  {year.isActive ? (
+                    <Badge variant="success" dot>Active</Badge>
+                  ) : (
+                    <ActivateYearButton yearId={year.id} />
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
