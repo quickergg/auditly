@@ -1,81 +1,56 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-
-const ROLE_LABEL: Record<string, string> = {
-  FACULTY: "Faculty",
-  STUDENT: "Student",
-  ADMIN: "Admin",
-};
+import { Card, CardBody, CardHeader, CardFooter } from "@/components/ui/Card";
 
 export default async function ProfilePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || "—";
-  const role = ROLE_LABEL[user.role] ?? user.role;
-
-  const homeHref =
-    user.role === "FACULTY" ? "/faculty" :
-    user.role === "STUDENT" ? "/student" :
-    "/admin";
+  const initials = [user.firstName?.[0], user.lastName?.[0]].filter(Boolean).join("").toUpperCase() || user.email[0].toUpperCase();
+  const roleLabel = user.role === "FACULTY" ? "Faculty" : user.role === "ADMIN" ? "Admin" : "Student";
 
   return (
-    <div className="max-w-lg space-y-6">
-      <div>
-        <Link
-          href={homeHref}
-          className="text-sm text-slate-400 hover:text-slate-600 transition-colors"
-        >
-          ← Back to dashboard
-        </Link>
-        <h1 className="page-title mt-3">Profile</h1>
-        <p className="body-text mt-1">Your account information.</p>
-      </div>
+    <div className="max-w-2xl space-y-6">
+      <h1 className="page-title">Account</h1>
 
+      {/* Avatar block */}
       <Card>
-        <CardHeader>
+        <CardBody>
           <div className="flex items-center gap-4">
-            <span className="flex items-center justify-center w-14 h-14 rounded-full bg-indigo-600 text-white text-xl font-semibold select-none">
-              {name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?"}
-            </span>
+            <div className="w-20 h-20 rounded-2xl bg-navy-600 text-white text-2xl font-semibold flex items-center justify-center select-none shrink-0">
+              {initials}
+            </div>
             <div>
-              <p className="text-base font-semibold text-slate-900">{name}</p>
-              <p className="text-sm text-slate-400">{role}</p>
+              <p className="text-xl font-semibold text-slate-900">{user.firstName} {user.lastName}</p>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-brand-600 bg-brand-50 rounded-full px-2.5 py-0.5 inline-block mt-1">
+                {roleLabel} Portal
+              </span>
             </div>
           </div>
-        </CardHeader>
-        <CardBody>
-          <dl className="space-y-4">
-            <div className="flex items-center justify-between py-2 border-b border-slate-50">
-              <dt className="text-xs font-medium text-slate-400 uppercase tracking-wide w-32 shrink-0">Email</dt>
-              <dd className="text-sm text-slate-700 font-mono truncate">{user.email}</dd>
-            </div>
-            <div className="flex items-center justify-between py-2 border-b border-slate-50">
-              <dt className="text-xs font-medium text-slate-400 uppercase tracking-wide w-32 shrink-0">Full Name</dt>
-              <dd className="text-sm text-slate-700">{name}</dd>
-            </div>
-            <div className="flex items-center justify-between py-2">
-              <dt className="text-xs font-medium text-slate-400 uppercase tracking-wide w-32 shrink-0">Role</dt>
-              <dd className="text-sm text-slate-700">{role}</dd>
-            </div>
-          </dl>
         </CardBody>
       </Card>
 
-      <div className="flex gap-3">
-        <Link
-          href="/account/change-password"
-          className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
-              d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-          </svg>
-          Change Password
-        </Link>
-      </div>
+      {/* Account information */}
+      <Card>
+        <CardHeader><h2 className="card-title">Account Information</h2></CardHeader>
+        <CardBody className="space-y-4">
+          {[
+            { label: "Email", value: user.email },
+            { label: "Role", value: roleLabel },
+          ].map(({ label, value }) => (
+            <div key={label}>
+              <p className="caption-text mb-0.5">{label}</p>
+              <p className="text-sm font-medium text-slate-800">{value}</p>
+            </div>
+          ))}
+        </CardBody>
+        <CardFooter>
+          <Link href="/account/change-password" className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors">
+            Change Password →
+          </Link>
+        </CardFooter>
+      </Card>
     </div>
   );
 }

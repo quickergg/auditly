@@ -3,12 +3,13 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { FormField } from "@/components/ui/FormField";
 
 export function ChangePasswordForm() {
   const router = useRouter();
   const [form, setForm] = useState({ current: "", next: "", confirm: "" });
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [pending, setPending] = useState(false);
 
   function field(key: keyof typeof form) {
@@ -45,20 +46,9 @@ export function ChangePasswordForm() {
       return;
     }
 
-    setSuccess(true);
+    setSaved(true);
     setForm({ current: "", next: "", confirm: "" });
     setTimeout(() => router.push("/account/profile"), 1500);
-  }
-
-  if (success) {
-    return (
-      <div className="flex items-center gap-3 rounded-xl bg-green-50 border border-green-200 px-5 py-4">
-        <svg className="w-5 h-5 text-green-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-        </svg>
-        <p className="text-sm font-medium text-green-800">Password updated. Redirecting…</p>
-      </div>
-    );
   }
 
   return (
@@ -69,11 +59,9 @@ export function ChangePasswordForm() {
         </p>
       )}
 
-      <div className="space-y-1">
-        <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-          Current Password
-        </label>
+      <FormField label="Current Password" htmlFor="current-password">
         <Input
+          id="current-password"
           type="password"
           value={form.current}
           onChange={field("current")}
@@ -81,13 +69,11 @@ export function ChangePasswordForm() {
           autoComplete="current-password"
           placeholder="Enter your current password"
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-1">
-        <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-          New Password
-        </label>
+      <FormField label="New Password" htmlFor="new-password">
         <Input
+          id="new-password"
           type="password"
           value={form.next}
           onChange={field("next")}
@@ -96,13 +82,11 @@ export function ChangePasswordForm() {
           placeholder="At least 8 characters"
           error={!!error && form.next.length > 0 && form.next.length < 8}
         />
-      </div>
+      </FormField>
 
-      <div className="space-y-1">
-        <label className="text-xs font-medium text-slate-500 uppercase tracking-wide">
-          Confirm New Password
-        </label>
+      <FormField label="Confirm New Password" htmlFor="confirm-password">
         <Input
+          id="confirm-password"
           type="password"
           value={form.confirm}
           onChange={field("confirm")}
@@ -111,20 +95,20 @@ export function ChangePasswordForm() {
           placeholder="Repeat new password"
           error={!!error && form.confirm.length > 0 && form.next !== form.confirm}
         />
-      </div>
+      </FormField>
 
       <div className="pt-1 flex gap-3">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Updating…" : "Update Password"}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => router.push("/account/profile")}
-        >
-          Cancel
+        <Button type="submit" disabled={pending} className="w-full">
+          {pending ? "Saving…" : "Change Password"}
         </Button>
       </div>
+
+      {saved && (
+        <p className="flex items-center gap-1.5 text-sm text-emerald-600">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          Password updated successfully
+        </p>
+      )}
     </form>
   );
 }
