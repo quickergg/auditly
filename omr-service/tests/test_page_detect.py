@@ -196,6 +196,26 @@ class TestCheckGates:
         assert passed is False
         assert reason == "not_rectangular_enough"
 
+    def test_rectangularity_boundary_admits_0p85(self):
+        """Scans in the 0.80-0.89 band (b914b582: 0.8847, cd8ff3f4: 0.8913,
+        IMG_5315: 0.88, etc.) must pass the rectangularity gate after the
+        2026-06-09 recalibration. (Downstream gates may still reject them;
+        this test only asserts the rectangularity gate doesn't block.)"""
+        passed, reason = _check_gates(_good_metrics(rectangularity=0.85))
+        assert passed is True, (
+            f"rectangularity=0.85 should pass after 2026-06-09 recalibration; "
+            f"got reason={reason}"
+        )
+        assert reason == "ok"
+
+    def test_rectangularity_boundary_rejects_0p75(self):
+        """Values below 0.80 represent genuinely distorted or glare-merged
+        contours (IMG_4828: 0.799, IMG_5320: 0.799) and must remain rejected
+        as not_rectangular_enough."""
+        passed, reason = _check_gates(_good_metrics(rectangularity=0.75))
+        assert passed is False
+        assert reason == "not_rectangular_enough"
+
 
 from page_detect import detect_page
 

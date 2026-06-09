@@ -130,10 +130,11 @@ class TestPageCornerFallbackSmoke:
         )
 
     def test_b914b582_reaches_past_page_detection(self):
-        """b914b582 (shape_ratio 0.8433) was rejected at page_detection with
-        reason=aspect_implausible before the 2026-06-08 shape_ratio recalibration.
-        After the change the aspect gate must no longer block it; another gate
-        (rectangularity) may still reject, but the aspect rejection is gone."""
+        """b914b582 (shape_ratio 0.8433, rectangularity 0.8847) was rejected at
+        page_detection with reason=aspect_implausible before 2026-06-08, then
+        with reason=not_rectangular_enough between 2026-06-08 and 2026-06-09.
+        After the rectangularity recalibration to 0.80, it must pass
+        page_detection entirely (failed_stage != 'page_detection')."""
         path = skip_if_missing(
             os.path.join(os.path.dirname(__file__), "..", "..",
                          "uploads", "omr", "cmpfoyt430001cgxc3ae8yd2m",
@@ -144,15 +145,19 @@ class TestPageCornerFallbackSmoke:
         with open(path, "rb") as f:
             result = process_image(f.read(), sheet_id="smoke_b914b582")
 
-        assert "aspect_implausible" not in (result.processing_error or ""), (
-            f"b914b582 is still being blocked by the aspect gate; recalibration "
-            f"did not take effect. processing_error={result.processing_error!r}"
+        assert result.failed_stage != "page_detection", (
+            f"b914b582 (rect=0.8847) should pass page_detection after "
+            f"rectangularity recalibration to 0.80. "
+            f"failed_stage={result.failed_stage!r} "
+            f"processing_error={result.processing_error!r}"
         )
 
     def test_cd8ff3f4_reaches_past_page_detection(self):
-        """cd8ff3f4 (shape_ratio 0.8511) was rejected at page_detection with
-        reason=aspect_implausible before the 2026-06-08 shape_ratio recalibration.
-        After the change the aspect gate must no longer block it."""
+        """cd8ff3f4 (shape_ratio 0.8511, rectangularity 0.8913) was rejected at
+        page_detection with reason=aspect_implausible before 2026-06-08, then
+        with reason=not_rectangular_enough between 2026-06-08 and 2026-06-09.
+        After the rectangularity recalibration to 0.80, it must pass
+        page_detection entirely (failed_stage != 'page_detection')."""
         path = skip_if_missing(
             os.path.join(os.path.dirname(__file__), "..", "..",
                          "uploads", "omr", "cmpfoyt430001cgxc3ae8yd2m",
@@ -163,7 +168,9 @@ class TestPageCornerFallbackSmoke:
         with open(path, "rb") as f:
             result = process_image(f.read(), sheet_id="smoke_cd8ff3f4")
 
-        assert "aspect_implausible" not in (result.processing_error or ""), (
-            f"cd8ff3f4 is still being blocked by the aspect gate; recalibration "
-            f"did not take effect. processing_error={result.processing_error!r}"
+        assert result.failed_stage != "page_detection", (
+            f"cd8ff3f4 (rect=0.8913) should pass page_detection after "
+            f"rectangularity recalibration to 0.80. "
+            f"failed_stage={result.failed_stage!r} "
+            f"processing_error={result.processing_error!r}"
         )
