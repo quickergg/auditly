@@ -112,7 +112,7 @@ return PageDetection("reject", None, best_failed_reason, metrics)
 # After:
 if (best_failed_metrics is not None
         and best_failed_metrics.approx is not None
-        and best_failed_reason in ("not_rectangular_enough", "aspect_implausible")):
+        and best_failed_reason == "not_rectangular_enough"):
     corners = _order_corners(best_failed_metrics.approx.reshape(-1, 2).tolist())
     return PageDetection("soft_crop", corners, best_failed_reason, metrics)
 return PageDetection("reject", None, best_failed_reason, metrics)
@@ -120,7 +120,8 @@ return PageDetection("reject", None, best_failed_reason, metrics)
 
 **`soft_crop` semantics:**
 - Returned when the best candidate has a valid 4-vertex convex quad (`approx is not None`)
-  but fails only `not_rectangular_enough` or `aspect_implausible`.
+  but fails only `not_rectangular_enough`. Aspect-implausible shapes (phones, credit
+  cards) are definitively wrong and stay hard-rejected.
 - Carries the quad's corners (for crop bbox) and the specific gate failure as `reason`.
 - NOT returned for `no_quadrilateral`, `quad_not_convex`, `region_too_small` — these
   mean no usable quad was found and a crop hint would be meaningless.
