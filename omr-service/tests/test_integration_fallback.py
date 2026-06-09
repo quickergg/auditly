@@ -116,8 +116,8 @@ class TestPageCornerFallbackSmoke:
         IMG_4828 (original, not cropped): detect_page returns reject due to
         rectangularity < 0.80 (observed: 0.799 — glare blob merges with page
         contour, inflating the bounding rect).  No fiducial fallback is possible;
-        the pipeline
-        must fail at page_detection.  This is the correct, expected behaviour
+        the pipeline must fail at page_detection.  This is the correct, expected
+        behaviour
         for this scan — it is explicitly out of scope for this fix.
         """
         path = _skip_if_missing("IMG_4828.JPG")

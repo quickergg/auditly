@@ -177,6 +177,17 @@ class TestCheckGates:
         assert passed is False
         assert reason == "aspect_implausible"
 
+    def test_rectangularity_at_exact_boundary_passes(self):
+        """PAGE_RECTANGULARITY_MIN = 0.80 uses strict less-than (< not <=).
+        rectangularity=0.80 is NOT less than 0.80, so it must pass the gate.
+        This documents the inclusive-at-boundary semantics explicitly."""
+        passed, reason = _check_gates(_good_metrics(rectangularity=0.80))
+        assert passed is True, (
+            f"rectangularity=0.80 should pass (gate is strict <, not <=); "
+            f"got reason={reason}"
+        )
+        assert reason == "ok"
+
     def test_not_rectangular_enough(self):
         # 0.80 is now at the inclusive acceptance boundary (PAGE_RECTANGULARITY_MIN=0.80);
         # use 0.75 to stay firmly in the reject zone and represent genuinely
