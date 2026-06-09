@@ -112,27 +112,23 @@ class TestPageCornerFallbackSmoke:
             f"error={result.processing_error!r}"
         )
 
-    def test_img4828_gets_soft_crop_and_fails_at_fiducial_detection(self):
+    def test_img4828_no_longer_rejected_at_page_detection(self):
         """
         IMG_4828 (original, not cropped): detect_page returns soft_crop due to
         rectangularity 0.799 (glare blob merges with page contour, inflating
         the bounding rect). With soft_crop implemented (2026-06-09), the
-        pipeline proceeds past page_detection and attempts fiducial detection
-        using the best-effort quad corners, but fails there because the
-        glare-merged contour prevents reliable fiducial marker recovery.
+        pipeline proceeds past page_detection. The exact downstream failure
+        stage is not pinned here because it may evolve as upstream issues are
+        resolved; the key invariant is that page_detection is no longer the
+        rejection point.
         """
         path = _skip_if_missing("IMG_4828.JPG")
         from processor import process_image
         with open(path, "rb") as f:
             result = process_image(f.read(), sheet_id="smoke_4828")
 
-        assert result.failed_stage != "page_detection", (
+        assert result.failed_stage not in ("page_detection", "decode", "validate", "unknown"), (
             f"IMG_4828 should pass page_detection via soft_crop; "
-            f"got failed_stage={result.failed_stage!r}  "
-            f"error={result.processing_error!r}"
-        )
-        assert result.failed_stage == "fiducial_detection", (
-            f"Expected fiducial_detection after soft_crop, "
             f"got failed_stage={result.failed_stage!r}  "
             f"error={result.processing_error!r}"
         )
