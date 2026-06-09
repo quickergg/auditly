@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
+import { FormField } from "@/components/ui/FormField";
 
 export function NewExamForm({ classId }: { classId: string }) {
   const router = useRouter();
@@ -34,22 +35,19 @@ export function NewExamForm({ classId }: { classId: string }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div>
-        <Label htmlFor="title">Title</Label>
+      <FormField label="Title" htmlFor="title" required>
         <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-      </div>
-      <div>
-        <Label htmlFor="instructions">Instructions (optional)</Label>
+      </FormField>
+      <FormField label="Instructions (optional)" htmlFor="instructions">
         <textarea id="instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)}
           rows={3}
           className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm" />
-      </div>
-      <div>
-        <Label htmlFor="pp">Passing percent</Label>
+      </FormField>
+      <FormField label="Passing percent" htmlFor="pp">
         <Input id="pp" type="number" min={1} max={100} value={pp} onChange={(e) => setPp(e.target.value)} />
-      </div>
+      </FormField>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <Button type="submit" disabled={pending}>{pending ? "Creating…" : "Create exam"}</Button>
+      <Button type="submit" disabled={pending} className="w-full">{pending ? "Creating…" : "Create Exam"}</Button>
     </form>
   );
 }
