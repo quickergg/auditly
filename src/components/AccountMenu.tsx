@@ -39,7 +39,7 @@ export function AccountMenu({ name, role }: Props) {
         aria-expanded={open}
       >
         {/* Avatar */}
-        <span className="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 text-white text-xs font-semibold select-none shrink-0">
+        <span className="flex items-center justify-center w-7 h-7 rounded-full bg-navy-600 text-white text-xs font-semibold select-none shrink-0">
           {initials}
         </span>
         {/* Chevron */}

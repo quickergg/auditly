@@ -67,7 +67,7 @@ export function NotificationBell({
           <path d="M13.73 21a2 2 0 01-3.46 0" />
         </svg>
         {unread > 0 && (
-          <span className="absolute top-0.5 right-0.5 flex items-center justify-center w-4 h-4 bg-indigo-600 text-white text-[9px] font-bold rounded-full">
+          <span className="absolute top-0.5 right-0.5 flex items-center justify-center w-4 h-4 bg-brand-600 text-white text-[9px] font-bold rounded-full">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -78,7 +78,7 @@ export function NotificationBell({
           <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
             <span className="text-sm font-semibold text-slate-800">Notifications</span>
             {unread > 0 && (
-              <span className="text-xs text-indigo-600 font-medium">{unread} new</span>
+              <span className="text-xs text-brand-600 font-medium">{unread} new</span>
             )}
           </div>
           <div className="max-h-80 overflow-y-auto">
@@ -89,13 +89,13 @@ export function NotificationBell({
                 <div
                   key={n.id}
                   className={`px-4 py-3 border-b border-slate-50 last:border-0 transition-colors ${
-                    !n.readAt ? "bg-indigo-50/50" : "hover:bg-slate-50"
+                    !n.readAt ? "bg-brand-50/50" : "hover:bg-slate-50"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       {!n.readAt && (
-                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-indigo-500 mr-1.5 mb-0.5 align-middle" />
+                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-brand-500 mr-1.5 mb-0.5 align-middle" />
                       )}
                       <span className="text-sm text-slate-700">{label(n)}</span>
                       <p className="text-xs text-slate-400 mt-0.5">
@@ -106,7 +106,7 @@ export function NotificationBell({
                       {n.payload.attemptId && (
                         <Link
                           href={`/student/exams/${n.payload.attemptId}`}
-                          className="text-xs text-indigo-600 hover:underline font-medium"
+                          className="text-xs text-brand-600 hover:underline font-medium"
                           onClick={() => { markRead(n.id); setOpen(false); }}
                         >
                           View
