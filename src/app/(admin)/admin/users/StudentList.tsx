@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { EditStudentModal } from "./EditStudentModal";
 
 export type StudentRow = {
@@ -42,20 +44,27 @@ export function StudentList({ students }: { students: StudentRow[] }) {
         />
       )}
       <div className="space-y-3">
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by name or student number…"
-          className="w-full max-w-sm rounded-lg border border-slate-200 px-3 py-1.5 text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 transition-colors placeholder:text-slate-400"
-        />
+        <div className="mb-3">
+          <Input
+            type="search"
+            placeholder="Search by name or student #…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            leftIcon={
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="8" strokeWidth="1.8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+            }
+          />
+        </div>
         {students.length === 0 ? (
           <p className="text-sm text-slate-500">No student accounts.</p>
         ) : filtered.length === 0 ? (
           <p className="text-sm text-slate-500">No students match &ldquo;{query}&rdquo;.</p>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table density="compact">
               <THead>
                 <TR>
                   <TH>Name</TH>
@@ -63,29 +72,39 @@ export function StudentList({ students }: { students: StudentRow[] }) {
                   <TH>Year</TH>
                   <TH>Email</TH>
                   <TH>Joined</TH>
-                  <TH>Actions</TH>
+                  <TH></TH>
                 </TR>
               </THead>
               <TBody>
                 {filtered.map((s) => (
                   <TR key={s.id} className="group">
-                    <TD>{s.lastName}, {s.firstName}</TD>
-                    <TD>{s.studentNumber}</TD>
-                    <TD>{s.yearLevel}</TD>
-                    <TD>{s.email}</TD>
-                    <TD>{s.joinedAt}</TD>
                     <TD>
-                      <button
-                        type="button"
-                        onClick={() => setEditing(s)}
-                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-                        aria-label={`Edit ${s.lastName}, ${s.firstName}`}
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      </button>
+                      <span className="font-medium text-slate-800">{s.lastName}, {s.firstName}</span>
+                    </TD>
+                    <TD>
+                      <span className="tabular-nums text-slate-600">{s.studentNumber}</span>
+                    </TD>
+                    <TD>
+                      <span className="tabular-nums text-slate-600">{s.yearLevel}</span>
+                    </TD>
+                    <TD>
+                      <span className="text-slate-500 text-sm">{s.email}</span>
+                    </TD>
+                    <TD>
+                      <span className="text-slate-500 text-sm">{s.joinedAt}</span>
+                    </TD>
+                    <TD>
+                      <div className="flex items-center gap-2 justify-end">
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-all"
+                          onClick={() => setEditing(s)}
+                          aria-label={`Edit ${s.lastName}, ${s.firstName}`}
+                        >
+                          Edit
+                        </Button>
+                      </div>
                     </TD>
                   </TR>
                 ))}

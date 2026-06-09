@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { AddFacultyModal } from "./AddFacultyModal";
-import { FacultyList, type FacultyRow } from "./FacultyList";
-import { StudentList, type StudentRow } from "./StudentList";
+import { type FacultyRow } from "./FacultyList";
+import { type StudentRow } from "./StudentList";
+import { UsersShell } from "./UsersShell";
 
 export default async function UsersPage() {
   const user = await getCurrentUser();
@@ -48,28 +47,5 @@ export default async function UsersPage() {
       joinedAt: new Date(u.createdAt).toLocaleDateString(),
     }));
 
-  return (
-    <div className="space-y-6">
-      <h1 className="page-title">Users</h1>
-
-      <Card>
-        <CardHeader className="flex items-center justify-between">
-          <h2 className="font-medium">Faculty ({faculty.length})</h2>
-          <AddFacultyModal />
-        </CardHeader>
-        <CardBody>
-          <FacultyList faculty={faculty} />
-        </CardBody>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <h2 className="font-medium">Students ({students.length})</h2>
-        </CardHeader>
-        <CardBody>
-          <StudentList students={students} />
-        </CardBody>
-      </Card>
-    </div>
-  );
+  return <UsersShell faculty={faculty} students={students} />;
 }
