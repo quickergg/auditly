@@ -1,23 +1,24 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
-import { PlatformShell } from "@/components/PlatformShell";
-import { AdminNav } from "./AdminNav";
-import { NotificationBell } from "@/components/NotificationBell";
+import { AppShell } from "@/components/AppShell";
+import { prisma } from "@/lib/db";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
-  if (user.role !== "ADMIN") redirect("/");
+  if (!user || user.role !== "ADMIN") redirect("/login");
 
-  const name = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
+  const unreadCount = await prisma.notification.count({
+    where: { userId: user.id, readAt: null },
+  }).catch(() => 0);
+
   return (
-    <PlatformShell
-      name={name}
-      role="Admin"
-      nav={<AdminNav />}
-      trailing={<NotificationBell userId={user.id} apiUrl="/api/admin/notifications" />}
+    <AppShell
+      userName={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.email}
+      userEmail={user.email}
+      role={user.role}
+      unreadCount={unreadCount}
     >
       {children}
-    </PlatformShell>
+    </AppShell>
   );
 }
