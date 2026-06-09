@@ -202,7 +202,13 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
                 failed_stage="page_detection",
             )
 
-        if page.action == "crop":
+        if page.action in ("crop", "soft_crop"):
+            if page.action == "soft_crop":
+                logger.warning(
+                    "[%s] soft_crop — page quad failed '%s' (rect<0.80); "
+                    "attempting fiducial detection on best-effort crop",
+                    tag, page.reason,
+                )
             img_for_fiducial = crop_to_page_bbox(img, page.corners)
             if DEBUG_OMR:
                 _save_artifact("02c_page_cropped", img_for_fiducial, tag)
