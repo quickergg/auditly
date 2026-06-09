@@ -145,7 +145,7 @@ class TestPageCornerFallbackSmoke:
         with open(path, "rb") as f:
             result = process_image(f.read(), sheet_id="smoke_b914b582")
 
-        assert result.failed_stage != "page_detection", (
+        assert result.failed_stage not in ("page_detection", "decode", "validate", "unknown"), (
             f"b914b582 (rect=0.8847) should pass page_detection after "
             f"rectangularity recalibration to 0.80. "
             f"failed_stage={result.failed_stage!r} "
@@ -168,7 +168,7 @@ class TestPageCornerFallbackSmoke:
         with open(path, "rb") as f:
             result = process_image(f.read(), sheet_id="smoke_cd8ff3f4")
 
-        assert result.failed_stage != "page_detection", (
+        assert result.failed_stage not in ("page_detection", "decode", "validate", "unknown"), (
             f"cd8ff3f4 (rect=0.8913) should pass page_detection after "
             f"rectangularity recalibration to 0.80. "
             f"failed_stage={result.failed_stage!r} "

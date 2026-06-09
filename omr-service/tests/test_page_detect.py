@@ -208,11 +208,12 @@ class TestCheckGates:
         )
         assert reason == "ok"
 
-    def test_rectangularity_boundary_rejects_0p75(self):
+    def test_rectangularity_boundary_rejects_0p79(self):
         """Values below 0.80 represent genuinely distorted or glare-merged
-        contours (IMG_4828: 0.799, IMG_5320: 0.799) and must remain rejected
-        as not_rectangular_enough."""
-        passed, reason = _check_gates(_good_metrics(rectangularity=0.75))
+        contours. IMG_4828 and IMG_5320 both measured at 0.799 — the closest
+        real-scan value to the new threshold. 0.79 must remain rejected as
+        not_rectangular_enough, covering the IMG_4828/IMG_5320 cluster."""
+        passed, reason = _check_gates(_good_metrics(rectangularity=0.79))
         assert passed is False
         assert reason == "not_rectangular_enough"
 
