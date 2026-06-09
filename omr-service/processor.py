@@ -205,7 +205,7 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
         if page.action in ("crop", "soft_crop"):
             if page.action == "soft_crop":
                 logger.warning(
-                    "[%s] soft_crop — page quad failed '%s' (rect<0.80); "
+                    "[%s] soft_crop — page quad failed '%s'; "
                     "attempting fiducial detection on best-effort crop",
                     tag, page.reason,
                 )
@@ -218,7 +218,7 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
             local_page_corners = [
                 (c[0] - x_min, c[1] - y_min) for c in page.corners
             ]
-        else:
+        else:  # pass_through: sheet fills the frame; run fiducials on full image
             img_for_fiducial = img
             local_page_corners = None
 

@@ -13,7 +13,7 @@ class TestPageDetectionDataclass:
         assert d.metrics["area_fraction"] == 0.5
 
     def test_action_must_be_known(self):
-        for act in ("crop", "pass_through", "reject"):
+        for act in ("crop", "soft_crop", "pass_through", "reject"):
             d = PageDetection(action=act, corners=None, reason="x", metrics={})
             assert d.action == act
 
