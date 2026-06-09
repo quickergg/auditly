@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/EmptyState";
 import { AddStudentModal } from "./AddStudentModal";
 import { ArchiveButton } from "./ArchiveButton";
 
@@ -39,105 +40,167 @@ export default async function ClassDetail({ params }: { params: { classId: strin
   if (!klass) notFound();
   if (klass.facultyId !== user.facultyId) redirect("/faculty");
 
+  const enrollments = klass.enrollments;
+  const exams = klass.exams;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-2 text-sm">
+      {/* Breadcrumb */}
+      <nav className="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
         <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
         <span className="text-slate-300">/</span>
-        <span className="text-slate-600 font-medium">{klass.name}</span>
-      </div>
+        <span className="text-slate-700 font-medium">{klass.code}</span>
+      </nav>
 
-      <div className="flex items-center justify-between">
+      {/* Page header */}
+      <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="page-title">{klass.name}</h1>
-          <p className="body-text mt-1">{klass.code} · {klass.academicYear.label}</p>
+          <p className="body-text mt-1">
+            {enrollments.length} student{enrollments.length !== 1 ? "s" : ""} · {exams.length} exam{exams.length !== 1 ? "s" : ""}
+            {klass.academicYear ? ` · ${klass.academicYear.label}` : ""}
+          </p>
         </div>
-        <ArchiveButton classId={klass.id} />
+        <div className="flex gap-2">
+          <ArchiveButton classId={klass.id} />
+          <Link href={`/faculty/classes/${klass.id}/new-exam`}>
+            <Button>New Exam</Button>
+          </Link>
+        </div>
       </div>
 
-      <Card>
-        <CardHeader className="flex items-center justify-between">
-          <h2 className="font-medium">Students ({klass.enrollments.length})</h2>
-          <AddStudentModal classId={klass.id} />
+      {/* Exams section */}
+      <Card className="mb-4">
+        <CardHeader>
+          <h2 className="card-title">Exams</h2>
+          <Badge variant="info">{exams.length}</Badge>
         </CardHeader>
-        <CardBody>
-          {klass.enrollments.length === 0 ? (
-            <p className="text-sm text-slate-400 py-2">No students enrolled yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Student #</TH><TH>Name</TH><TH>Year</TH><TH>Email</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {klass.enrollments.map((e) => (
-                    <TR key={e.studentId}>
-                      <TD>{e.student.studentNumber}</TD>
-                      <TD>{e.student.lastName}, {e.student.firstName}</TD>
-                      <TD>{e.student.yearLevel}</TD>
-                      <TD>{e.student.user.email}</TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
+        <CardBody className="p-0">
+          {exams.length === 0 ? (
+            <div className="p-5">
+              <EmptyState
+                icon={
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+                  </svg>
+                }
+                title="No exams yet"
+                message="Create the first exam for this class."
+                action={
+                  <Link href={`/faculty/classes/${klass.id}/new-exam`}>
+                    <Button size="sm">New Exam</Button>
+                  </Link>
+                }
+              />
             </div>
+          ) : (
+            <Table density="comfortable">
+              <THead>
+                <TR>
+                  <TH>Title</TH>
+                  <TH>Status</TH>
+                  <TH>Questions</TH>
+                  <TH>Scored</TH>
+                  <TH></TH>
+                </TR>
+              </THead>
+              <TBody>
+                {exams.map((ex) => {
+                  const qCount = ex._count.questions;
+                  const scoredCount = ex._count.attempts;
+                  return (
+                    <TR key={ex.id}>
+                      <TD>
+                        <Link
+                          href={`/faculty/exams/${ex.id}`}
+                          className="font-medium text-slate-900 hover:text-brand-700 transition-colors"
+                        >
+                          {ex.title}
+                        </Link>
+                      </TD>
+                      <TD>
+                        <Badge
+                          variant={statusVariant[ex.status as ExamStatus] ?? "draft"}
+                          dot
+                        >
+                          {ex.status}
+                        </Badge>
+                      </TD>
+                      <TD>
+                        <span className="tabular-nums">{qCount}/{ex.totalItems}</span>
+                      </TD>
+                      <TD>
+                        <span className="tabular-nums text-slate-500">{scoredCount}/{enrollments.length}</span>
+                      </TD>
+                      <TD>
+                        <Link
+                          href={`/faculty/exams/${ex.id}`}
+                          className="text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
+                        >
+                          View →
+                        </Link>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
           )}
         </CardBody>
       </Card>
 
+      {/* Students section */}
       <Card>
-        <CardHeader className="flex items-center justify-between">
-          <h2 className="font-medium">Exams ({klass.exams.length})</h2>
-          <Link href={`/faculty/classes/${klass.id}/new-exam`}>
-            <Button size="sm">New exam</Button>
-          </Link>
+        <CardHeader>
+          <h2 className="card-title">Enrolled Students</h2>
+          <div className="flex items-center gap-2">
+            <Badge variant="info">{enrollments.length}</Badge>
+            <AddStudentModal classId={klass.id} />
+          </div>
         </CardHeader>
-        <CardBody>
-          {klass.exams.length === 0 ? (
-            <p className="text-sm text-slate-400">No exams yet.</p>
+        <CardBody className="p-0">
+          {enrollments.length === 0 ? (
+            <div className="p-5">
+              <EmptyState
+                icon={
+                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                }
+                title="No students enrolled"
+                message="Add students to this class."
+                action={<AddStudentModal classId={klass.id} />}
+              />
+            </div>
           ) : (
-            <ul className="divide-y divide-slate-100">
-              {klass.exams.map((ex) => {
-                const qCount = ex._count.questions;
-                const scoredCount = ex._count.attempts;
-                const enrolledCount = klass.enrollments.length;
-                const qComplete = qCount >= ex.totalItems;
-                return (
-                  <li key={ex.id} className="list-none">
-                    <Link
-                      href={`/faculty/exams/${ex.id}`}
-                      className="flex items-center justify-between gap-3 flex-wrap py-3 px-1 -mx-1 rounded-lg hover:bg-slate-50 transition-colors group"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-medium group-hover:text-indigo-700 transition-colors">
-                            {ex.title}
-                          </span>
-                          <Badge variant={statusVariant[ex.status as ExamStatus] ?? "draft"}>
-                            {ex.status}
-                          </Badge>
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                          <span>{ex.totalItems} items · pass {ex.passingPercent}%</span>
-                          <span className={qComplete ? "text-green-700" : "text-amber-600"}>
-                            {qCount}/{ex.totalItems} questions
-                          </span>
-                          {enrolledCount > 0 && (
-                            <span className="text-slate-400">{scoredCount}/{enrolledCount} scored</span>
-                          )}
-                        </div>
-                      </div>
-                      <svg className="w-4 h-4 text-slate-300 group-hover:text-indigo-400 transition-colors shrink-0"
-                        fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <Table density="compact">
+              <THead>
+                <TR>
+                  <TH>Student #</TH>
+                  <TH>Name</TH>
+                  <TH>Year</TH>
+                  <TH>Email</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {enrollments.map((e) => (
+                  <TR key={e.studentId} className="group">
+                    <TD>
+                      <span className="mono-label text-slate-400">{e.student.studentNumber}</span>
+                    </TD>
+                    <TD>
+                      <span className="font-medium text-slate-800">{e.student.lastName}, {e.student.firstName}</span>
+                    </TD>
+                    <TD>
+                      <span className="text-slate-500">{e.student.yearLevel}</span>
+                    </TD>
+                    <TD>
+                      <span className="text-slate-500">{e.student.user.email}</span>
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
           )}
         </CardBody>
       </Card>
