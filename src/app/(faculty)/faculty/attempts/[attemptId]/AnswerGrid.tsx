@@ -179,7 +179,7 @@ export function AnswerGrid({
               onClick={() => !submitted && setActive(idx)}
               className={`flex items-center gap-2 rounded border px-3 py-2 text-sm cursor-pointer transition-colors ${
                 active === idx && !submitted
-                  ? "border-blue-400 bg-blue-50"
+                  ? "border-brand-400 bg-brand-50"
                   : "border-slate-200 bg-white hover:bg-slate-50"
               }`}
             >
@@ -196,14 +196,14 @@ export function AnswerGrid({
 
                 if (inReview) {
                   if (state === "correct") {
-                    bubbleClass += ` ${lc.bg} ${lc.text} border-transparent ring-2 ring-green-500`;
+                    bubbleClass += " bg-emerald-100 text-emerald-700 border-transparent ring-1 ring-emerald-200";
                   } else if (state === "incorrect") {
-                    bubbleClass += ` ${lc.bg} ${lc.text} border-transparent ring-2 ring-red-500`;
+                    bubbleClass += " bg-red-100 text-red-700 border-transparent ring-1 ring-red-200";
                   } else if (state === "missed") {
-                    bubbleClass += ` ${lc.bgLight} ${lc.textLight} border-2 border-dashed border-green-400`;
+                    bubbleClass += ` ${lc.bgLight} ${lc.textLight} border-2 border-dashed border-emerald-400`;
                   } else {
                     // blank — unselected, not correct
-                    bubbleClass += " bg-white border-slate-200 text-slate-300";
+                    bubbleClass += " bg-slate-100 text-slate-400 border-transparent";
                   }
                 } else {
                   // Entry mode (IN_PROGRESS) or no correctChoices

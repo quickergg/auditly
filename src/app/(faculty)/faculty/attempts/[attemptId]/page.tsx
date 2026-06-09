@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
+import { Badge } from "@/components/ui/Badge";
 import { AnswerGrid } from "./AnswerGrid";
 import { FeedbackForm } from "./FeedbackForm";
 
@@ -37,17 +38,26 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-sm">
-        <Link href={`/faculty/exams/${attempt.examId}/roster`} className="text-slate-400 hover:text-slate-600 transition-colors">Roster</Link>
-        <span className="text-slate-300">/</span>
-        <span className="text-slate-600 font-medium">{attempt.student.lastName}, {attempt.student.firstName}</span>
-      </div>
-      <div>
-        <h1 className="page-title">{attempt.exam.title}</h1>
-        <p className="body-text">
-          {attempt.student.studentNumber} · {attempt.student.lastName},{" "}
-          {attempt.student.firstName}
-        </p>
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-6">
+        <div>
+          <nav className="flex items-center gap-2 text-sm mb-2" aria-label="Breadcrumb">
+            <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
+            <span className="text-slate-300">/</span>
+            <Link href={`/faculty/exams/${attempt.examId}/roster`} className="text-slate-400 hover:text-slate-600 transition-colors">Roster</Link>
+            <span className="text-slate-300">/</span>
+            <span className="text-slate-700 font-medium">{attempt.student.lastName}, {attempt.student.firstName}</span>
+          </nav>
+          <h1 className="page-title">{attempt.student.lastName}, {attempt.student.firstName}</h1>
+          <p className="body-text mt-1">{attempt.exam.title} · {attempt.exam.class?.code ?? ""}</p>
+        </div>
+        {attempt.status === "SUBMITTED" && (
+          <div className="flex items-center gap-3">
+            <span className="metric-hero tabular-nums text-slate-900">{attempt.percent?.toFixed(1)}%</span>
+            <Badge variant={attempt.passed ? "gold" : "danger"} dot>
+              {attempt.passed ? "PASSED" : "FAILED"}
+            </Badge>
+          </div>
+        )}
       </div>
       <AnswerGrid
         attemptId={attempt.id}
