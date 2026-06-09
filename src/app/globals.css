@@ -1,12 +1,38 @@
+/* src/app/globals.css */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ── CSS Custom Properties ─────────────────────────────────── */
 :root {
   color-scheme: light;
-  --page-bg: #F0F4FA;
+
+  /* Surface layer — runtime-switchable */
+  --color-surface:        #F8FAFC;
+  --color-surface-card:   #FFFFFF;
+  --color-border:         #E2E8F0;
+  --color-border-subtle:  #F1F5F9;
+  --color-text-primary:   #0F172A;
+  --color-text-secondary: #475569;
+  --color-text-muted:     #94A3B8;
+
+  /* Semantic state */
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-danger:  #EF4444;
+  --color-info:    #2D4A8A;
+  --color-neutral: #64748B;
+
+  /* Motion */
+  --duration-fast:    120ms;
+  --duration-base:    200ms;
+  --duration-slow:    350ms;
+  --duration-counter: 800ms;
+  --ease-out:         cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out:      cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+/* ── Base ──────────────────────────────────────────────────── */
 html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -14,30 +40,59 @@ html {
 
 body {
   @apply text-slate-900;
-  background-color: var(--page-bg);
+  background-color: var(--color-surface);
 }
 
-/* Scrollbar: thin + brand-tinted track */
+/* ── Scrollbar ─────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { @apply bg-slate-300 rounded-full; }
 ::-webkit-scrollbar-thumb:hover { @apply bg-slate-400; }
 
-/* Modal entrance animation */
+/* ── Keyframes ─────────────────────────────────────────────── */
 @keyframes modal-in {
   from { opacity: 0; transform: scale(0.97) translateY(4px); }
-  to   { opacity: 1; transform: scale(1)    translateY(0); }
-}
-.animate-in {
-  animation: modal-in 0.15s ease-out both;
+  to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 
-/* Typography utilities */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes counter-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+@keyframes bar-grow {
+  from { width: 0%; }
+  /* target width set via inline --bar-target-width CSS var */
+}
+
+/* ── Animation utilities ───────────────────────────────────── */
+.animate-in        { animation: modal-in  var(--duration-slow) var(--ease-out) both; }
+.animate-fade-up   { animation: fade-up   var(--duration-slow) var(--ease-out) both; }
+.animate-counter-in { animation: counter-in var(--duration-base) var(--ease-out) both; }
+
+/* ── Reduced motion ────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration:       0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration:      0.01ms !important;
+  }
+}
+
+/* ── Typography utilities ──────────────────────────────────── */
 @layer components {
-  .page-title   { @apply text-2xl font-semibold tracking-tight text-slate-900; }
-  .section-title { @apply text-lg font-semibold text-slate-800; }
-  .card-title   { @apply text-sm font-semibold text-slate-700 uppercase tracking-wide; }
-  .metric-value { @apply text-3xl font-bold text-slate-900 tabular-nums; }
-  .body-text    { @apply text-sm text-slate-600 leading-relaxed; }
-  .caption-text { @apply text-xs text-slate-400; }
+  .display        { @apply text-3xl font-bold tracking-tight; }
+  .page-title     { @apply text-2xl font-semibold tracking-tight text-slate-900; }
+  .section-title  { @apply text-lg font-semibold text-slate-800; }
+  .card-title     { @apply text-xs font-semibold text-slate-500 uppercase tracking-wide; }
+  .metric-value   { @apply text-3xl font-bold text-slate-900 tabular-nums; }
+  .metric-hero    { @apply text-4xl font-bold tabular-nums; }
+  .body-text      { @apply text-sm text-slate-600 leading-relaxed; }
+  .caption-text   { @apply text-xs text-slate-400; }
+  .mono-label     { @apply font-mono text-xs; }
 }
