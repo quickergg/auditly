@@ -121,7 +121,7 @@ export default async function ClassesPage({
                         </h2>
                         <p className="text-xs text-slate-400 mt-0.5 font-mono">{c.code}</p>
                       </div>
-                      <Badge variant="purple">{c.academicYear.label}</Badge>
+                      <Badge variant="info">{c.academicYear.label}</Badge>
                     </div>
                     <div className="flex items-center gap-4 text-sm">
                       <div className="flex items-center gap-1.5 text-slate-500">
