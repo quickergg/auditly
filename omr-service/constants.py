@@ -38,7 +38,15 @@ CANONICAL_H = 3300
 # image size by detect_fiducials() before filtering.
 # Timing marks (~3×5 mm, area ≈ 1 600–2 200 px² canonical) fall
 # BELOW FIDUCIAL_MIN_AREA and are excluded automatically.
-FIDUCIAL_MIN_AREA = 4000   # px² canonical  (timing marks: ≤ 2 200)
+#
+# Empirical recalibration 2026-06-09 against real 3024×4032 captures:
+#   largest fiducial (BL):  ~4 916 px² at scale≈1.0 (after page crop)
+#   smallest fiducial (TR): ~3 100–3 308 px² at scale≈1.0
+# 4 000 put TR below threshold; primary detection found only 2–3
+# fiducials and relied on the page-corner fallback for the rest.
+# 2 800 admits all four fiducials with ~10% safety margin below 3 100.
+# Timing marks (≤ 2 200 px²) remain well below the new threshold.
+FIDUCIAL_MIN_AREA = 2800   # px² canonical  (timing marks: ≤ 2 200)
 FIDUCIAL_MAX_AREA = 25000  # px² canonical  (corner fiducials: ≈ 8 000–10 000)
 
 # ── Fiducial-to-page-edge inset (page-corner fallback) ───────────────

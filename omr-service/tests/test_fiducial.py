@@ -261,3 +261,36 @@ class TestDetectFiducialsWithFallback:
         warped = warp_to_canonical(img, result.corners)
         assert warped.shape[1] == CANONICAL_W
         assert warped.shape[0] == CANONICAL_H
+
+
+class TestFiducialMinAreaThreshold:
+    def test_small_fiducials_detected_with_new_threshold(self):
+        """
+        Fiducials of 16×16 px = 256 px² at test-image scale correspond to
+        ~2 945 canonical px² (256 / scale, where scale = 750*975 / 2550*3300 ≈ 0.0869).
+        This is ABOVE the new threshold (2 800) but BELOW the old threshold (4 000)
+        at this scale:
+          new min_area = 2800 * 0.0869 ≈ 243 px²  →  256 > 243  ✓  detected
+          old min_area = 4000 * 0.0869 ≈ 348 px²  →  256 < 348  ✗  would miss
+
+        With FIDUCIAL_MIN_AREA=2800, all four 16×16 fiducials must be found.
+        """
+        width, height = 750, 975
+        margin, size = 30, 16
+        img = np.ones((height, width, 3), dtype=np.uint8) * 255  # white background
+        # Draw 4 black fiducial squares near corners
+        corners_xy = [
+            (margin, margin),
+            (width - margin - size, margin),
+            (margin, height - margin - size),
+            (width - margin - size, height - margin - size),
+        ]
+        for (x, y) in corners_xy:
+            cv2.rectangle(img, (x, y), (x + size, y + size), (0, 0, 0), -1)
+
+        result = detect_fiducials(img)
+        assert result is not None, (
+            "detect_fiducials returned None for 16×16 fiducials — "
+            "FIDUCIAL_MIN_AREA may still be 4000 (too high for these fiducials)"
+        )
+        assert len(result) == 4
