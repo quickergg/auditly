@@ -28,7 +28,7 @@ export function TrendChart({ data }: { data: Point[] }) {
         y1={passingY}
         x2={W - PAD}
         y2={passingY}
-        stroke="#cbd5e1"
+        stroke="#F59E0B"
         strokeWidth="1"
         strokeDasharray="4 3"
       />
@@ -39,7 +39,7 @@ export function TrendChart({ data }: { data: Point[] }) {
       {/* Score line */}
       <polyline
         fill="none"
-        stroke="#3b82f6"
+        stroke="#800000"
         strokeWidth="2"
         points={polyline}
         strokeLinejoin="round"
