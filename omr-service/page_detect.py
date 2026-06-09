@@ -14,8 +14,8 @@ import numpy as np
 class PageDetection:
     """Result of detect_page().
 
-    action: one of 'crop', 'pass_through', 'reject'.
-    corners: [TL, TR, BR, BL] page corners when action='crop'; None otherwise.
+    action: one of 'crop', 'soft_crop', 'pass_through', 'reject'.
+    corners: [TL, TR, BR, BL] page corners when action in ('crop', 'soft_crop'); None otherwise.
     reason: 'ok' on success, or a specific reject reason
             ('no_quadrilateral', 'quad_not_convex', 'region_too_small',
              'aspect_implausible', 'not_rectangular_enough', etc.).
