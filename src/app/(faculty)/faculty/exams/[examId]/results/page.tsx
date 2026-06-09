@@ -5,6 +5,8 @@ import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
+import { StatCard } from "@/components/ui/StatCard";
+import { AnimatedBar } from "@/components/AnimatedBar";
 
 const BUCKETS = [
   { label: "0–49%",   min: 0,  max: 49  },
@@ -37,12 +39,13 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const passed = submitted.filter((a) => a.passed).length;
   const total = submitted.length;
   const enrollmentCount = exam.class.enrollments.length;
-  const avg = total > 0 ? submitted.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
+  const classAvg = total > 0 ? submitted.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
 
   const submittedStudentIds = new Set(submitted.map((a) => a.studentId));
   const pendingStudents = exam.class.enrollments
     .filter((e) => !submittedStudentIds.has(e.student.id))
     .map((e) => e.student);
+  const pending = pendingStudents.length;
 
   const distribution = BUCKETS.map((b) => ({
     label: b.label,
@@ -104,39 +107,35 @@ export default async function ResultsPage({ params }: { params: { examId: string
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        {[
-          {
-            label: "Submitted",
-            value: total,
-            sub: `of ${enrollmentCount} enrolled`,
-            color: "text-slate-900",
-          },
-          {
-            label: "Pass Rate",
-            value: total ? `${Math.round((passed / total) * 100)}%` : "—",
-            sub: `${passed} of ${total} students`,
-            color: total && (passed / total) >= 0.5 ? "text-green-600" : "text-red-500",
-          },
-          {
-            label: "Class Average",
-            value: total ? `${avg.toFixed(1)}%` : "—",
-            sub: `passing at ${exam.passingPercent}%`,
-            color: avg >= exam.passingPercent ? "text-green-600" : "text-slate-900",
-          },
-          {
-            label: "Pending",
-            value: pendingStudents.length,
-            sub: "not yet submitted",
-            color: pendingStudents.length > 0 ? "text-amber-600" : "text-slate-400",
-          },
-        ].map((s) => (
-          <div key={s.label} className="rounded-xl bg-white shadow-card p-5">
-            <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">{s.label}</p>
-            <p className={`text-3xl font-bold tabular-nums ${s.color}`}>{s.value}</p>
-            <p className="text-xs text-slate-400 mt-1">{s.sub}</p>
-          </div>
-        ))}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <StatCard
+          hero
+          icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+          metric={total > 0 ? `${Math.round((passed / total) * 100)}%` : "—"}
+          label="Pass Rate"
+          context={`${passed} of ${total} submitted`}
+        />
+        <StatCard
+          icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>}
+          metric={total.toString()}
+          label="Submitted"
+          context={`of ${enrollmentCount} enrolled`}
+          iconColor="navy"
+        />
+        <StatCard
+          icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>}
+          metric={total > 0 ? `${classAvg.toFixed(1)}%` : "—"}
+          label="Class Average"
+          context={`passing at ${exam.passingPercent ?? 75}%`}
+          iconColor={classAvg >= (exam.passingPercent ?? 75) ? "success" : "brand"}
+        />
+        <StatCard
+          icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" strokeWidth="1.8" /><line x1="12" y1="8" x2="12" y2="12" strokeWidth="1.8" /><line x1="12" y1="16" x2="12.01" y2="16" strokeWidth="1.8" /></svg>}
+          metric={pending.toString()}
+          label="Pending"
+          context="not yet submitted"
+          iconColor={pending > 0 ? "warning" : "neutral"}
+        />
       </div>
 
       {/* Distribution chart */}
@@ -146,7 +145,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-700">Score Distribution</h2>
               <div className="flex items-center gap-3 text-xs text-slate-400">
-                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-indigo-500" />Passing</span>
+                <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-brand-600" />Passing</span>
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-slate-300" />Failing</span>
               </div>
             </div>
@@ -161,7 +160,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
                     <span className="text-xs font-semibold text-slate-600">{d.count > 0 ? d.count : ""}</span>
                     <div className="w-full flex items-end" style={{ height: "80px" }}>
                       <div
-                        className={`w-full rounded-t-lg transition-all ${isPass ? "bg-indigo-500" : "bg-slate-300"}`}
+                        className={`w-full rounded-t-lg transition-all ${isPass ? "bg-brand-600" : "bg-slate-300"}`}
                         style={{ height: `${Math.max(d.count > 0 ? (heightPct / 100) * 80 : 0, d.count > 0 ? 4 : 0)}px` }}
                       />
                     </div>
@@ -171,7 +170,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
               })}
             </div>
             <p className="text-xs text-slate-400 mt-3">
-              Indigo bars = passing bracket (≥ {exam.passingPercent}%)
+              Brand bars = passing bracket (≥ {exam.passingPercent}%)
             </p>
           </CardBody>
         </Card>
@@ -188,7 +187,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
           </CardHeader>
           <CardBody>
             <div className="space-y-3">
-              {topicBreakdown.map(({ topic, correct, total: t, rate }) => (
+              {topicBreakdown.map(({ topic, correct, total: t, rate }, index) => (
                 <div key={topic}>
                   <div className="flex justify-between text-sm mb-1">
                     <span className="font-medium text-slate-700">{topic}</span>
@@ -196,14 +195,12 @@ export default async function ResultsPage({ params }: { params: { examId: string
                       {correct}/{t} <span className="text-slate-300">·</span> {rate.toFixed(0)}%
                     </span>
                   </div>
-                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all ${
-                        rate >= 75 ? "bg-green-400" : rate >= 50 ? "bg-amber-400" : "bg-red-400"
-                      }`}
-                      style={{ width: `${rate}%` }}
-                    />
-                  </div>
+                  <AnimatedBar
+                    percent={rate}
+                    colorClass={rate >= 75 ? "bg-emerald-500" : rate >= 50 ? "bg-amber-400" : "bg-red-400"}
+                    height="h-1.5"
+                    delay={200 + index * 60}
+                  />
                 </div>
               ))}
             </div>
@@ -283,7 +280,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
                       <TD>
                         <Link
                           href={`/faculty/attempts/${a.id}`}
-                          className="font-medium text-slate-900 hover:text-indigo-700 transition-colors"
+                          className="font-medium text-slate-900 hover:text-brand-700 transition-colors"
                         >
                           {a.student.lastName}, {a.student.firstName}
                         </Link>
