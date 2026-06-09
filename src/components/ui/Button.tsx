@@ -1,9 +1,10 @@
+// src/components/ui/Button.tsx
 "use client";
 import { ButtonHTMLAttributes, forwardRef } from "react";
 import { clsx } from "clsx";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger";
-type Size = "sm" | "md";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline-brand";
+type Size    = "xs" | "sm" | "md";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
@@ -12,16 +13,19 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-indigo-600 text-white hover:bg-indigo-700 focus:ring-indigo-500 shadow-sm",
+    "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 focus:ring-brand-500 shadow-xs",
   secondary:
-    "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 focus:ring-slate-400 shadow-sm",
+    "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 focus:ring-slate-400 shadow-xs",
   ghost:
     "bg-transparent text-slate-600 hover:bg-slate-100 focus:ring-slate-400",
   danger:
-    "bg-red-600 text-white hover:bg-red-700 focus:ring-red-500 shadow-sm",
+    "bg-red-600 text-white hover:bg-red-700 active:bg-red-800 focus:ring-red-500 shadow-xs",
+  "outline-brand":
+    "border-2 border-brand-600 text-brand-600 hover:bg-brand-50 focus:ring-brand-500",
 };
 
 const sizes: Record<Size, string> = {
+  xs: "px-2.5 py-1 text-xs font-medium",
   sm: "px-3 py-1.5 text-xs font-medium",
   md: "px-4 py-2 text-sm font-medium",
 };
@@ -34,9 +38,10 @@ export const Button = forwardRef<HTMLButtonElement, Props>(function Button(
     <button
       ref={ref}
       className={clsx(
-        "inline-flex items-center justify-center rounded-lg transition-colors",
+        "inline-flex items-center justify-center rounded-lg transition-all",
         "focus:outline-none focus:ring-2 focus:ring-offset-1",
-        "disabled:opacity-50 disabled:cursor-not-allowed",
+        "disabled:opacity-40 disabled:cursor-not-allowed disabled:pointer-events-none",
+        "active:scale-[0.98]",
         variants[variant],
         sizes[size],
         className
