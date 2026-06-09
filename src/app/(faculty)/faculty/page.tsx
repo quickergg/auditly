@@ -3,6 +3,12 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { DashboardHeader } from "@/components/DashboardHeader";
+import { StatCard } from "@/components/ui/StatCard";
+import { AnimatedBar } from "@/components/AnimatedBar";
+import { EmptyState } from "@/components/EmptyState";
+import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
+import Link from "next/link";
 
 function relativeTime(date: Date): string {
   const diff = Date.now() - date.getTime();
@@ -128,162 +134,228 @@ export default async function FacultyDashboard() {
     .sort((a, b) => a.percent - b.percent)
     .slice(0, 5);
 
-  return (
-    <div className="space-y-5">
-      <div>
-        <h1 className="page-title">Dashboard</h1>
-        <p className="body-text">Overview of your classes and examinations.</p>
-      </div>
+  const firstName = user.firstName ?? user.email.split("@")[0];
+  const now = new Date();
+  const dateLabel = now.toLocaleDateString("en-PH", {
+    weekday: "long", month: "long", day: "numeric",
+  });
 
-      {/* Row 1: 5 stat cards */}
+  return (
+    <div className="space-y-6">
+
+      {/* Header */}
+      <DashboardHeader
+        firstName={firstName}
+        subLine={`${dateLabel} · ${classCount} active class${classCount !== 1 ? "es" : ""}`}
+      />
+
+      {/* Row 1: 5 stat cards — staggered entrance */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Classes</div>
-            <div className="text-2xl font-bold">{classCount}</div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Exams</div>
-            <div className="text-2xl font-bold">{examCount}</div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">In Progress</div>
-            <div
-              className={`text-2xl font-bold ${
-                pendingCount > 0 ? "text-amber-600" : ""
-              }`}
-            >
-              {pendingCount}
-            </div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Avg Score</div>
-            <div className="text-2xl font-bold">
-              {avgPercent != null ? `${Math.round(avgPercent)}%` : "—"}
-            </div>
-          </CardBody>
-        </Card>
-        <Card>
-          <CardBody>
-            <div className="text-xs text-slate-500">Pass Rate</div>
-            <div className="text-2xl font-bold">
-              {passRate != null ? `${Math.round(passRate)}%` : "—"}
-            </div>
-          </CardBody>
-        </Card>
+        {/* HERO: Pass Rate */}
+        <div className="col-span-2 sm:col-span-1 animate-fade-up" style={{ animationDelay: "80ms" }}>
+          <StatCard
+            hero
+            icon={
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
+                  d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+              </svg>
+            }
+            metric={passRate != null ? `${Math.round(passRate)}%` : "—"}
+            label="Pass Rate"
+            context={
+              passRate != null
+                ? `${gradedAttempts.filter((a) => a.passed === true).length} of ${gradedAttempts.length} students`
+                : "No graded attempts yet"
+            }
+          />
+        </div>
+
+        {/* Classes */}
+        <div className="animate-fade-up" style={{ animationDelay: "120ms" }}>
+          <StatCard
+            icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>}
+            metric={classCount.toString()}
+            label="Classes"
+            context="Active this semester"
+            iconColor="navy"
+          />
+        </div>
+
+        {/* Exams */}
+        <div className="animate-fade-up" style={{ animationDelay: "160ms" }}>
+          <StatCard
+            icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>}
+            metric={examCount.toString()}
+            label="Exams"
+            context="Across all classes"
+            iconColor="brand"
+          />
+        </div>
+
+        {/* In Progress */}
+        <div className="animate-fade-up" style={{ animationDelay: "200ms" }}>
+          <StatCard
+            icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" strokeWidth="1.8" /><polyline points="12 6 12 12 16 14" strokeWidth="1.8" strokeLinecap="round" /></svg>}
+            metric={pendingCount.toString()}
+            label="In Progress"
+            context={pendingCount > 0 ? "Students currently taking" : "No active attempts"}
+            iconColor={pendingCount > 0 ? "warning" : "neutral"}
+          />
+        </div>
+
+        {/* Avg Score */}
+        <div className="animate-fade-up" style={{ animationDelay: "240ms" }}>
+          <StatCard
+            icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+            metric={avgPercent != null ? `${Math.round(avgPercent)}%` : "—"}
+            label="Avg Score"
+            context={scoredAttempts.length > 0 ? `From ${scoredAttempts.length} submission${scoredAttempts.length !== 1 ? "s" : ""}` : "No submissions yet"}
+            iconColor={avgPercent != null && avgPercent >= 75 ? "success" : avgPercent != null ? "brand" : "neutral"}
+          />
+        </div>
       </div>
 
       {/* Row 2: Needs Attention + Topic Weakness */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader>
-            <h2 className="font-medium">Needs Attention</h2>
-          </CardHeader>
-          <CardBody>
-            {needsAttentionExams.length === 0 ? (
-              <p className="text-sm text-slate-400">
-                All exams are published and have questions.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {needsAttentionExams.map((ex) => (
-                  <div
-                    key={ex.id}
-                    className="flex items-center justify-between text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">{ex.title}</p>
-                      <p className="text-xs text-slate-400">{ex.class.code}</p>
-                    </div>
-                    <div className="shrink-0 ml-3 flex gap-1">
-                      {ex._count.questions === 0 && (
-                        <Badge variant="danger">0 questions</Badge>
-                      )}
-                      {ex.status === "DRAFT" && ex._count.questions > 0 && (
-                        <Badge variant="draft">Draft</Badge>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardBody>
-        </Card>
 
+        {/* Needs Attention */}
+        <div className="animate-fade-up" style={{ animationDelay: "160ms" }}>
+          <Card className="border-l-4 border-l-amber-400">
+            <CardHeader>
+              <h2 className="card-title">Needs Attention</h2>
+              {needsAttentionExams.length > 0 && (
+                <Badge variant="warning">{needsAttentionExams.length}</Badge>
+              )}
+            </CardHeader>
+            <CardBody>
+              {needsAttentionExams.length === 0 ? (
+                <EmptyState
+                  icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>}
+                  title="All exams ready"
+                  message="All exams are published and have questions."
+                />
+              ) : (
+                <div className="space-y-1">
+                  {needsAttentionExams.map((ex) => (
+                    <Link
+                      key={ex.id}
+                      href={`/faculty/exams/${ex.id}`}
+                      className="flex items-center justify-between text-sm px-2 py-2 rounded-lg hover:bg-amber-50/40 transition-colors group"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium truncate text-slate-800 group-hover:text-brand-700">{ex.title}</p>
+                        <p className="mono-label text-slate-400">{ex.class.code}</p>
+                      </div>
+                      <div className="shrink-0 ml-3 flex gap-1">
+                        {ex._count.questions === 0 && <Badge variant="danger">0 questions</Badge>}
+                        {ex.status === "DRAFT" && ex._count.questions > 0 && <Badge variant="draft" dot>Draft</Badge>}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+
+        {/* Topic Weakness */}
+        <div className="animate-fade-up" style={{ animationDelay: "200ms" }}>
+          <Card>
+            <CardHeader>
+              <h2 className="card-title">Topic Weakness</h2>
+              <span className="caption-text">Weakest first</span>
+            </CardHeader>
+            <CardBody>
+              {topicWeakness.length === 0 ? (
+                <EmptyState
+                  icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" strokeWidth="1.5" /><path strokeLinecap="round" strokeWidth="1.5" d="M3 9h18M9 21V9" /></svg>}
+                  title="No topic data yet"
+                  message="Add topics to your questions to see weakness breakdown."
+                />
+              ) : (
+                <div className="space-y-3">
+                  {topicWeakness.map(({ topic, percent }, i) => (
+                    <div key={topic}>
+                      <div className="flex items-center justify-between text-sm mb-1">
+                        <span className="text-slate-700 font-medium truncate mr-2">{topic}</span>
+                        <Badge variant={topicVariant(percent)}>{Math.round(percent)}%</Badge>
+                      </div>
+                      <AnimatedBar
+                        percent={percent}
+                        colorClass={percent < 60 ? "bg-red-400" : percent < 75 ? "bg-amber-400" : "bg-emerald-500"}
+                        delay={300 + i * 80}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      </div>
+
+      {/* Row 3: Recent Submissions */}
+      <div className="animate-fade-up" style={{ animationDelay: "240ms" }}>
         <Card>
           <CardHeader>
-            <h2 className="font-medium">Topic Weakness</h2>
+            <h2 className="card-title">Recent Submissions</h2>
+            <span className="caption-text">{recentSubmissions.length} recent</span>
           </CardHeader>
-          <CardBody>
-            {topicWeakness.length === 0 ? (
-              <p className="text-sm text-slate-400">
-                No topic data yet. Topics appear after students submit attempts.
-              </p>
+          <CardBody className="p-0">
+            {recentSubmissions.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>}
+                  title="No submissions yet"
+                  message="Submissions will appear here once students complete exams."
+                />
+              </div>
             ) : (
-              <div className="space-y-2">
-                {topicWeakness.map(({ topic, percent }) => (
-                  <div
-                    key={topic}
-                    className="flex items-center justify-between text-sm"
-                  >
-                    <span className="text-slate-700 truncate mr-2">{topic}</span>
-                    <Badge variant={topicVariant(percent)}>
-                      {Math.round(percent)}%
-                    </Badge>
-                  </div>
-                ))}
+              <div className="overflow-x-auto">
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>Student</TH>
+                      <TH>Exam</TH>
+                      <TH>Score</TH>
+                      <TH>Result</TH>
+                      <TH>When</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {recentSubmissions.map((a) => (
+                      <TR key={a.id}>
+                        <TD>
+                          <Link href={`/faculty/attempts/${a.id}`} className="font-medium text-slate-900 hover:text-brand-700 transition-colors">
+                            {a.student.lastName}, {a.student.firstName}
+                          </Link>
+                        </TD>
+                        <TD>
+                          <span className="text-slate-600">{a.exam.class.code}</span>
+                          <span className="text-slate-400 mx-1">·</span>
+                          <span className="text-slate-600">{a.exam.title}</span>
+                        </TD>
+                        <TD>
+                          <span className={`font-semibold tabular-nums ${a.percent != null && a.percent >= 75 ? "text-emerald-600" : a.percent != null ? "text-red-500" : "text-slate-400"}`}>
+                            {a.percent != null ? `${Math.round(a.percent)}%` : "—"}
+                          </span>
+                        </TD>
+                        <TD>
+                          <Badge variant={a.passed === true ? "success" : a.passed === false ? "danger" : "default"} dot>
+                            {a.passed === true ? "Passed" : a.passed === false ? "Failed" : "—"}
+                          </Badge>
+                        </TD>
+                        <TD><span className="caption-text">{a.enteredAt ? relativeTime(a.enteredAt) : "—"}</span></TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
               </div>
             )}
           </CardBody>
         </Card>
       </div>
-
-      {/* Row 3: Recent Submissions (full width) */}
-      <Card>
-        <CardHeader>
-          <h2 className="font-medium">Recent Submissions</h2>
-        </CardHeader>
-        <CardBody>
-          {recentSubmissions.length === 0 ? (
-            <p className="text-sm text-slate-400">No submissions yet.</p>
-          ) : (
-            <div className="space-y-2">
-              {recentSubmissions.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex items-center justify-between text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">
-                      {a.student.lastName}, {a.student.firstName}
-                    </p>
-                    <p className="text-xs text-slate-400 truncate">
-                      {a.exam.class.code} · {a.exam.title}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0 ml-3 flex items-center gap-2">
-                    <span className="text-xs font-medium tabular-nums">
-                      {a.percent != null ? `${Math.round(a.percent)}%` : "—"}
-                    </span>
-                    <Badge variant={a.passed === true ? "success" : a.passed === false ? "danger" : "default"}>
-                      {a.passed === true ? "Passed" : a.passed === false ? "Failed" : "—"}
-                    </Badge>
-                    <span className="text-xs text-slate-400">
-                      {a.enteredAt ? relativeTime(a.enteredAt) : "—"}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardBody>
-      </Card>
     </div>
   );
 }
