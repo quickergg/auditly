@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { FormField } from "@/components/ui/FormField";
@@ -98,8 +99,11 @@ export function ChangePasswordForm() {
       </FormField>
 
       <div className="pt-1 flex gap-3">
-        <Button type="submit" disabled={pending} className="w-full">
-          {pending ? "Saving…" : "Change Password"}
+        <Link href="/account/profile" className="flex-1">
+          <Button type="button" variant="secondary" className="w-full">Cancel</Button>
+        </Link>
+        <Button type="submit" disabled={pending} className="flex-1">
+          {pending ? "Saving…" : "Save Password"}
         </Button>
       </div>
 
