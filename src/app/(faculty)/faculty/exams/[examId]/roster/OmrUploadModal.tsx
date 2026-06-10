@@ -331,7 +331,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-colors ${
                   isDragOver
-                    ? "border-indigo-400 bg-indigo-50"
+                    ? "border-brand-400 bg-brand-50"
                     : "border-slate-300 bg-slate-50 hover:border-slate-400 hover:bg-white"
                 }`}
               >
@@ -406,7 +406,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
             <div className="space-y-3">
               <div className="flex items-center gap-2 text-sm text-slate-600">
                 <svg
-                  className="w-4 h-4 animate-spin text-indigo-500 shrink-0"
+                  className="w-4 h-4 animate-spin text-brand-500 shrink-0"
                   fill="none"
                   viewBox="0 0 24 24"
                 >

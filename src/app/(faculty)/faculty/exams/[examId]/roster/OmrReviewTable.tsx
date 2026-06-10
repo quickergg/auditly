@@ -292,7 +292,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
                   sheets.length > 0 && selected.size === sheets.length
                 }
                 onChange={toggleSelectAll}
-                className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                 aria-label="Select all"
               />
               <span>Detected Name / ID</span>
@@ -328,7 +328,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => toggleSelect(sheet.id)}
-                      className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      className="w-4 h-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                       aria-label={`Select sheet ${sheet.detectedStudentNo ?? sheet.id}`}
                     />
 

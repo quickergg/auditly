@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+﻿import { ReactNode } from "react";
 import Link from "next/link";
 import { AccountMenu } from "./AccountMenu";
 
@@ -24,7 +24,7 @@ export function PlatformShell({ name, role, nav, trailing, children }: Props) {
 
           {/* Brand — always left */}
           <Link href="/" className="flex items-center gap-2 shrink-0 mr-2">
-            <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm select-none">
+            <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-brand-600 text-white font-bold text-sm select-none">
               A
             </span>
             <span className="font-semibold text-slate-900 tracking-tight hidden sm:block">

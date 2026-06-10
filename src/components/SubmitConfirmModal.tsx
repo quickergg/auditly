@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { Button } from "@/components/ui/Button";
 
 interface Props {
@@ -19,8 +19,8 @@ export function SubmitConfirmModal({ open, blankCount, totalItems, onConfirm, on
       <div role="dialog" aria-modal="true" aria-labelledby="submit-modal-title" className="w-full max-w-sm bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
         <div className="px-6 py-5">
           <div className="flex items-start gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-indigo-50">
-              <svg className="w-5 h-5 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50">
+              <svg className="w-5 h-5 text-brand-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
                   d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>

@@ -118,7 +118,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
           className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
         >
           <div className="flex items-start justify-between mb-5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 group-hover:bg-indigo-100 transition-colors">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 group-hover:bg-brand-100 transition-colors">
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
@@ -133,7 +133,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
               </Badge>
             )}
           </div>
-          <p className="font-semibold text-slate-900 group-hover:text-indigo-700 transition-colors">Edit Questions</p>
+          <p className="font-semibold text-slate-900 group-hover:text-brand-700 transition-colors">Edit Questions</p>
           <p className="text-sm text-slate-400 mt-1">
             {exam.status === "DRAFT"
               ? `${questionCount}/${exam.totalItems} entered`
@@ -208,11 +208,11 @@ export default async function ExamPage({ params }: { params: { examId: string } 
         </div>
       )}
       {exam.status === "DRAFT" && questionCount === exam.totalItems && questionCount > 0 && (
-        <div className="flex items-start gap-3 rounded-xl bg-indigo-50 border border-indigo-200 px-5 py-4">
-          <svg className="w-4 h-4 text-indigo-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="flex items-start gap-3 rounded-xl bg-brand-50 border border-brand-200 px-5 py-4">
+          <svg className="w-4 h-4 text-brand-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <p className="text-sm text-indigo-800">
+          <p className="text-sm text-brand-800">
             Questions complete. Use the <strong>Publish</strong> button above to open this exam for answer encoding.
           </p>
         </div>

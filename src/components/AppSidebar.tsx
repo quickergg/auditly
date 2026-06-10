@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
@@ -48,7 +48,7 @@ export function AppSidebar() {
       {/* Logo mark */}
       <Link
         href="/faculty"
-        className="flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-600 text-white font-bold text-lg mb-6 flex-shrink-0 hover:bg-indigo-700 transition-colors"
+        className="flex items-center justify-center w-9 h-9 rounded-xl bg-brand-600 text-white font-bold text-lg mb-6 flex-shrink-0 hover:bg-brand-700 transition-colors"
       >
         A
       </Link>
@@ -63,7 +63,7 @@ export function AppSidebar() {
             className={clsx(
               "flex items-center justify-center w-10 h-10 rounded-xl transition-colors",
               isActive(item.href)
-                ? "bg-indigo-50 text-indigo-600"
+                ? "bg-brand-50 text-brand-600"
                 : "text-slate-400 hover:bg-slate-50 hover:text-slate-700"
             )}
           >

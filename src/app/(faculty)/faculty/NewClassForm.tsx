@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
@@ -57,7 +57,7 @@ export function NewClassForm({
           id="year"
           value={yearId}
           onChange={(e) => setYearId(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-400 transition-colors hover:border-slate-300"
+          className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-400 transition-colors hover:border-slate-300"
         >
           {years.map((y) => <option key={y.id} value={y.id}>{y.label}</option>)}
         </select>

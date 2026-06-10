@@ -160,10 +160,10 @@ export function RosterTable({
 
       {/* OMR upload complete — show Review Results button */}
       {completedUploadId && !showReviewTable && (
-        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-indigo-50 border border-indigo-200 rounded-lg text-sm">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-brand-50 border border-brand-200 rounded-lg text-sm">
           <div className="flex items-center gap-2">
-            <span className="text-indigo-600">✓</span>
-            <span className="text-indigo-900 font-medium">Scan upload complete</span>
+            <span className="text-brand-600">✓</span>
+            <span className="text-brand-900 font-medium">Scan upload complete</span>
           </div>
           <div className="flex items-center gap-2">
             <Button
@@ -175,7 +175,7 @@ export function RosterTable({
             </Button>
             <button
               onClick={() => setCompletedUploadId(null)}
-              className="text-indigo-400 hover:text-indigo-600 transition-colors"
+              className="text-brand-400 hover:text-brand-600 transition-colors"
               aria-label="Dismiss"
             >
               ×

@@ -229,7 +229,7 @@ export function OmrFixPanel({
                     disabled={assigning || isCurrent}
                     className={`w-full flex items-center gap-2 px-3 py-2 text-sm text-left transition-colors ${
                       isCurrent
-                        ? "bg-indigo-50 cursor-default"
+                        ? "bg-brand-50 cursor-default"
                         : "hover:bg-slate-50"
                     }`}
                   >
@@ -240,7 +240,7 @@ export function OmrFixPanel({
                       {s.lastName}, {s.firstName}
                     </span>
                     {isCurrent && (
-                      <span className="text-xs text-indigo-600 shrink-0">
+                      <span className="text-xs text-brand-600 shrink-0">
                         ✓ assigned
                       </span>
                     )}
@@ -284,10 +284,11 @@ export function OmrFixPanel({
               </div>
             </div>
 
-            {/* 3 columns of 25 questions */}
+            {/* 3 columns of 25 questions — col1: 1-25, col2: 26-50, col3: 51-75 */}
             <div className="grid grid-cols-3 gap-x-3 gap-y-0.5">
-              {Array.from({ length: 75 }, (_, i) => {
-                const qNum = i + 1;
+              {Array.from({ length: 25 }, (_, row) =>
+                [row + 1, row + 26, row + 51]
+              ).flat().map((qNum) => {
                 const key = String(qNum);
                 const current = pendingAnswers[key] ?? null;
                 const issue = issuesByQ.get(qNum);
@@ -322,7 +323,7 @@ export function OmrFixPanel({
                         }
                         className={`w-5 h-5 rounded text-xs font-semibold transition-colors ${
                           current === c
-                            ? "bg-indigo-600 text-white"
+                            ? "bg-brand-600 text-white"
                             : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                         }`}
                         aria-label={`Q${qNum} answer ${c}`}

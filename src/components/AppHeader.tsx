@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useRouter } from "next/navigation";
 
 interface Props {
@@ -19,7 +19,7 @@ export function AppHeader({ name, role, showLogo = false }: Props) {
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-100 bg-white/95 backdrop-blur-sm px-6">
       {showLogo && (
         <div className="flex items-center gap-2">
-          <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold text-sm">A</span>
+          <span className="flex items-center justify-center w-7 h-7 rounded-lg bg-brand-600 text-white font-bold text-sm">A</span>
           <span className="font-semibold text-slate-900 tracking-tight">AUDITLY</span>
         </div>
       )}
