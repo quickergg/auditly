@@ -327,7 +327,7 @@ export function InlineAnswerPanel({
                                     pick(idx, r.chosen === c ? null : c);
                                     if (idx < rows.length - 1) setActive(idx + 1);
                                   }}
-                                  className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
+                                  className={`w-6 h-6 rounded-full text-xs font-bold transition-colors shrink-0 ${
                                     r.chosen === c
                                       ? "bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900"
                                       : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-700 dark:hover:text-zinc-200"
