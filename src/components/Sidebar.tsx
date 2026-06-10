@@ -178,21 +178,22 @@ export function Sidebar({
         )}
       >
         {collapsed ? (
-          /* ── Collapsed: logo is the expand target ── */
+          /* ── Collapsed: logo crossfades into expand icon on hover ── */
           <div
-            className="relative group hidden md:flex items-center justify-center cursor-pointer"
+            className="relative group hidden md:flex items-center justify-center cursor-pointer w-8 h-8"
             onClick={onToggleCollapse}
             role="button"
             tabIndex={0}
             aria-label="Expand sidebar"
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleCollapse?.(); } }}
           >
-            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center select-none">
+            {/* Logo — fades out on hover */}
+            <div className="absolute inset-0 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center select-none transition-opacity duration-[150ms] ease-out group-hover:opacity-0">
               A
             </div>
-            {/* Expand icon overlay — fade in on hover, no layout shift */}
+            {/* Expand icon — fades in on hover, exact same footprint */}
             <div
-              className="absolute -top-1 -right-3 flex items-center justify-center w-5 h-5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
+              className="absolute inset-0 flex items-center justify-center text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity duration-[150ms] ease-out"
               aria-hidden="true"
             >
               <IconSidebarExpand />
