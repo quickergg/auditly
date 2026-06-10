@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { NavGroupConfig } from "@/lib/nav-config";
+import { ThemeToggle } from "./ThemeToggle";
 
 // ── SVG Icons ────────────────────────────────────────────────
 
@@ -119,7 +120,7 @@ export function Sidebar({
   return (
     <aside
       className={clsx(
-        "flex flex-col bg-white border-r border-slate-100 shadow-sidebar h-full",
+        "flex flex-col bg-white dark:bg-slate-950 border-r border-slate-100 dark:border-slate-800 shadow-sidebar h-full",
         "transition-[width] duration-[--duration-base]",
         collapsed ? "w-[72px]" : "w-[240px]"
       )}
@@ -127,7 +128,7 @@ export function Sidebar({
       {/* Brand block */}
       <div
         className={clsx(
-          "flex items-center gap-3 border-b border-slate-100",
+          "flex items-center gap-3 border-b border-slate-100 dark:border-slate-800",
           collapsed ? "px-[18px] py-5 justify-center" : "px-4 py-5"
         )}
       >
@@ -136,8 +137,8 @@ export function Sidebar({
         </div>
         {!collapsed && (
           <div className="min-w-0">
-            <div className="font-semibold text-navy-600 tracking-tight text-sm leading-tight">AUDITLY</div>
-            <div className="text-xs text-slate-400 leading-tight">Academic Audit Platform</div>
+            <div className="font-semibold text-navy-600 dark:text-navy-300 tracking-tight text-sm leading-tight">AUDITLY</div>
+            <div className="text-xs text-slate-400 dark:text-slate-500 leading-tight">Academic Audit Platform</div>
           </div>
         )}
       </div>
@@ -156,7 +157,7 @@ export function Sidebar({
         {navGroups.map((group) => (
           <div key={group.label}>
             {!collapsed ? (
-              <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 px-4 pt-4 pb-1 select-none">
+              <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-600 px-4 pt-4 pb-1 select-none">
                 {group.label}
               </div>
             ) : (
@@ -178,8 +179,8 @@ export function Sidebar({
                         ? "justify-center w-10 mx-auto px-0"
                         : "px-4",
                       active
-                        ? "bg-brand-100 text-brand-700 font-semibold"
-                        : "text-slate-500 font-medium hover:bg-slate-50 hover:text-slate-800 hover:translate-x-[1px]"
+                        ? "bg-brand-100 text-brand-700 font-semibold dark:bg-brand-900/40 dark:text-brand-300"
+                        : "text-slate-500 dark:text-slate-400 font-medium hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-800 dark:hover:text-slate-200 hover:translate-x-[1px]"
                     )}
                     style={active ? { boxShadow: "inset 3px 0 0 #800000" } : undefined}
                     aria-current={active ? "page" : undefined}
@@ -219,7 +220,7 @@ export function Sidebar({
       </nav>
 
       {/* Bottom user block */}
-      <div className="border-t border-slate-100 p-3 space-y-0.5">
+      <div className="border-t border-slate-100 dark:border-slate-800 p-3 space-y-0.5">
         {!collapsed ? (
           <>
             <div className="flex items-center gap-2.5 px-2 py-2">
@@ -227,19 +228,22 @@ export function Sidebar({
                 {initials}
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-medium text-slate-800 truncate">{userName}</div>
-                <div className="text-xs text-slate-400 truncate">{userEmail}</div>
+                <div className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{userName}</div>
+                <div className="text-xs text-slate-400 dark:text-slate-500 truncate">{userEmail}</div>
               </div>
             </div>
             <Link
               href="/account/profile"
-              className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 hover:text-slate-800 hover:bg-slate-50 rounded-lg transition-colors w-full"
+              className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60 rounded-lg transition-colors w-full"
             >
               Account &amp; Profile
             </Link>
+            <div className="flex items-center gap-1 px-1">
+              <ThemeToggle className="text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-600" />
+            </div>
             <button
               onClick={logout}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors w-full"
+              className="flex items-center gap-2 px-3 py-2 text-sm text-slate-500 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg transition-colors w-full"
             >
               <IconLogout />
               Sign out
@@ -250,10 +254,11 @@ export function Sidebar({
             <div className="w-8 h-8 rounded-full bg-navy-600 text-white text-xs font-semibold flex items-center justify-center select-none">
               {initials}
             </div>
+            <ThemeToggle className="text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/60" />
             <button
               onClick={logout}
               title="Sign out"
-              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 transition-colors"
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 dark:text-slate-500 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
             >
               <IconLogout />
             </button>

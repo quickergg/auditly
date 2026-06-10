@@ -106,7 +106,7 @@ export function StatCard({
   }
 
   return (
-    <div className={clsx("rounded-xl bg-white shadow-card border border-slate-100 p-5", className)}>
+    <div className={clsx("rounded-xl bg-white dark:bg-slate-900 shadow-card border border-slate-100 dark:border-slate-800 p-5", className)}>
       <div className="flex items-start justify-between mb-3">
         <div className={clsx("w-10 h-10 rounded-xl flex items-center justify-center", iconColorMap[iconColor])}>
           {icon}
