@@ -247,7 +247,7 @@ export function Sidebar({
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-2" aria-label="Main navigation">
+      <nav className={clsx("flex-1 py-2", collapsed ? "overflow-hidden" : "overflow-y-auto")} aria-label="Main navigation">
         {navGroups.map((group) => (
           <div key={group.label}>
             {!collapsed ? (
