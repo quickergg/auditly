@@ -270,38 +270,27 @@ export function InlineAnswerPanel({
                               {r.number}
                             </span>
 
-                            {submitted ? (
-                              /* Read-only: show chosen letter or dash */
-                              <span className={`w-5 text-center font-bold text-[11px] shrink-0 ${
-                                r.chosen
-                                  ? "text-slate-800 dark:text-zinc-100"
-                                  : "text-slate-300 dark:text-zinc-600"
-                              }`}>
-                                {r.chosen ?? "—"}
-                              </span>
-                            ) : (
-                              /* Encoding: compact A–E bubble buttons */
-                              CHOICES.map((c) => (
-                                <button
-                                  key={c}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    pick(idx, r.chosen === c ? null : c);
-                                    if (idx < rows.length - 1) setActive(idx + 1);
-                                  }}
-                                  className={`w-4 h-4 rounded-full text-[9px] font-bold transition-colors shrink-0 ${
-                                    r.chosen === c
-                                      ? "bg-slate-800 dark:bg-zinc-200 text-white dark:text-zinc-900"
-                                      : "text-slate-400 dark:text-zinc-500 hover:bg-slate-200 dark:hover:bg-zinc-600 hover:text-slate-700 dark:hover:text-zinc-200"
-                                  }`}
-                                  aria-label={`Q${r.number} ${c}`}
-                                  aria-pressed={r.chosen === c}
-                                >
-                                  {c}
-                                </button>
-                              ))
-                            )}
+                            {CHOICES.map((c) => (
+                              <button
+                                key={c}
+                                type="button"
+                                disabled={submitted}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  pick(idx, r.chosen === c ? null : c);
+                                  if (idx < rows.length - 1) setActive(idx + 1);
+                                }}
+                                className={`w-4 h-4 rounded-full text-[9px] font-bold transition-colors shrink-0 ${
+                                  r.chosen === c
+                                    ? "bg-slate-800 dark:bg-zinc-200 text-white dark:text-zinc-900"
+                                    : "text-slate-400 dark:text-zinc-500 hover:bg-slate-200 dark:hover:bg-zinc-600 hover:text-slate-700 dark:hover:text-zinc-200"
+                                } disabled:cursor-default disabled:opacity-60`}
+                                aria-label={`Q${r.number} ${c}`}
+                                aria-pressed={r.chosen === c}
+                              >
+                                {c}
+                              </button>
+                            ))}
                           </div>
                         );
                       })}
