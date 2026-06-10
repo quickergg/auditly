@@ -285,33 +285,33 @@ export function InlineAnswerPanel({
           ].filter((c) => c.start < rows.length);
 
           return (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2">
               {columns.map(({ start, end }) => {
                 const first = rows[start]?.number ?? start + 1;
                 const last  = rows[end - 1]?.number ?? end;
                 return (
                   <div key={start}>
-                    <p className="text-xs font-semibold text-slate-500 dark:text-zinc-400 text-center mb-2">
+                    <p className="text-[10px] font-semibold text-slate-400 dark:text-zinc-500 text-center mb-1 uppercase tracking-wide">
                       Q {first}–{last}
                     </p>
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       {rows.slice(start, end).map((r, colIdx) => {
                         const idx = start + colIdx;
                         return (
                           <div
                             key={r.questionId}
                             onClick={() => setActive(idx)}
-                            className={`flex items-center gap-1 rounded border px-2 py-1.5 cursor-pointer select-none transition-colors ${
+                            className={`flex items-center gap-0.5 rounded px-1.5 py-0.5 cursor-pointer select-none transition-colors border ${
                               active === idx
-                                ? "border-blue-400 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 shadow-sm"
+                                ? "border-blue-400 bg-blue-50 dark:bg-blue-900/25 dark:border-blue-600"
                                 : r.chosen !== null
-                                ? "border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-700/60"
+                                ? "border-slate-200 bg-white dark:border-zinc-600 dark:bg-zinc-700/50"
                                 : submitted && !hasCorrections
-                                ? "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800"
-                                : "border-amber-200 bg-amber-50/40 dark:border-amber-700/50 dark:bg-zinc-800"
+                                ? "border-transparent bg-transparent"
+                                : "border-amber-200/70 bg-amber-50/20 dark:border-amber-800/40 dark:bg-transparent"
                             }`}
                           >
-                            <span className="w-5 text-slate-400 dark:text-zinc-500 text-[10px] font-semibold shrink-0 text-right pr-0.5">
+                            <span className="w-5 text-slate-300 dark:text-zinc-600 text-[10px] font-semibold shrink-0 text-right">
                               {r.number}
                             </span>
 
@@ -327,7 +327,7 @@ export function InlineAnswerPanel({
                                 className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
                                   r.chosen === c
                                     ? "bg-slate-800 dark:bg-zinc-200 text-white dark:text-zinc-900"
-                                    : "text-slate-400 dark:text-zinc-500 hover:bg-slate-200 dark:hover:bg-zinc-600 hover:text-slate-700 dark:hover:text-zinc-200"
+                                    : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-600 dark:hover:text-zinc-300"
                                 }`}
                                 aria-label={`Q${r.number} ${c}`}
                                 aria-pressed={r.chosen === c}
