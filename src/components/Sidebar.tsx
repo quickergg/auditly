@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { NavGroupConfig } from "@/lib/nav-config";
-import { ThemeToggle, ThemeSwitchRow } from "./ThemeToggle";
+import { ThemeSwitchRow } from "./ThemeToggle";
 
 // ── SVG Icons ────────────────────────────────────────────────
 
@@ -87,6 +87,7 @@ interface SidebarProps {
   role: string;
   unreadCount: number;
   collapsed: boolean;
+  onToggleCollapse?: () => void;
 }
 
 export function Sidebar({
@@ -96,6 +97,7 @@ export function Sidebar({
   role,
   unreadCount,
   collapsed,
+  onToggleCollapse,
 }: SidebarProps) {
   const pathname = usePathname();
   const router   = useRouter();
@@ -151,18 +153,48 @@ export function Sidebar({
       {/* Brand block */}
       <div
         className={clsx(
-          "flex items-center gap-3 border-b border-slate-100 dark:border-slate-800",
-          collapsed ? "px-[18px] py-5 justify-center" : "px-4 py-5"
+          "flex items-center border-b border-slate-100 dark:border-slate-800",
+          collapsed ? "px-[18px] py-5 justify-center" : "px-4 py-5 gap-3"
         )}
       >
         <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0 select-none">
           A
         </div>
         {!collapsed && (
-          <div className="min-w-0">
-            <div className="font-semibold text-navy-600 dark:text-navy-300 tracking-tight text-sm leading-tight">AUDITLY</div>
-            <div className="text-xs text-slate-400 dark:text-slate-500 leading-tight">Academic Audit Platform</div>
-          </div>
+          <>
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold text-navy-600 dark:text-navy-300 tracking-tight text-sm leading-tight">AUDITLY</div>
+              <div className="text-xs text-slate-400 dark:text-slate-500 leading-tight">Academic Audit Platform</div>
+            </div>
+            {onToggleCollapse && (
+              <button
+                onClick={onToggleCollapse}
+                title="Collapse sidebar"
+                className="hidden md:flex w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                aria-label="Collapse sidebar"
+              >
+                {/* Double-chevron left */}
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <polyline points="11 17 6 12 11 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  <polyline points="18 17 13 12 18 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            )}
+          </>
+        )}
+        {collapsed && onToggleCollapse && (
+          <button
+            onClick={onToggleCollapse}
+            title="Expand sidebar"
+            className="hidden md:flex w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            aria-label="Expand sidebar"
+          >
+            {/* Double-chevron right */}
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <polyline points="13 17 18 12 13 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+              <polyline points="6 17 11 12 6 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
         )}
       </div>
 
@@ -276,6 +308,10 @@ export function Sidebar({
                     Change Password
                   </Link>
                 </div>
+                {/* Theme row inside dropdown */}
+                <div className="border-t border-slate-100 dark:border-slate-800 py-1">
+                  <ThemeSwitchRow />
+                </div>
                 <div className="border-t border-slate-100 dark:border-slate-800 py-1">
                   <button
                     onClick={() => { setDropdownOpen(false); logout(); }}
@@ -311,8 +347,6 @@ export function Sidebar({
               </svg>
             </button>
 
-            {/* Labeled dark mode switch */}
-            <ThemeSwitchRow />
           </div>
         ) : (
           /* Collapsed: icon-only stack */
@@ -326,7 +360,6 @@ export function Sidebar({
             >
               {initials}
             </button>
-            <ThemeToggle className="text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/60" />
           </div>
         )}
       </div>

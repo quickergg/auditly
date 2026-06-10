@@ -32,7 +32,10 @@ export function AppShell({
   const pathname           = usePathname();
   const [drawerOpen, setDrawerOpen]   = useState(false);
   const [collapsed, setCollapsed]     = useState(false);
+  const [userOverride, setUserOverride] = useState<boolean | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+
+  const COLLAPSED_KEY = "auditly-sidebar-collapsed";
 
   // Focus trap for mobile drawer
   useFocusTrap(drawerRef, drawerOpen);
@@ -45,18 +48,31 @@ export function AppShell({
     setDrawerOpen(false);
   }, [pathname]);
 
-  // Collapse to icon-mode on tablet
+  // Read user's manual preference from localStorage
+  useEffect(() => {
+    const stored = localStorage.getItem(COLLAPSED_KEY);
+    if (stored !== null) {
+      setUserOverride(stored === "true");
+    }
+  }, []);
+
+  // Auto-collapse at tablet width; respect user override at desktop
   useEffect(() => {
     function handleResize() {
       const w = window.innerWidth;
-      if (w >= 1024)      setCollapsed(false);  // desktop: full
-      else if (w >= 768)  setCollapsed(true);   // tablet: icons only
-      // mobile: drawer, no collapse state needed
+      if (w >= 1024) {
+        // Desktop: respect user override if set, otherwise default to expanded
+        setCollapsed(userOverride !== null ? userOverride : false);
+      } else if (w >= 768) {
+        // Tablet: always icon-only
+        setCollapsed(true);
+      }
+      // mobile: handled by drawer
     }
     handleResize();
     window.addEventListener("resize", handleResize);
     return () => window.removeEventListener("resize", handleResize);
-  }, []);
+  }, [userOverride]);
 
   // Close drawer on Escape
   useEffect(() => {
@@ -72,7 +88,14 @@ export function AppShell({
     : "faculty";
   const navGroups = getNavForRole(navRole);
 
-  const sidebarProps = { navGroups, userName, userEmail, role, unreadCount, collapsed };
+  function toggleCollapsed() {
+    const next = !collapsed;
+    setCollapsed(next);
+    setUserOverride(next);
+    localStorage.setItem(COLLAPSED_KEY, String(next));
+  }
+
+  const sidebarProps = { navGroups, userName, userEmail, role, unreadCount, collapsed, onToggleCollapse: toggleCollapsed };
 
   return (
     <div className="min-h-screen bg-[--color-surface]">
