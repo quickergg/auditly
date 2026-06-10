@@ -69,6 +69,26 @@ function IconLogout() {
   );
 }
 
+function IconSidebarCollapse() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="3" width="16" height="14" rx="2" />
+      <line x1="7" y1="3" x2="7" y2="17" />
+      <polyline points="11 7.5 8.5 10 11 12.5" />
+    </svg>
+  );
+}
+
+function IconSidebarExpand() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="2" y="3" width="16" height="14" rx="2" />
+      <line x1="7" y1="3" x2="7" y2="17" />
+      <polyline points="9 7.5 11.5 10 9 12.5" />
+    </svg>
+  );
+}
+
 const ICON_MAP: Record<string, React.ReactNode> = {
   dashboard: <IconDashboard />,
   classes: <IconClasses />,
@@ -157,11 +177,33 @@ export function Sidebar({
           collapsed ? "px-[18px] py-5 justify-center" : "px-4 py-5 gap-3"
         )}
       >
-        <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0 select-none">
-          A
-        </div>
-        {!collapsed && (
+        {collapsed ? (
+          /* ── Collapsed: logo is the expand target ── */
+          <div
+            className="relative group hidden md:flex items-center justify-center cursor-pointer"
+            onClick={onToggleCollapse}
+            role="button"
+            tabIndex={0}
+            aria-label="Expand sidebar"
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleCollapse?.(); } }}
+          >
+            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center select-none">
+              A
+            </div>
+            {/* Expand icon overlay — fade in on hover, no layout shift */}
+            <div
+              className="absolute -top-1 -right-3 flex items-center justify-center w-5 h-5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none"
+              aria-hidden="true"
+            >
+              <IconSidebarExpand />
+            </div>
+          </div>
+        ) : (
+          /* ── Expanded: logo + text + collapse button ── */
           <>
+            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0 select-none">
+              A
+            </div>
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-navy-600 dark:text-navy-300 tracking-tight text-sm leading-tight">AUDITLY</div>
               <div className="text-xs text-slate-400 dark:text-slate-500 leading-tight">Academic Audit Platform</div>
@@ -173,28 +215,10 @@ export function Sidebar({
                 className="hidden md:flex w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
                 aria-label="Collapse sidebar"
               >
-                {/* Double-chevron left */}
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <polyline points="11 17 6 12 11 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                  <polyline points="18 17 13 12 18 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
+                <IconSidebarCollapse />
               </button>
             )}
           </>
-        )}
-        {collapsed && onToggleCollapse && (
-          <button
-            onClick={onToggleCollapse}
-            title="Expand sidebar"
-            className="hidden md:flex w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            aria-label="Expand sidebar"
-          >
-            {/* Double-chevron right */}
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <polyline points="13 17 18 12 13 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-              <polyline points="6 17 11 12 6 7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-            </svg>
-          </button>
         )}
       </div>
 
