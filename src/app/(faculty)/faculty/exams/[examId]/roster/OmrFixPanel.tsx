@@ -149,11 +149,11 @@ export function OmrFixPanel({
       </div>
 
       {/* Right: edit panel */}
-      <div className="w-3/5 bg-white flex flex-col border-l border-slate-200">
+      <div className="w-3/5 bg-white dark:bg-zinc-900 flex flex-col border-l border-slate-200 dark:border-zinc-700">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-4 shrink-0">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-zinc-700 flex items-start justify-between gap-4 shrink-0">
           <div>
-            <h3 className="text-sm font-semibold text-slate-900">Fix Sheet</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Fix Sheet</h3>
             <p className="text-xs text-slate-500 mt-0.5">
               Detected:{" "}
               <span className="font-mono">
@@ -236,7 +236,7 @@ export function OmrFixPanel({
                     <span className="font-mono text-xs text-slate-400 shrink-0 w-24">
                       {s.studentNumber}
                     </span>
-                    <span className="font-medium text-slate-900 truncate flex-1">
+                    <span className="font-medium text-slate-900 dark:text-zinc-100 truncate flex-1">
                       {s.lastName}, {s.firstName}
                     </span>
                     {isCurrent && (

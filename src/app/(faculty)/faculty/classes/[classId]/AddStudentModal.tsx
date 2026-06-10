@@ -48,13 +48,13 @@ export function AddStudentModal({ classId }: { classId: string }) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[1px] px-4"
           onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
         >
-          <div className="w-full max-w-xl bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Add Student</h2>
+          <div className="w-full max-w-xl bg-white dark:bg-zinc-800 rounded-2xl shadow-card-hover ring-1 ring-black/5 dark:ring-zinc-700 animate-in">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-zinc-700">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Add Student</h2>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
                 aria-label="Close"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -71,7 +71,7 @@ export function AddStudentModal({ classId }: { classId: string }) {
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Student added</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Student added</p>
                     <p className="text-xs text-slate-500 mt-0.5">{successName}</p>
                   </div>
                 </div>

@@ -216,11 +216,11 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
   ).length ?? 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-white">
+    <div className="fixed inset-0 z-50 flex flex-col bg-white dark:bg-zinc-900">
       {/* ── Header ── */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white shrink-0">
+      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shrink-0">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
             Review Scan Results
           </h2>
           {sheets && (
@@ -285,7 +285,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
         {sheets && (
           <div className="mx-6 my-4 rounded-lg border border-slate-200 overflow-hidden">
             {/* Table header */}
-            <div className="grid grid-cols-[2rem_2fr_2fr_7rem_6rem_6rem_7rem] gap-3 px-4 py-2 bg-slate-50 text-xs font-medium text-slate-500 uppercase tracking-wide border-b border-slate-200">
+            <div className="grid grid-cols-[2rem_2fr_2fr_7rem_6rem_6rem_7rem] gap-3 px-4 py-2 bg-slate-50 dark:bg-zinc-800 text-xs font-medium text-slate-500 dark:text-zinc-400 uppercase tracking-wide border-b border-slate-200 dark:border-zinc-700">
               <input
                 type="checkbox"
                 checked={
@@ -334,14 +334,14 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
 
                     {/* Detected info */}
                     <div className="min-w-0">
-                      <div className="font-medium text-slate-900 truncate">
+                      <div className="font-medium text-slate-900 dark:text-zinc-100 truncate">
                         {sheet.detectedName ?? (
-                          <span className="text-slate-400 italic">
+                          <span className="text-slate-400 dark:text-zinc-500 italic">
                             Not detected
                           </span>
                         )}
                       </div>
-                      <div className="text-xs font-mono text-slate-500">
+                      <div className="text-xs font-mono text-slate-500 dark:text-zinc-400">
                         {sheet.detectedStudentNo ?? "—"}
                       </div>
                     </div>
@@ -350,7 +350,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
                     <div className="min-w-0">
                       {sheet.matchedStudentName ? (
                         <div>
-                          <div className="font-medium text-slate-900 truncate">
+                          <div className="font-medium text-slate-900 dark:text-zinc-100 truncate">
                             {sheet.matchedStudentName}
                           </div>
                           <div className="text-xs font-mono text-slate-500">

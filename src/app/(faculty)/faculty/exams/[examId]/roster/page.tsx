@@ -82,7 +82,7 @@ export default async function RosterPage({ params }: { params: { examId: string 
           </p>
         </div>
         <div className="text-right text-sm text-slate-500">
-          <div className="font-semibold text-slate-900 text-lg">{submittedCount}/{exam.class.enrollments.length}</div>
+          <div className="font-semibold text-slate-900 dark:text-zinc-100 text-lg">{submittedCount}/{exam.class.enrollments.length}</div>
           <div>scored</div>
         </div>
       </div>

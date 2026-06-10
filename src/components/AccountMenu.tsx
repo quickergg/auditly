@@ -34,7 +34,7 @@ export function AccountMenu({ name, role }: Props) {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 hover:bg-slate-100 transition-colors"
+        className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
         aria-label="Account menu"
         aria-expanded={open}
       >
@@ -54,11 +54,11 @@ export function AccountMenu({ name, role }: Props) {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-dropdown border border-slate-100 z-50 overflow-hidden">
+        <div className="absolute right-0 mt-2 w-52 bg-white dark:bg-zinc-800 rounded-xl shadow-dropdown border border-slate-100 dark:border-zinc-700 z-50 overflow-hidden">
           {/* Identity header */}
-          <div className="px-4 py-3 border-b border-slate-100">
-            <p className="text-sm font-semibold text-slate-900 truncate">{name}</p>
-            <p className="text-xs text-slate-400 mt-0.5">{role}</p>
+          <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-700">
+            <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate">{name}</p>
+            <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">{role}</p>
           </div>
 
           {/* Navigation items */}
@@ -66,9 +66,9 @@ export function AccountMenu({ name, role }: Props) {
             <Link
               href="/profile"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+              className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors"
             >
-              <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
                   d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
@@ -77,9 +77,9 @@ export function AccountMenu({ name, role }: Props) {
             <Link
               href="/change-password"
               onClick={() => setOpen(false)}
-              className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
+              className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 transition-colors"
             >
-              <svg className="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
                   d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
               </svg>
@@ -88,7 +88,7 @@ export function AccountMenu({ name, role }: Props) {
           </div>
 
           {/* Sign out */}
-          <div className="border-t border-slate-100 py-1">
+          <div className="border-t border-slate-100 dark:border-zinc-700 py-1">
             <form action="/api/auth/logout" method="POST">
               <button
                 type="submit"

@@ -276,12 +276,12 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
         role="dialog"
         aria-modal="true"
         aria-labelledby="omr-modal-title"
-        className="w-full max-w-lg bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in flex flex-col max-h-[90vh]"
+        className="w-full max-w-lg bg-white dark:bg-zinc-800 rounded-2xl shadow-card-hover ring-1 ring-black/5 dark:ring-zinc-700 animate-in flex flex-col max-h-[90vh]"
       >
         {/* ── Header ── */}
-        <div className="px-6 py-5 border-b border-slate-100 flex items-start justify-between gap-4">
+        <div className="px-6 py-5 border-b border-slate-100 dark:border-zinc-700 flex items-start justify-between gap-4">
           <div>
-            <h2 id="omr-modal-title" className="text-sm font-semibold text-slate-900">
+            <h2 id="omr-modal-title" className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
               Scan Upload
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -380,9 +380,9 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
                     {files.map((f, i) => (
                       <li
                         key={f.name + f.size}
-                        className="flex items-center justify-between text-xs bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-200"
+                        className="flex items-center justify-between text-xs bg-slate-50 dark:bg-zinc-700 rounded-lg px-3 py-1.5 border border-slate-200 dark:border-zinc-600"
                       >
-                        <span className="truncate text-slate-700 flex-1">{f.name}</span>
+                        <span className="truncate text-slate-700 dark:text-zinc-300 flex-1">{f.name}</span>
                         <span className="text-slate-400 ml-2 shrink-0">
                           {(f.size / 1024).toFixed(0)} KB
                         </span>

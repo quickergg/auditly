@@ -103,7 +103,7 @@ export default async function ExamDetailPage({ params }: { params: { attemptId: 
             : ""}
         </p>
         <div className="flex items-center gap-4 mt-4">
-          <span className="text-5xl font-bold tabular-nums text-slate-900">{attempt.percent?.toFixed(1)}%</span>
+          <span className="text-5xl font-bold tabular-nums text-slate-900 dark:text-zinc-100">{attempt.percent?.toFixed(1)}%</span>
           <Badge variant={attempt.passed ? "gold" : "danger"} dot>
             {attempt.passed ? "PASSED" : "FAILED"}
           </Badge>
@@ -120,7 +120,7 @@ export default async function ExamDetailPage({ params }: { params: { attemptId: 
           <p className="text-2xl font-bold text-red-500 tabular-nums">{incorrect}</p>
           <p className="text-xs text-red-600 font-medium mt-0.5">Incorrect</p>
         </div>
-        <div className="bg-slate-50 rounded-xl p-4 text-center">
+        <div className="bg-slate-50 dark:bg-zinc-800 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-slate-400 tabular-nums">{blank}</p>
           <p className="text-xs text-slate-500 font-medium mt-0.5">Blank</p>
         </div>
@@ -158,7 +158,7 @@ export default async function ExamDetailPage({ params }: { params: { attemptId: 
                   {strengths.map((t, i) => (
                     <div key={t.topic}>
                       <div className="flex justify-between text-sm mb-1.5">
-                        <span className="font-medium text-slate-700 truncate pr-2">{t.topic}</span>
+                        <span className="font-medium text-slate-700 dark:text-zinc-300 truncate pr-2">{t.topic}</span>
                         <span className="text-emerald-600 font-semibold tabular-nums shrink-0">{t.percent}%</span>
                       </div>
                       <AnimatedBar percent={t.percent} colorClass="bg-emerald-500" height="h-2" delay={i * 80} />
@@ -186,7 +186,7 @@ export default async function ExamDetailPage({ params }: { params: { attemptId: 
                   {improvements.map((t, i) => (
                     <div key={t.topic}>
                       <div className="flex justify-between text-sm mb-1.5">
-                        <span className="font-medium text-slate-700 truncate pr-2">{t.topic}</span>
+                        <span className="font-medium text-slate-700 dark:text-zinc-300 truncate pr-2">{t.topic}</span>
                         <span className={`font-semibold tabular-nums shrink-0 ${t.percent < 50 ? "text-red-500" : "text-amber-600"}`}>{t.percent}%</span>
                       </div>
                       <AnimatedBar
@@ -225,7 +225,7 @@ export default async function ExamDetailPage({ params }: { params: { attemptId: 
               </div>
               <div className="flex items-center gap-2 pt-1">
                 <span className="caption-text">Passing mark:</span>
-                <span className="text-xs font-semibold text-slate-700">{attempt.exam.passingPercent ?? 75}%</span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300">{attempt.exam.passingPercent ?? 75}%</span>
               </div>
             </div>
           </CardBody>

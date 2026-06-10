@@ -49,18 +49,18 @@ export function NewClassModal({ years }: { years: Year[] }) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4"
         >
           {/* Dialog panel */}
-          <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-card-hover ring-1 ring-black/5 animate-in">
+          <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-zinc-800 shadow-card-hover ring-1 ring-black/5 dark:ring-zinc-700 animate-in">
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+            <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100 dark:border-zinc-700">
               <div>
-                <h2 className="text-base font-semibold text-slate-900">Create a new class</h2>
-                <p className="text-sm text-slate-400 mt-0.5">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-zinc-100">Create a new class</h2>
+                <p className="text-sm text-slate-400 dark:text-zinc-500 mt-0.5">
                   Add a class to manage students and exams.
                 </p>
               </div>
               <button
                 onClick={() => setOpen(false)}
-                className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
                 aria-label="Close"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

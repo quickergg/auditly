@@ -25,13 +25,13 @@ const iconColorMap: Record<IconColor, string> = {
   navy:    "bg-navy-100 text-navy-600 dark:bg-zinc-700 dark:text-zinc-200",
   success: "bg-emerald-50 text-emerald-600",
   warning: "bg-amber-50 text-amber-600",
-  neutral: "bg-slate-100 text-slate-500",
+  neutral: "bg-slate-100 text-slate-500 dark:bg-zinc-700 dark:text-zinc-400",
 };
 
 const trendMap: Record<TrendDirection, string> = {
   up:      "bg-emerald-50 text-emerald-700",
   down:    "bg-red-50 text-red-600",
-  neutral: "bg-slate-100 text-slate-500",
+  neutral: "bg-slate-100 text-slate-500 dark:bg-zinc-700 dark:text-zinc-400",
 };
 
 const trendPrefix: Record<TrendDirection, string> = {

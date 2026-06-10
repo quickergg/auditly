@@ -52,7 +52,7 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
         </div>
         {attempt.status === "SUBMITTED" && (
           <div className="flex items-center gap-3">
-            <span className="metric-hero tabular-nums text-slate-900">{attempt.percent?.toFixed(1)}%</span>
+            <span className="metric-hero tabular-nums text-slate-900 dark:text-zinc-100">{attempt.percent?.toFixed(1)}%</span>
             <Badge variant={attempt.passed ? "gold" : "danger"} dot>
               {attempt.passed ? "PASSED" : "FAILED"}
             </Badge>

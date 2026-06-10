@@ -21,7 +21,7 @@ export default async function NewExamPage({ params }: { params: { classId: strin
         <span className="text-slate-700 font-medium">New Exam</span>
       </nav>
       <Card>
-        <CardHeader><h1 className="text-base font-semibold text-slate-900">Create New Exam</h1></CardHeader>
+        <CardHeader><h1 className="text-base font-semibold text-slate-900 dark:text-zinc-100">Create New Exam</h1></CardHeader>
         <CardBody><NewExamForm classId={cls.id} /></CardBody>
       </Card>
     </div>

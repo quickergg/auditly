@@ -116,7 +116,7 @@ export function RosterTable({
       {/* Progress summary */}
       <div className="flex items-center justify-between text-sm">
         <span className="text-slate-500">
-          <span className="font-semibold text-slate-900">{submittedCount}</span> of {total} scored
+          <span className="font-semibold text-slate-900 dark:text-zinc-100">{submittedCount}</span> of {total} scored
         </span>
         {submittedCount === total && total > 0 && (
           <span className="text-green-700 font-medium text-xs">All students scored ✓</span>
@@ -185,7 +185,7 @@ export function RosterTable({
       )}
 
       {/* Roster list */}
-      <div className="rounded-lg border border-slate-200 overflow-hidden divide-y divide-slate-100 bg-white">
+      <div className="rounded-lg border border-slate-200 dark:border-zinc-700 overflow-hidden divide-y divide-slate-100 dark:divide-zinc-700 bg-white dark:bg-zinc-800">
         {rows.length === 0 ? (
           <p className="text-sm text-slate-500 p-6 text-center">
             No students enrolled in this class yet.
@@ -205,10 +205,10 @@ export function RosterTable({
                     canEncode || scored ? "cursor-pointer" : ""
                   } ${
                     isExpanded
-                      ? "bg-blue-50"
+                      ? "bg-blue-50 dark:bg-blue-900/20"
                       : canEncode || scored
-                      ? "bg-white hover:bg-slate-50"
-                      : "bg-white"
+                      ? "bg-white dark:bg-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-700"
+                      : "bg-white dark:bg-zinc-800"
                   }`}
                   onClick={() => {
                     if (canEncode || scored) {

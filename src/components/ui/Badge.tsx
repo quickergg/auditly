@@ -14,15 +14,15 @@ type BadgeVariant =
   | "closed";
 
 const variants: Record<BadgeVariant, string> = {
-  default:   "bg-slate-100 text-slate-600",
-  success:   "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200",
-  warning:   "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200",
-  danger:    "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200",
-  info:      "bg-navy-50 text-navy-600 ring-1 ring-inset ring-navy-100",
-  gold:      "bg-gold-300/20 text-yellow-700 ring-1 ring-inset ring-gold-300",
-  draft:     "bg-slate-100 text-slate-500",
-  published: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200",
-  closed:    "bg-slate-200 text-slate-600",
+  default:   "bg-slate-100 text-slate-600 dark:bg-zinc-700 dark:text-zinc-400",
+  success:   "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-700",
+  warning:   "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-900/30 dark:text-amber-400 dark:ring-amber-700",
+  danger:    "bg-red-50 text-red-700 ring-1 ring-inset ring-red-200 dark:bg-red-900/30 dark:text-red-400 dark:ring-red-700",
+  info:      "bg-navy-50 text-navy-600 ring-1 ring-inset ring-navy-100 dark:bg-zinc-700 dark:text-zinc-300 dark:ring-zinc-600",
+  gold:      "bg-gold-300/20 text-yellow-700 ring-1 ring-inset ring-gold-300 dark:bg-yellow-900/30 dark:text-yellow-400 dark:ring-yellow-700",
+  draft:     "bg-slate-100 text-slate-500 dark:bg-zinc-700 dark:text-zinc-400",
+  published: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:ring-emerald-700",
+  closed:    "bg-slate-200 text-slate-600 dark:bg-zinc-600 dark:text-zinc-300",
 };
 
 const dotColors: Record<BadgeVariant, string> = {

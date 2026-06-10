@@ -303,8 +303,8 @@ export function QuestionsEditor({
               </button>
 
               {bulkOpen && (
-                <div className="absolute right-0 top-full mt-2 w-72 bg-white rounded-xl shadow-dropdown border border-slate-100 z-30 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-slate-800">Assign Topic Range</p>
+                <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-zinc-800 rounded-xl shadow-dropdown border border-slate-100 dark:border-zinc-700 z-30 p-4 space-y-3">
+                  <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100">Assign Topic Range</p>
                   {bulkError && (
                     <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{bulkError}</p>
                   )}
@@ -492,12 +492,12 @@ export function QuestionsEditor({
                       {isMenuOpen && (
                         <div
                           ref={menuRef}
-                          className="absolute right-0 top-full mt-1 w-36 bg-white rounded-lg shadow-dropdown border border-slate-100 z-20 py-1"
+                          className="absolute right-0 top-full mt-1 w-36 bg-white dark:bg-zinc-800 rounded-lg shadow-dropdown border border-slate-100 dark:border-zinc-700 z-20 py-1"
                         >
                           <button
                             type="button"
                             onClick={() => { setChoicesFor(q.number); setMenuFor(null); }}
-                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 text-left transition-colors"
+                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left transition-colors"
                           >
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                               <path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5" />
@@ -508,7 +508,7 @@ export function QuestionsEditor({
                           <button
                             type="button"
                             onClick={() => duplicateRow(q.number)}
-                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 text-left transition-colors"
+                            className="flex items-center gap-2 w-full px-3 py-1.5 text-sm text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700 text-left transition-colors"
                           >
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
                               <rect x="9" y="9" width="13" height="13" rx="2" />
@@ -544,16 +544,16 @@ export function QuestionsEditor({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4"
           onClick={(e) => { if (e.target === e.currentTarget) setChoicesFor(null); }}
         >
-          <div className="w-full max-w-sm bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <div className="w-full max-w-sm bg-white dark:bg-zinc-800 rounded-2xl shadow-card-hover ring-1 ring-black/5 dark:ring-zinc-700 animate-in">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-zinc-700">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Edit Choices</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Edit Choices</h3>
                 <p className="text-xs text-slate-400 mt-0.5">Question {editingRow.number}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setChoicesFor(null)}
-                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
                 aria-label="Close"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

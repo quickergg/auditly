@@ -87,13 +87,13 @@ export function CreateAcademicYearModal() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-[1px] px-4"
           onClick={(e) => { if (e.target === e.currentTarget) handleClose(); }}
         >
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-card-hover ring-1 ring-black/5 animate-in">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
-              <h2 className="text-sm font-semibold text-slate-900">Create Academic Year</h2>
+          <div className="w-full max-w-md bg-white dark:bg-zinc-800 rounded-2xl shadow-card-hover ring-1 ring-black/5 dark:ring-zinc-700 animate-in">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-zinc-700">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Create Academic Year</h2>
               <button
                 type="button"
                 onClick={handleClose}
-                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors"
+                className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
                 aria-label="Close"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -110,7 +110,7 @@ export function CreateAcademicYearModal() {
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Year created</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Year created</p>
                     <p className="text-xs text-slate-500 mt-0.5">{successLabel}</p>
                   </div>
                 </div>
@@ -158,7 +158,7 @@ export function CreateAcademicYearModal() {
                     />
                     <label
                       htmlFor="ay-active"
-                      className="text-sm text-slate-600 cursor-pointer select-none"
+                      className="text-sm text-slate-600 dark:text-zinc-400 cursor-pointer select-none"
                     >
                       Set as active year
                     </label>

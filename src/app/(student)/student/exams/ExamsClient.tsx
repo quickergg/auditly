@@ -103,7 +103,7 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
               <CardBody>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">
+                    <p className="font-semibold text-slate-900 dark:text-zinc-100 truncate">
                       {attempt.exam.title}
                     </p>
                     <p className="mono-label text-slate-400 mt-0.5">

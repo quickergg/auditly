@@ -86,21 +86,21 @@ export default async function ExamPage({ params }: { params: { examId: string } 
             suffix: `/${exam.totalItems}`,
             accent: questionCount < exam.totalItems ? "text-amber-600" : "text-green-600",
           },
-          { label: "Enrolled", value: enrollmentCount, suffix: "", accent: "text-slate-900" },
+          { label: "Enrolled", value: enrollmentCount, suffix: "", accent: "text-slate-900 dark:text-zinc-100" },
           {
             label: "Scored",
             value: submittedCount,
             suffix: `/${enrollmentCount}`,
-            accent: submittedCount === enrollmentCount && enrollmentCount > 0 ? "text-green-600" : "text-slate-900",
+            accent: submittedCount === enrollmentCount && enrollmentCount > 0 ? "text-green-600" : "text-slate-900 dark:text-zinc-100",
           },
           {
             label: "Avg Score",
             value: avgScore !== null ? `${avgScore.toFixed(1)}%` : "—",
             suffix: "",
-            accent: avgScore !== null && avgScore >= exam.passingPercent ? "text-green-600" : "text-slate-900",
+            accent: avgScore !== null && avgScore >= exam.passingPercent ? "text-green-600" : "text-slate-900 dark:text-zinc-100",
           },
         ].map((s) => (
-          <div key={s.label} className="rounded-xl bg-white shadow-card p-5">
+          <div key={s.label} className="rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-transparent dark:border-zinc-700 p-5">
             <p className="text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">{s.label}</p>
             <p className={`text-2xl font-bold tabular-nums ${s.accent}`}>
               {s.value}
@@ -115,7 +115,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
         {/* Questions */}
         <Link
           href={`/faculty/exams/${exam.id}/questions`}
-          className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
+          className="group rounded-xl bg-white dark:bg-zinc-800 border border-transparent dark:border-zinc-700 shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
         >
           <div className="flex items-start justify-between mb-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600 group-hover:bg-brand-100 transition-colors">
@@ -133,7 +133,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
               </Badge>
             )}
           </div>
-          <p className="font-semibold text-slate-900 group-hover:text-brand-700 transition-colors">Edit Questions</p>
+          <p className="font-semibold text-slate-900 dark:text-zinc-100 group-hover:text-brand-700 transition-colors">Edit Questions</p>
           <p className="text-sm text-slate-400 mt-1">
             {exam.status === "DRAFT"
               ? `${questionCount}/${exam.totalItems} entered`
@@ -144,7 +144,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
         {/* Roster */}
         <Link
           href={`/faculty/exams/${exam.id}/roster`}
-          className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
+          className="group rounded-xl bg-white dark:bg-zinc-800 border border-transparent dark:border-zinc-700 shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
         >
           <div className="flex items-start justify-between mb-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600 group-hover:bg-sky-100 transition-colors">
@@ -168,14 +168,14 @@ export default async function ExamPage({ params }: { params: { examId: string } 
                 : "Not started"}
             </Badge>
           </div>
-          <p className="font-semibold text-slate-900 group-hover:text-sky-700 transition-colors">Encode Answers</p>
+          <p className="font-semibold text-slate-900 dark:text-zinc-100 group-hover:text-sky-700 transition-colors">Encode Answers</p>
           <p className="text-sm text-slate-400 mt-1">{enrollmentCount} student{enrollmentCount !== 1 ? "s" : ""}</p>
         </Link>
 
         {/* Results */}
         <Link
           href={`/faculty/exams/${exam.id}/results`}
-          className="group rounded-xl bg-white shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
+          className="group rounded-xl bg-white dark:bg-zinc-800 border border-transparent dark:border-zinc-700 shadow-card p-6 hover:shadow-card-hover hover:-translate-y-0.5 transition-all duration-200"
         >
           <div className="flex items-start justify-between mb-5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-50 text-green-600 group-hover:bg-green-100 transition-colors">
@@ -189,7 +189,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
               </Badge>
             )}
           </div>
-          <p className="font-semibold text-slate-900 group-hover:text-green-700 transition-colors">View Results</p>
+          <p className="font-semibold text-slate-900 dark:text-zinc-100 group-hover:text-green-700 transition-colors">View Results</p>
           <p className="text-sm text-slate-400 mt-1">
             {submittedCount > 0 ? `${passCount}/${submittedCount} passed` : "No results yet"}
           </p>
@@ -198,7 +198,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
 
       {/* Guidance */}
       {exam.status === "DRAFT" && questionCount < exam.totalItems && (
-        <div className="flex items-start gap-3 rounded-xl bg-amber-50 border border-amber-200 px-5 py-4">
+        <div className="flex items-start gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-5 py-4">
           <svg className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
@@ -208,7 +208,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
         </div>
       )}
       {exam.status === "DRAFT" && questionCount === exam.totalItems && questionCount > 0 && (
-        <div className="flex items-start gap-3 rounded-xl bg-brand-50 border border-brand-200 px-5 py-4">
+        <div className="flex items-start gap-3 rounded-xl bg-brand-50 dark:bg-brand-950/20 border border-brand-200 dark:border-brand-800 px-5 py-4">
           <svg className="w-4 h-4 text-brand-600 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>

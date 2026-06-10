@@ -58,7 +58,7 @@ export default async function AdminNotificationsPage() {
                     aria-label={n.readAt ? "Read" : "Unread"}
                   />
                   <div className="flex-1 min-w-0">
-                    <p className={`text-sm${n.readAt ? " text-slate-600 font-normal" : " text-slate-900 font-medium"}`}>
+                    <p className={`text-sm${n.readAt ? " text-slate-600 dark:text-zinc-400 font-normal" : " text-slate-900 dark:text-zinc-100 font-medium"}`}>
                       {title}
                     </p>
                   </div>

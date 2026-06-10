@@ -9,7 +9,7 @@ type LabelProps = LabelHTMLAttributes<HTMLLabelElement> & {
 export function Label({ className, required, children, ...rest }: LabelProps) {
   return (
     <label
-      className={clsx("block text-sm font-medium text-slate-700 mb-1.5", className)}
+      className={clsx("block text-sm font-medium text-slate-700 dark:text-zinc-300 mb-1.5", className)}
       {...rest}
     >
       {children}

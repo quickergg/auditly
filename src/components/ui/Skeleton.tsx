@@ -13,7 +13,7 @@ export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLDivElement>)
 
 export function StatCardSkeleton() {
   return (
-    <div className="rounded-xl bg-white shadow-card border border-slate-100 p-5">
+    <div className="rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-slate-100 dark:border-zinc-700 p-5">
       <div className="flex items-start justify-between mb-4">
         <Skeleton className="w-10 h-10 rounded-xl" />
         <Skeleton className="w-12 h-5 rounded-full" />
@@ -40,8 +40,8 @@ export function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
 
 export function CardSkeleton() {
   return (
-    <div className="rounded-xl bg-white shadow-card border border-slate-100">
-      <div className="px-5 py-4 border-b border-slate-100">
+    <div className="rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-slate-100 dark:border-zinc-700">
+      <div className="px-5 py-4 border-b border-slate-100 dark:border-zinc-700">
         <Skeleton className="w-32 h-4 rounded" />
       </div>
       <div className="p-5 space-y-3">

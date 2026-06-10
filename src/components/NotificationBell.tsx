@@ -59,7 +59,7 @@ export function NotificationBell({
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="relative flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition-colors"
+        className="relative flex items-center justify-center w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition-colors"
         aria-label="Notifications"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -74,9 +74,9 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-80 bg-white rounded-xl shadow-dropdown border border-slate-100 z-50 overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-800">Notifications</span>
+        <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-zinc-800 rounded-xl shadow-dropdown border border-slate-100 dark:border-zinc-700 z-50 overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-700 flex items-center justify-between">
+            <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">Notifications</span>
             {unread > 0 && (
               <span className="text-xs text-brand-600 font-medium">{unread} new</span>
             )}
@@ -88,8 +88,8 @@ export function NotificationBell({
               notifs.map((n) => (
                 <div
                   key={n.id}
-                  className={`px-4 py-3 border-b border-slate-50 last:border-0 transition-colors ${
-                    !n.readAt ? "bg-brand-50/50" : "hover:bg-slate-50"
+                  className={`px-4 py-3 border-b border-slate-50 dark:border-zinc-700 last:border-0 transition-colors ${
+                    !n.readAt ? "bg-brand-50/50 dark:bg-brand-900/20" : "hover:bg-slate-50 dark:hover:bg-zinc-700"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -97,7 +97,7 @@ export function NotificationBell({
                       {!n.readAt && (
                         <span className="inline-block w-1.5 h-1.5 rounded-full bg-brand-500 mr-1.5 mb-0.5 align-middle" />
                       )}
-                      <span className="text-sm text-slate-700">{label(n)}</span>
+                      <span className="text-sm text-slate-700 dark:text-zinc-300">{label(n)}</span>
                       <p className="text-xs text-slate-400 mt-0.5">
                         {new Date(n.createdAt).toLocaleDateString()}
                       </p>

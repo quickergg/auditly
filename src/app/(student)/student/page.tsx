@@ -88,11 +88,11 @@ export default async function StudentDashboard() {
               <CardBody>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-semibold text-slate-900 truncate">{latest.exam.title}</p>
+                    <p className="font-semibold text-slate-900 dark:text-zinc-100 truncate">{latest.exam.title}</p>
                     <p className="mono-label text-slate-400 mt-0.5">{latest.exam.class.code}{latest.enteredAt ? ` · ${new Date(latest.enteredAt).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}` : ""}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="metric-hero text-slate-900 tabular-nums">{latest.percent?.toFixed(1)}%</span>
+                    <span className="metric-hero text-slate-900 dark:text-zinc-100 tabular-nums">{latest.percent?.toFixed(1)}%</span>
                     <Badge variant={latest.passed ? "gold" : "danger"} dot>{latest.passed ? "PASSED" : "FAILED"}</Badge>
                   </div>
                 </div>

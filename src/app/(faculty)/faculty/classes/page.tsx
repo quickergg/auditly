@@ -48,13 +48,13 @@ export default async function ClassesPage({
       </div>
 
       {/* ── Tab strip ───────────────────────────────────────── */}
-      <div className="flex gap-1 rounded-lg bg-slate-100 p-1 w-fit">
+      <div className="flex gap-1 rounded-lg bg-slate-100 dark:bg-zinc-800 p-1 w-fit">
         <Link
           href="/faculty/classes"
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
             !isArchived
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-700"
+              ? "bg-white dark:bg-zinc-700 text-slate-900 dark:text-zinc-100 shadow-sm"
+              : "text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200"
           }`}
         >
           Active
@@ -63,8 +63,8 @@ export default async function ClassesPage({
           href="/faculty/classes?tab=archived"
           className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${
             isArchived
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-500 hover:text-slate-700"
+              ? "bg-white dark:bg-zinc-700 text-slate-900 dark:text-zinc-100 shadow-sm"
+              : "text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200"
           }`}
         >
           Archived
@@ -101,7 +101,7 @@ export default async function ClassesPage({
                   <CardBody>
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex-1 min-w-0">
-                        <h2 className="font-semibold text-slate-900 text-base truncate">{c.name}</h2>
+                        <h2 className="font-semibold text-slate-900 dark:text-zinc-100 text-base truncate">{c.name}</h2>
                         <p className="text-xs text-slate-400 mt-0.5 font-mono">{c.code}</p>
                       </div>
                       <Badge variant="default">Archived</Badge>
@@ -125,7 +125,7 @@ export default async function ClassesPage({
                         <span className="mono-label text-slate-400">{cls.code}</span>
                         <Badge variant="info" dot>{cls.academicYear?.label ?? "—"}</Badge>
                       </div>
-                      <p className="font-semibold text-slate-900 mb-1">{cls.name ?? cls.code}</p>
+                      <p className="font-semibold text-slate-900 dark:text-zinc-100 mb-1">{cls.name ?? cls.code}</p>
                       <div className="flex items-center gap-3 text-xs text-slate-400 mt-3">
                         <span>{cls._count?.enrollments ?? 0} students</span>
                         <span>·</span>

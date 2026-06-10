@@ -49,7 +49,7 @@ export default async function AcademicYearsPage() {
                 ].join(" ").trim()}
               >
                 <div>
-                  <p className="font-semibold text-slate-900">{year.label}</p>
+                  <p className="font-semibold text-slate-900 dark:text-zinc-100">{year.label}</p>
                   <p className="caption-text mt-0.5">
                     {new Date(year.startsOn).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" })}
                     {" – "}

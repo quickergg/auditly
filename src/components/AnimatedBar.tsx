@@ -37,7 +37,7 @@ export function AnimatedBar({
   }, [percent, delay]);
 
   return (
-    <div className={clsx("w-full bg-slate-100 rounded-full overflow-hidden", height, className)} style={style}>
+    <div className={clsx("w-full bg-slate-100 dark:bg-zinc-700 rounded-full overflow-hidden", height, className)} style={style}>
       <div
         className={clsx("h-full rounded-full transition-[width]", colorClass)}
         style={{
