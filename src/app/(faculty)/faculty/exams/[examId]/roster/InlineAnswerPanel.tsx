@@ -228,47 +228,90 @@ export function InlineAnswerPanel({
           </p>
         )}
 
-        {/* Compact answer grid */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
-          {rows.map((r, idx) => (
-            <div
-              key={r.questionId}
-              onClick={() => !submitted && setActive(idx)}
-              className={`flex items-center gap-1 rounded border px-2 py-1.5 cursor-pointer transition-colors select-none ${
-                active === idx && !submitted
-                  ? "border-blue-400 bg-blue-50 shadow-sm"
-                  : r.chosen !== null
-                  ? "border-slate-300 bg-white"
-                  : submitted
-                  ? "border-slate-200 bg-white"
-                  : "border-amber-200 bg-white"
-              }`}
-            >
-              <span className="w-5 text-slate-400 text-[10px] font-semibold shrink-0 text-right pr-0.5">
-                {r.number}
-              </span>
-              {CHOICES.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  disabled={submitted}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    pick(idx, r.chosen === c ? null : c);
-                    if (!submitted && idx < rows.length - 1) setActive(idx + 1);
-                  }}
-                  className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
-                    r.chosen === c
-                      ? "bg-slate-800 text-white"
-                      : "text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                  } disabled:cursor-default`}
-                >
-                  {c}
-                </button>
-              ))}
+        {/* Answer sheet grid — 3 vertical columns mirroring paper answer sheet */}
+        {(() => {
+          const colSize = Math.ceil(rows.length / 3);
+          const columns = [
+            { start: 0,           end: colSize },
+            { start: colSize,     end: colSize * 2 },
+            { start: colSize * 2, end: rows.length },
+          ].filter((c) => c.start < rows.length);
+
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-3">
+              {columns.map(({ start, end }) => {
+                const first = rows[start]?.number ?? start + 1;
+                const last  = rows[end - 1]?.number ?? end;
+                return (
+                  <div key={start}>
+                    <p className="text-xs font-semibold text-slate-500 dark:text-zinc-400 text-center mb-1.5">
+                      Q {first}–{last}
+                    </p>
+                    <div className="space-y-0.5">
+                      {rows.slice(start, end).map((r, colIdx) => {
+                        const idx = start + colIdx;
+                        return (
+                          <div
+                            key={r.questionId}
+                            onClick={() => !submitted && setActive(idx)}
+                            className={`flex items-center gap-1 rounded border px-2 py-1 select-none transition-colors ${
+                              !submitted ? "cursor-pointer" : ""
+                            } ${
+                              active === idx && !submitted
+                                ? "border-blue-400 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 shadow-sm"
+                                : r.chosen !== null
+                                ? "border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-700/60"
+                                : submitted
+                                ? "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800"
+                                : "border-amber-200 bg-amber-50/40 dark:border-amber-700/50 dark:bg-zinc-800"
+                            }`}
+                          >
+                            <span className="w-5 text-slate-400 dark:text-zinc-500 text-[10px] font-semibold shrink-0 text-right pr-0.5">
+                              {r.number}
+                            </span>
+
+                            {submitted ? (
+                              /* Read-only: show chosen letter or dash */
+                              <span className={`w-5 text-center font-bold text-[11px] shrink-0 ${
+                                r.chosen
+                                  ? "text-slate-800 dark:text-zinc-100"
+                                  : "text-slate-300 dark:text-zinc-600"
+                              }`}>
+                                {r.chosen ?? "—"}
+                              </span>
+                            ) : (
+                              /* Encoding: compact A–E bubble buttons */
+                              CHOICES.map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    pick(idx, r.chosen === c ? null : c);
+                                    if (idx < rows.length - 1) setActive(idx + 1);
+                                  }}
+                                  className={`w-4 h-4 rounded-full text-[9px] font-bold transition-colors shrink-0 ${
+                                    r.chosen === c
+                                      ? "bg-slate-800 dark:bg-zinc-200 text-white dark:text-zinc-900"
+                                      : "text-slate-400 dark:text-zinc-500 hover:bg-slate-200 dark:hover:bg-zinc-600 hover:text-slate-700 dark:hover:text-zinc-200"
+                                  }`}
+                                  aria-label={`Q${r.number} ${c}`}
+                                  aria-pressed={r.chosen === c}
+                                >
+                                  {c}
+                                </button>
+                              ))
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          );
+        })()}
 
         {/* Action bar */}
         {!submitted && (
