@@ -13,7 +13,7 @@ export default async function ChangePasswordPage() {
       {/* Page header */}
       <div>
         <nav className="flex items-center gap-2 text-sm mb-4">
-          <Link href="/account/profile" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">Account</Link>
+          <Link href="/profile" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">Account</Link>
           <span className="text-slate-300 dark:text-slate-600">/</span>
           <span className="text-slate-700 dark:text-slate-300 font-medium">Change Password</span>
         </nav>

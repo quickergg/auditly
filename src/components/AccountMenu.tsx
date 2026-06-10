@@ -64,7 +64,7 @@ export function AccountMenu({ name, role }: Props) {
           {/* Navigation items */}
           <div className="py-1">
             <Link
-              href="/account/profile"
+              href="/profile"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
             >
@@ -75,7 +75,7 @@ export function AccountMenu({ name, role }: Props) {
               Profile
             </Link>
             <Link
-              href="/account/change-password"
+              href="/change-password"
               onClick={() => setOpen(false)}
               className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 transition-colors"
             >

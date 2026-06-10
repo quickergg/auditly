@@ -54,7 +54,7 @@ export default async function ProfilePage() {
           ))}
         </CardBody>
         <CardFooter>
-          <Link href="/account/change-password" className="text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 transition-colors">
+          <Link href="/change-password" className="text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 transition-colors">
             Change Password →
           </Link>
         </CardFooter>

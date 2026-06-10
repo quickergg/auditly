@@ -49,7 +49,7 @@ export function ChangePasswordForm() {
 
     setSaved(true);
     setForm({ current: "", next: "", confirm: "" });
-    setTimeout(() => router.push("/account/profile"), 1500);
+    setTimeout(() => router.push("/profile"), 1500);
   }
 
   return (
@@ -99,7 +99,7 @@ export function ChangePasswordForm() {
       </FormField>
 
       <div className="pt-1 flex gap-3">
-        <Link href="/account/profile" className="flex-1">
+        <Link href="/profile" className="flex-1">
           <Button type="button" variant="secondary" className="w-full">Cancel</Button>
         </Link>
         <Button type="submit" disabled={pending} className="flex-1">
