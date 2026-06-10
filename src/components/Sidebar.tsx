@@ -141,15 +141,22 @@ export function Sidebar({
   }
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [dropdownAnchor, setDropdownAnchor] = useState<DOMRect | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef  = useRef<HTMLButtonElement>(null);
 
-  // Close dropdown on outside click or Escape
+  // Stale anchor when sidebar resizes — close and reanchor on next open
+  useEffect(() => {
+    setDropdownOpen(false);
+  }, [collapsed]);
+
+  // Outside-click / Escape — excludes the trigger to prevent open→close→open flicker
   useEffect(() => {
     if (!dropdownOpen) return;
     function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
-      }
+      const t = e.target as Node;
+      if (dropdownRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
+      setDropdownOpen(false);
     }
     function handleKey(e: KeyboardEvent) {
       if (e.key === "Escape") setDropdownOpen(false);
@@ -161,6 +168,13 @@ export function Sidebar({
       document.removeEventListener("keydown", handleKey);
     };
   }, [dropdownOpen]);
+
+  function handleToggleDropdown() {
+    if (!dropdownOpen && triggerRef.current) {
+      setDropdownAnchor(triggerRef.current.getBoundingClientRect());
+    }
+    setDropdownOpen((v) => !v);
+  }
 
   return (
     <aside
@@ -299,85 +313,37 @@ export function Sidebar({
         ))}
       </nav>
 
-      {/* Bottom user block */}
+      {/* Bottom user block — trigger only, dropdown is fixed-positioned below */}
       <div className="border-t border-slate-100 dark:border-slate-800 p-3">
         {!collapsed ? (
-          <div className="relative">
-            {/* Dropdown menu — rendered above */}
-            {dropdownOpen && (
-              <div
-                ref={dropdownRef}
-                className="absolute bottom-full left-0 right-0 mb-2 bg-white dark:bg-slate-900 rounded-xl shadow-dropdown border border-slate-100 dark:border-slate-800 overflow-hidden animate-in z-50"
-              >
-                {/* User header */}
-                <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{userName}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{roleLabel}</p>
-                </div>
-                {/* Navigation items */}
-                <div className="py-1">
-                  <Link
-                    href="/account/profile"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-                    Profile
-                  </Link>
-                  <Link
-                    href="/account/change-password"
-                    onClick={() => setDropdownOpen(false)}
-                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
-                  >
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" strokeWidth={1.8}/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 11V7a5 5 0 0110 0v4"/></svg>
-                    Change Password
-                  </Link>
-                </div>
-                {/* Theme row inside dropdown */}
-                <div className="border-t border-slate-100 dark:border-slate-800 py-1">
-                  <ThemeSwitchRow />
-                </div>
-                <div className="border-t border-slate-100 dark:border-slate-800 py-1">
-                  <button
-                    onClick={() => { setDropdownOpen(false); logout(); }}
-                    className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 transition-colors w-full text-left"
-                  >
-                    <IconLogout />
-                    Sign out
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Clickable profile row */}
-            <button
-              onClick={() => setDropdownOpen((v) => !v)}
-              className="flex items-center gap-2.5 w-full px-2 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group"
-              aria-expanded={dropdownOpen}
-              aria-haspopup="true"
+          /* Expanded: full profile row */
+          <button
+            ref={triggerRef}
+            onClick={handleToggleDropdown}
+            className="flex items-center gap-2.5 w-full px-2 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group"
+            aria-expanded={dropdownOpen}
+            aria-haspopup="true"
+          >
+            <div className="w-8 h-8 rounded-full bg-navy-600 text-white text-xs font-semibold flex items-center justify-center shrink-0 select-none">
+              {initials}
+            </div>
+            <div className="min-w-0 flex-1 text-left">
+              <div className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate leading-tight">{userName}</div>
+              <div className="text-xs text-slate-400 dark:text-slate-500 truncate leading-tight">{userEmail}</div>
+            </div>
+            <svg
+              className={["w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200", dropdownOpen ? "rotate-180" : ""].join(" ")}
+              fill="none" stroke="currentColor" viewBox="0 0 24 24"
             >
-              <div className="w-8 h-8 rounded-full bg-navy-600 text-white text-xs font-semibold flex items-center justify-center shrink-0 select-none">
-                {initials}
-              </div>
-              <div className="min-w-0 flex-1 text-left">
-                <div className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate leading-tight">{userName}</div>
-                <div className="text-xs text-slate-400 dark:text-slate-500 truncate leading-tight">{userEmail}</div>
-              </div>
-              {/* Chevron */}
-              <svg
-                className={["w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200", dropdownOpen ? "rotate-180" : ""].join(" ")}
-                fill="none" stroke="currentColor" viewBox="0 0 24 24"
-              >
-                <polyline points="6 9 12 15 18 9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </button>
-
-          </div>
+              <polyline points="6 9 12 15 18 9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
         ) : (
-          /* Collapsed: icon-only stack */
+          /* Collapsed: avatar button */
           <div className="flex flex-col items-center gap-2">
             <button
-              onClick={() => setDropdownOpen((v) => !v)}
+              ref={triggerRef}
+              onClick={handleToggleDropdown}
               title={userName}
               className="w-8 h-8 rounded-full bg-navy-600 text-white text-xs font-semibold flex items-center justify-center select-none hover:ring-2 hover:ring-brand-400 transition-all"
               aria-expanded={dropdownOpen}
@@ -388,6 +354,56 @@ export function Sidebar({
           </div>
         )}
       </div>
+
+      {/* Profile dropdown — fixed position, fully detached from sidebar layout flow */}
+      {dropdownOpen && dropdownAnchor && (
+        <div
+          ref={dropdownRef}
+          className="fixed z-[200] w-60 bg-white dark:bg-slate-900 rounded-xl shadow-dropdown border border-slate-100 dark:border-slate-800 overflow-hidden animate-in"
+          style={{
+            bottom: window.innerHeight - dropdownAnchor.top + 8,
+            left: Math.max(8, dropdownAnchor.left),
+          }}
+        >
+          {/* User header */}
+          <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{userName}</p>
+            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{roleLabel}</p>
+          </div>
+          {/* Navigation items */}
+          <div className="py-1">
+            <Link
+              href="/account/profile"
+              onClick={() => setDropdownOpen(false)}
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              Profile
+            </Link>
+            <Link
+              href="/account/change-password"
+              onClick={() => setDropdownOpen(false)}
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" strokeWidth={1.8}/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 11V7a5 5 0 0110 0v4"/></svg>
+              Change Password
+            </Link>
+          </div>
+          {/* Theme row */}
+          <div className="border-t border-slate-100 dark:border-slate-800 py-1">
+            <ThemeSwitchRow />
+          </div>
+          <div className="border-t border-slate-100 dark:border-slate-800 py-1">
+            <button
+              onClick={() => { setDropdownOpen(false); logout(); }}
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 transition-colors w-full text-left"
+            >
+              <IconLogout />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
     </aside>
   );
 }
