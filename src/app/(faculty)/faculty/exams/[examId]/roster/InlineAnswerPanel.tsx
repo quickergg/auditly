@@ -275,7 +275,7 @@ export function InlineAnswerPanel({
           </p>
         )}
 
-        {/* Answer sheet grid — 3 vertical columns mirroring paper answer sheet */}
+        {/* Answer sheet — ledger-style 3-column grid */}
         {(() => {
           const colSize = Math.ceil(rows.length / 3);
           const columns = [
@@ -285,36 +285,40 @@ export function InlineAnswerPanel({
           ].filter((c) => c.start < rows.length);
 
           return (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 sm:divide-x divide-slate-100 dark:divide-zinc-700/60">
               {columns.map(({ start, end }) => {
                 const first = rows[start]?.number ?? start + 1;
                 const last  = rows[end - 1]?.number ?? end;
                 return (
-                  <div key={start}>
-                    <p className="text-[10px] font-semibold text-slate-400 dark:text-zinc-500 text-center mb-1 uppercase tracking-wide">
-                      Q {first}–{last}
+                  <div key={start} className="sm:px-3 first:sm:pl-0 last:sm:pr-0">
+                    {/* Column range label */}
+                    <p className="text-[9px] font-semibold text-slate-300 dark:text-zinc-600 text-center mb-1 uppercase tracking-widest select-none">
+                      {first}–{last}
                     </p>
-                    <div className="space-y-0.5">
-                      {rows.slice(start, end).map((r, colIdx) => {
-                        const idx = start + colIdx;
-                        return (
-                          <div
-                            key={r.questionId}
-                            onClick={() => setActive(idx)}
-                            className={`flex items-center gap-0.5 rounded px-1.5 py-0.5 cursor-pointer select-none transition-colors border ${
-                              active === idx
-                                ? "border-blue-400 bg-blue-50 dark:bg-blue-900/25 dark:border-blue-600"
-                                : r.chosen !== null
-                                ? "border-slate-200 bg-white dark:border-zinc-600 dark:bg-zinc-700/50"
-                                : submitted && !hasCorrections
-                                ? "border-transparent bg-transparent"
-                                : "border-amber-200/70 bg-amber-50/20 dark:border-amber-800/40 dark:bg-transparent"
-                            }`}
-                          >
-                            <span className="w-5 text-slate-300 dark:text-zinc-600 text-[10px] font-semibold shrink-0 text-right">
-                              {r.number}
-                            </span>
 
+                    {/* Question rows */}
+                    {rows.slice(start, end).map((r, colIdx) => {
+                      const idx = start + colIdx;
+                      const isActive = active === idx;
+                      const isBlank  = r.chosen === null;
+
+                      return (
+                        <div
+                          key={r.questionId}
+                          onClick={() => setActive(idx)}
+                          className={`group flex items-center border-l-2 py-[3px] pr-1 pl-1.5 cursor-pointer select-none transition-colors ${
+                            isActive
+                              ? "border-l-blue-500 dark:border-l-blue-400 bg-blue-50/50 dark:bg-blue-900/20"
+                              : "border-l-transparent hover:bg-slate-50 dark:hover:bg-zinc-700/30"
+                          }`}
+                        >
+                          {/* Q# — fixed-width mono */}
+                          <span className="w-6 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500 text-right shrink-0 mr-2">
+                            {r.number}
+                          </span>
+
+                          {/* A–E option bubbles */}
+                          <div className="flex items-center gap-0.5">
                             {CHOICES.map((c) => (
                               <button
                                 key={c}
@@ -326,8 +330,8 @@ export function InlineAnswerPanel({
                                 }}
                                 className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
                                   r.chosen === c
-                                    ? "bg-slate-800 dark:bg-zinc-200 text-white dark:text-zinc-900"
-                                    : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-600 dark:hover:text-zinc-300"
+                                    ? "bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900"
+                                    : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-700 dark:hover:text-zinc-200"
                                 }`}
                                 aria-label={`Q${r.number} ${c}`}
                                 aria-pressed={r.chosen === c}
@@ -336,9 +340,20 @@ export function InlineAnswerPanel({
                               </button>
                             ))}
                           </div>
-                        );
-                      })}
-                    </div>
+
+                          {/* Right zone: answer echo / blank indicator — fades in on hover */}
+                          <div className="ml-auto pl-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 ease-out shrink-0">
+                            {!isBlank ? (
+                              <span className="text-[9px] font-mono font-semibold text-slate-400 dark:text-zinc-400">
+                                {r.chosen}
+                              </span>
+                            ) : (!submitted || hasCorrections) ? (
+                              <span className="text-[9px] text-amber-400 dark:text-amber-600">–</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })}
