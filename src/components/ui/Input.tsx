@@ -22,12 +22,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             className={clsx(
-              "w-full rounded-lg border bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400",
+              "w-full rounded-lg border bg-white dark:bg-zinc-800 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400",
               "transition-colors duration-[--duration-base]",
               "focus:outline-none focus:ring-2 focus:ring-brand-100 dark:focus:ring-brand-900/30 focus:border-brand-400",
-              "hover:border-slate-300 dark:hover:border-slate-600",
-              "disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-400 disabled:cursor-not-allowed",
-              error ? "border-red-400 focus:ring-red-100 focus:border-red-400" : "border-slate-200 dark:border-slate-700",
+              "hover:border-slate-300 dark:hover:border-zinc-500",
+              "disabled:bg-slate-50 dark:disabled:bg-zinc-700 disabled:text-slate-400 disabled:cursor-not-allowed",
+              error ? "border-red-400 focus:ring-red-100 focus:border-red-400" : "border-slate-200 dark:border-zinc-600",
               leftIcon  ? "pl-9 pr-3 py-2" : "px-3 py-2",
               rightIcon ? "pr-9" : "",
               className
@@ -47,12 +47,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       <input
         ref={ref}
         className={clsx(
-          "w-full rounded-lg border bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400",
+          "w-full rounded-lg border bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-slate-900 dark:text-zinc-100 placeholder:text-slate-400",
           "transition-colors duration-[--duration-base]",
           "focus:outline-none focus:ring-2 focus:ring-brand-100 dark:focus:ring-brand-900/30 focus:border-brand-400",
-          "hover:border-slate-300 dark:hover:border-slate-600",
-          "disabled:bg-slate-50 dark:disabled:bg-slate-800 disabled:text-slate-400 disabled:cursor-not-allowed",
-          error ? "border-red-400 focus:ring-red-100 focus:border-red-400" : "border-slate-200 dark:border-slate-700",
+          "hover:border-slate-300 dark:hover:border-zinc-500",
+          "disabled:bg-slate-50 dark:disabled:bg-zinc-700 disabled:text-slate-400 disabled:cursor-not-allowed",
+          error ? "border-red-400 focus:ring-red-100 focus:border-red-400" : "border-slate-200 dark:border-zinc-600",
           className
         )}
         {...rest}

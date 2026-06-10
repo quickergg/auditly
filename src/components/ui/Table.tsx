@@ -20,19 +20,19 @@ type TableProps = TableHTMLAttributes<HTMLTableElement> & {
 export function Table({ className, density = "comfortable", ...rest }: TableProps) {
   return (
     <DensityContext.Provider value={density}>
-      <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
-        <table className={clsx("min-w-full divide-y divide-slate-200 dark:divide-slate-800", className)} {...rest} />
+      <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-zinc-700">
+        <table className={clsx("min-w-full divide-y divide-slate-200 dark:divide-zinc-700", className)} {...rest} />
       </div>
     </DensityContext.Provider>
   );
 }
 
 export function THead({ className, ...rest }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={clsx("bg-slate-50 dark:bg-slate-900/50 border-b-2 border-slate-200 dark:border-slate-800", className)} {...rest} />;
+  return <thead className={clsx("bg-slate-50 dark:bg-zinc-800/50 border-b-2 border-slate-200 dark:border-zinc-700", className)} {...rest} />;
 }
 
 export function TBody({ className, ...rest }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={clsx("divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-950", className)} {...rest} />;
+  return <tbody className={clsx("divide-y divide-slate-100 dark:divide-zinc-700 bg-white dark:bg-zinc-900", className)} {...rest} />;
 }
 
 export function TR({ className, ...rest }: HTMLAttributes<HTMLTableRowElement>) {
@@ -40,7 +40,7 @@ export function TR({ className, ...rest }: HTMLAttributes<HTMLTableRowElement>) 
     <tr
       className={clsx(
         "group transition-colors duration-[--duration-fast]",
-        "hover:bg-brand-50/40 dark:hover:bg-slate-800/50",
+        "hover:bg-brand-50/40 dark:hover:bg-zinc-700/50",
         className
       )}
       {...rest}
@@ -53,7 +53,7 @@ export function TH({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement
   return (
     <th
       className={clsx(
-        "text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide",
+        "text-left text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide",
         "first:pl-5 last:pr-5",
         density === "comfortable" ? "px-4 py-3" : "px-3 py-2",
         className
@@ -68,7 +68,7 @@ export function TD({ className, ...rest }: TdHTMLAttributes<HTMLTableCellElement
   return (
     <td
       className={clsx(
-        "text-sm text-slate-800 dark:text-slate-200",
+        "text-sm text-slate-800 dark:text-zinc-200",
         "first:pl-5 last:pr-5",
         "border-b border-[--color-border-subtle] last:border-b-0",
         density === "comfortable" ? "px-4 py-3" : "px-3 py-2",

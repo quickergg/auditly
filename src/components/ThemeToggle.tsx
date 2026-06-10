@@ -41,9 +41,9 @@ export function ThemeSwitchRow() {
       role="switch"
       aria-checked={isDark}
       onClick={toggleTheme}
-      className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+      className="flex items-center justify-between w-full px-3 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer"
     >
-      <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+      <span className="flex items-center gap-2 text-sm text-slate-500 dark:text-zinc-400">
         {isDark ? (
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="5" strokeWidth="1.8"/>
@@ -67,7 +67,7 @@ export function ThemeSwitchRow() {
       <span
         className={[
           "relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200",
-          isDark ? "bg-brand-600" : "bg-slate-200 dark:bg-slate-700",
+          isDark ? "bg-brand-600" : "bg-slate-200 dark:bg-zinc-700",
         ].join(" ")}
       >
         <span

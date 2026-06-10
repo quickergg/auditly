@@ -13,9 +13,9 @@ export default async function ChangePasswordPage() {
       {/* Page header */}
       <div>
         <nav className="flex items-center gap-2 text-sm mb-4">
-          <Link href="/profile" className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">Account</Link>
-          <span className="text-slate-300 dark:text-slate-600">/</span>
-          <span className="text-slate-700 dark:text-slate-300 font-medium">Change Password</span>
+          <Link href="/profile" className="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 transition-colors">Account</Link>
+          <span className="text-slate-300 dark:text-zinc-600">/</span>
+          <span className="text-slate-700 dark:text-zinc-300 font-medium">Change Password</span>
         </nav>
         <h1 className="page-title">Change Password</h1>
         <p className="body-text mt-1">Update your account password</p>

@@ -26,13 +26,13 @@ export default async function ProfilePage() {
               {initials}
             </div>
             <div className="min-w-0">
-              <p className="text-xl font-semibold text-slate-900 dark:text-slate-100">
+              <p className="text-xl font-semibold text-slate-900 dark:text-zinc-100">
                 {user.firstName} {user.lastName}
               </p>
               <span className="text-[10px] font-semibold uppercase tracking-widest text-brand-600 bg-brand-50 dark:bg-brand-950/40 rounded-full px-2.5 py-0.5 inline-block mt-1">
                 {roleLabel} Portal
               </span>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">{user.email}</p>
+              <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1.5">{user.email}</p>
             </div>
           </div>
         </CardBody>
@@ -49,7 +49,7 @@ export default async function ProfilePage() {
           ].map(({ label, value }) => (
             <div key={label}>
               <p className="caption-text mb-0.5">{label}</p>
-              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">{value}</p>
+              <p className="text-sm font-medium text-slate-800 dark:text-zinc-200">{value}</p>
             </div>
           ))}
         </CardBody>

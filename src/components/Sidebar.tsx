@@ -179,7 +179,7 @@ export function Sidebar({
   return (
     <aside
       className={clsx(
-        "flex flex-col bg-white dark:bg-slate-950 border-r border-slate-100 dark:border-slate-800 shadow-sidebar h-full",
+        "flex flex-col bg-white dark:bg-zinc-900 border-r border-slate-100 dark:border-zinc-700 shadow-sidebar h-full",
         "transition-[width] duration-[--duration-base]",
         collapsed ? "w-[72px]" : "w-[240px]"
       )}
@@ -187,7 +187,7 @@ export function Sidebar({
       {/* Brand block */}
       <div
         className={clsx(
-          "flex items-center border-b border-slate-100 dark:border-slate-800",
+          "flex items-center border-b border-slate-100 dark:border-zinc-700",
           collapsed ? "px-[18px] py-5 justify-center" : "px-4 py-5 gap-3"
         )}
       >
@@ -207,7 +207,7 @@ export function Sidebar({
             </div>
             {/* Expand icon — fades in on hover, exact same footprint */}
             <div
-              className="absolute inset-0 flex items-center justify-center text-slate-500 dark:text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity duration-[150ms] ease-out"
+              className="absolute inset-0 flex items-center justify-center text-slate-500 dark:text-zinc-400 opacity-0 group-hover:opacity-100 transition-opacity duration-[150ms] ease-out"
               aria-hidden="true"
             >
               <IconSidebarExpand />
@@ -220,13 +220,13 @@ export function Sidebar({
               A
             </div>
             <div className="min-w-0 flex-1">
-              <div className="font-semibold text-navy-600 dark:text-slate-100 tracking-tight text-sm leading-tight">AUDITLY</div>
+              <div className="font-semibold text-navy-600 dark:text-zinc-100 tracking-tight text-sm leading-tight">AUDITLY</div>
             </div>
             {onToggleCollapse && (
               <button
                 onClick={onToggleCollapse}
                 title="Collapse sidebar"
-                className="hidden md:flex w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+                className="hidden md:flex w-6 h-6 items-center justify-center rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors shrink-0"
                 aria-label="Collapse sidebar"
               >
                 <IconSidebarCollapse />
@@ -250,7 +250,7 @@ export function Sidebar({
         {navGroups.map((group) => (
           <div key={group.label}>
             {!collapsed ? (
-              <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-600 px-4 pt-4 pb-1 select-none">
+              <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-zinc-600 px-4 pt-4 pb-1 select-none">
                 {group.label}
               </div>
             ) : (
@@ -273,7 +273,7 @@ export function Sidebar({
                         : "px-4",
                       active
                         ? "bg-brand-100 text-brand-700 font-semibold dark:bg-brand-900/40 dark:text-brand-300"
-                        : "text-slate-500 dark:text-slate-400 font-medium hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-800 dark:hover:text-slate-200 hover:translate-x-[1px]"
+                        : "text-slate-500 dark:text-zinc-400 font-medium hover:bg-slate-50 dark:hover:bg-zinc-700/60 hover:text-slate-800 dark:hover:text-zinc-200 hover:translate-x-[1px]"
                     )}
                     style={active ? { boxShadow: "inset 3px 0 0 #800000" } : undefined}
                     aria-current={active ? "page" : undefined}
@@ -300,7 +300,7 @@ export function Sidebar({
                   {/* Tooltip when collapsed */}
                   {collapsed && (
                     <div className="absolute left-[80px] top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-[120ms]">
-                      <div className="bg-slate-700 text-white text-xs px-2.5 py-1.5 rounded-lg shadow-dropdown whitespace-nowrap">
+                      <div className="bg-zinc-700 text-white text-xs px-2.5 py-1.5 rounded-lg shadow-dropdown whitespace-nowrap">
                         {item.label}
                       </div>
                     </div>
@@ -313,13 +313,13 @@ export function Sidebar({
       </nav>
 
       {/* Bottom user block — trigger only, dropdown is fixed-positioned below */}
-      <div className="border-t border-slate-100 dark:border-slate-800 p-3">
+      <div className="border-t border-slate-100 dark:border-zinc-700 p-3">
         {!collapsed ? (
           /* Expanded: full profile row */
           <button
             ref={triggerRef}
             onClick={handleToggleDropdown}
-            className="flex items-center gap-2.5 w-full px-2 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer group"
+            className="flex items-center gap-2.5 w-full px-2 py-2.5 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-700/60 transition-colors cursor-pointer group"
             aria-expanded={dropdownOpen}
             aria-haspopup="true"
           >
@@ -327,8 +327,8 @@ export function Sidebar({
               {initials}
             </div>
             <div className="min-w-0 flex-1 text-left">
-              <div className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate leading-tight">{userName}</div>
-              <div className="text-xs text-slate-400 dark:text-slate-500 truncate leading-tight">{userEmail}</div>
+              <div className="text-sm font-medium text-slate-800 dark:text-zinc-200 truncate leading-tight">{userName}</div>
+              <div className="text-xs text-slate-400 dark:text-zinc-500 truncate leading-tight">{userEmail}</div>
             </div>
             <svg
               className={["w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200", dropdownOpen ? "rotate-180" : ""].join(" ")}
@@ -358,23 +358,23 @@ export function Sidebar({
       {dropdownOpen && dropdownAnchor && (
         <div
           ref={dropdownRef}
-          className="fixed z-[200] w-60 bg-white dark:bg-slate-900 rounded-xl shadow-dropdown border border-slate-100 dark:border-slate-800 overflow-hidden animate-in"
+          className="fixed z-[200] w-60 bg-white dark:bg-zinc-800 rounded-xl shadow-dropdown border border-slate-100 dark:border-zinc-700 overflow-hidden animate-in"
           style={{
             bottom: window.innerHeight - dropdownAnchor.top + 8,
             left: Math.max(8, dropdownAnchor.left),
           }}
         >
           {/* User header */}
-          <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-            <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{userName}</p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{roleLabel}</p>
+          <div className="px-4 py-3 border-b border-slate-100 dark:border-zinc-700">
+            <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100 truncate">{userName}</p>
+            <p className="text-xs text-slate-400 dark:text-zinc-500 mt-0.5">{roleLabel}</p>
           </div>
           {/* Navigation items */}
           <div className="py-1">
             <Link
               href="/profile"
               onClick={() => setDropdownOpen(false)}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700/60 hover:text-slate-900 dark:hover:text-zinc-100 transition-colors"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
               Profile
@@ -382,17 +382,17 @@ export function Sidebar({
             <Link
               href="/change-password"
               onClick={() => setDropdownOpen(false)}
-              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 transition-colors"
+              className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-700/60 hover:text-slate-900 dark:hover:text-zinc-100 transition-colors"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" strokeWidth={1.8}/><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 11V7a5 5 0 0110 0v4"/></svg>
               Change Password
             </Link>
           </div>
           {/* Theme row */}
-          <div className="border-t border-slate-100 dark:border-slate-800 py-1">
+          <div className="border-t border-slate-100 dark:border-zinc-700 py-1">
             <ThemeSwitchRow />
           </div>
-          <div className="border-t border-slate-100 dark:border-slate-800 py-1">
+          <div className="border-t border-slate-100 dark:border-zinc-700 py-1">
             <button
               onClick={() => { setDropdownOpen(false); logout(); }}
               className="flex items-center gap-2.5 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-700 transition-colors w-full text-left"

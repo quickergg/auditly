@@ -36,13 +36,13 @@
 .dark {
   color-scheme: dark;
 
-  --color-surface:        #020617; /* slate-950 */
-  --color-surface-card:   #0F172A; /* slate-900 */
-  --color-border:         #1E293B; /* slate-800 */
-  --color-border-subtle:  #1E293B;
-  --color-text-primary:   #F1F5F9; /* slate-100 */
-  --color-text-secondary: #94A3B8; /* slate-400 */
-  --color-text-muted:     #475569; /* slate-500 */
+  --color-surface:        #121212;
+  --color-surface-card:   #1E1E1E;
+  --color-border:         #2D2D2D;
+  --color-border-subtle:  #2D2D2D;
+  --color-text-primary:   #E4E4E7;
+  --color-text-secondary: #A1A1AA;
+  --color-text-muted:     #71717A;
 }
 
 /* ── Base ──────────────────────────────────────────────────── */
@@ -59,8 +59,8 @@ body {
 /* ── Scrollbar ─────────────────────────────────────────────── */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { @apply bg-slate-300 rounded-full; }
-::-webkit-scrollbar-thumb:hover { @apply bg-slate-400; }
+::-webkit-scrollbar-thumb { @apply bg-zinc-600 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-zinc-500; }
 
 /* ── Keyframes ─────────────────────────────────────────────── */
 @keyframes modal-in {

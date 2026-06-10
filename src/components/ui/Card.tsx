@@ -10,7 +10,7 @@ export function Card({ className, hoverable = false, ...rest }: CardProps) {
   return (
     <div
       className={clsx(
-        "rounded-xl bg-white dark:bg-slate-900 shadow-card border border-slate-100 dark:border-slate-800",
+        "rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-slate-100 dark:border-zinc-700",
         hoverable && [
           "cursor-pointer",
           "transition-all duration-[--duration-base]",
@@ -45,7 +45,7 @@ export function CardFooter({ className, ...rest }: HTMLAttributes<HTMLDivElement
     <div
       className={clsx(
         "px-5 py-3 border-t border-[--color-border-subtle]",
-        "bg-slate-50/60 dark:bg-slate-800/40 rounded-b-xl",
+        "bg-slate-50/60 dark:bg-zinc-700/40 rounded-b-xl",
         className
       )}
       {...rest}

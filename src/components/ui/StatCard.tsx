@@ -22,7 +22,7 @@ interface StatCardProps {
 
 const iconColorMap: Record<IconColor, string> = {
   brand:   "bg-brand-100 text-brand-600",
-  navy:    "bg-navy-100 text-navy-600 dark:bg-slate-700 dark:text-slate-200",
+  navy:    "bg-navy-100 text-navy-600 dark:bg-zinc-700 dark:text-zinc-200",
   success: "bg-emerald-50 text-emerald-600",
   warning: "bg-amber-50 text-amber-600",
   neutral: "bg-slate-100 text-slate-500",
@@ -106,7 +106,7 @@ export function StatCard({
   }
 
   return (
-    <div className={clsx("rounded-xl bg-white dark:bg-slate-900 shadow-card border border-slate-100 dark:border-slate-800 p-5", className)}>
+    <div className={clsx("rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-slate-100 dark:border-zinc-700 p-5", className)}>
       <div className="flex items-start justify-between mb-3">
         <div className={clsx("w-10 h-10 rounded-xl flex items-center justify-center", iconColorMap[iconColor])}>
           {icon}

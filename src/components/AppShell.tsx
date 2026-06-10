@@ -142,10 +142,10 @@ export function AppShell({
       </>
 
       {/* ── Mobile top bar (hamburger) ── */}
-      <header className="fixed top-0 left-0 right-0 z-20 h-12 bg-white dark:bg-slate-950 border-b border-slate-100 dark:border-slate-800 flex items-center px-4 md:hidden">
+      <header className="fixed top-0 left-0 right-0 z-20 h-12 bg-white dark:bg-zinc-900 border-b border-slate-100 dark:border-zinc-700 flex items-center px-4 md:hidden">
         <button
           onClick={() => setDrawerOpen(true)}
-          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
           aria-label="Open navigation"
           aria-expanded={drawerOpen}
         >
@@ -153,7 +153,7 @@ export function AppShell({
             <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
           </svg>
         </button>
-        <div className="ml-3 font-semibold text-navy-600 dark:text-slate-100 text-sm tracking-tight">AUDITLY</div>
+        <div className="ml-3 font-semibold text-navy-600 dark:text-zinc-100 text-sm tracking-tight">AUDITLY</div>
       </header>
 
       {/* ── Content area ── */}
