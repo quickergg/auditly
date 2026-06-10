@@ -5,7 +5,7 @@ import { clsx } from "clsx";
 export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={clsx("bg-slate-200 animate-pulse rounded", className)}
+      className={clsx("bg-slate-200 dark:bg-zinc-700 animate-pulse rounded", className)}
       {...rest}
     />
   );

@@ -59,9 +59,9 @@ export function StudentList({ students }: { students: StudentRow[] }) {
           />
         </div>
         {students.length === 0 ? (
-          <p className="text-sm text-slate-500">No student accounts.</p>
+          <p className="text-sm text-slate-500 dark:text-zinc-400">No student accounts.</p>
         ) : filtered.length === 0 ? (
-          <p className="text-sm text-slate-500">No students match &ldquo;{query}&rdquo;.</p>
+          <p className="text-sm text-slate-500 dark:text-zinc-400">No students match &ldquo;{query}&rdquo;.</p>
         ) : (
           <div className="overflow-x-auto">
             <Table density="compact">
@@ -79,19 +79,19 @@ export function StudentList({ students }: { students: StudentRow[] }) {
                 {filtered.map((s) => (
                   <TR key={s.id} className="group">
                     <TD>
-                      <span className="font-medium text-slate-800">{s.lastName}, {s.firstName}</span>
+                      <span className="font-medium text-slate-800 dark:text-zinc-100">{s.lastName}, {s.firstName}</span>
                     </TD>
                     <TD>
-                      <span className="tabular-nums text-slate-600">{s.studentNumber}</span>
+                      <span className="tabular-nums text-slate-600 dark:text-zinc-300">{s.studentNumber}</span>
                     </TD>
                     <TD>
-                      <span className="tabular-nums text-slate-600">{s.yearLevel}</span>
+                      <span className="tabular-nums text-slate-600 dark:text-zinc-300">{s.yearLevel}</span>
                     </TD>
                     <TD>
-                      <span className="text-slate-500 text-sm">{s.email}</span>
+                      <span className="text-slate-500 dark:text-zinc-400 text-sm">{s.email}</span>
                     </TD>
                     <TD>
-                      <span className="text-slate-500 text-sm">{s.joinedAt}</span>
+                      <span className="text-slate-500 dark:text-zinc-400 text-sm">{s.joinedAt}</span>
                     </TD>
                     <TD>
                       <div className="flex items-center gap-2 justify-end">

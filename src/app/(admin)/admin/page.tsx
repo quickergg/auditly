@@ -179,7 +179,7 @@ export default async function AdminDashboard() {
                 { label: "Closed",    count: closedCount,    colorClass: "bg-emerald-500" },
               ] as const).map(({ label, count, colorClass }, i) => (
                 <div key={label} className="flex items-center gap-2">
-                  <span className="w-16 text-right text-xs text-slate-500 shrink-0">{label}</span>
+                  <span className="w-16 text-right text-xs text-slate-500 dark:text-zinc-400 shrink-0">{label}</span>
                   <AnimatedBar
                     percent={maxStatusCount > 0 ? (count / maxStatusCount) * 100 : 0}
                     colorClass={colorClass}
@@ -187,7 +187,7 @@ export default async function AdminDashboard() {
                     delay={400 + i * 100}
                     className="flex-1"
                   />
-                  <span className="w-6 text-xs tabular-nums text-slate-600 shrink-0">{count}</span>
+                  <span className="w-6 text-xs tabular-nums text-slate-600 dark:text-zinc-300 shrink-0">{count}</span>
                 </div>
               ))}
             </CardBody>
@@ -217,7 +217,7 @@ export default async function AdminDashboard() {
                           {f.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-sm text-slate-700 truncate">{f.name}</div>
+                          <div className="text-sm text-slate-700 dark:text-zinc-200 truncate">{f.name}</div>
                           <AnimatedBar
                             percent={(f.exams / maxExams) * 100}
                             colorClass="bg-brand-500"
@@ -252,13 +252,13 @@ export default async function AdminDashboard() {
                 <div className="space-y-2">
                   {examsWithNoQuestions > 0 && (
                     <div className="flex items-center justify-between text-sm py-1">
-                      <span className="text-slate-700">Exams with no questions</span>
+                      <span className="text-slate-700 dark:text-zinc-200">Exams with no questions</span>
                       <Badge variant="danger">{examsWithNoQuestions}</Badge>
                     </div>
                   )}
                   {classesWithNoExams > 0 && (
                     <div className="flex items-center justify-between text-sm py-1">
-                      <span className="text-slate-700">Classes with no exams</span>
+                      <span className="text-slate-700 dark:text-zinc-200">Classes with no exams</span>
                       <Badge variant="warning">{classesWithNoExams}</Badge>
                     </div>
                   )}
@@ -294,8 +294,8 @@ export default async function AdminDashboard() {
                     {recentSubmissions.map((a) => (
                       <TR key={a.id}>
                         <TD><span className="font-medium">{a.student.lastName}, {a.student.firstName}</span></TD>
-                        <TD><span className="text-slate-500">{a.exam.class.code} · {a.exam.title}</span></TD>
-                        <TD><span className="font-semibold tabular-nums text-slate-800">{a.percent != null ? `${Math.round(a.percent)}%` : "—"}</span></TD>
+                        <TD><span className="text-slate-500 dark:text-zinc-400">{a.exam.class.code} · {a.exam.title}</span></TD>
+                        <TD><span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-100">{a.percent != null ? `${Math.round(a.percent)}%` : "—"}</span></TD>
                         <TD><span className="caption-text">{a.enteredAt ? relativeTime(a.enteredAt) : "—"}</span></TD>
                       </TR>
                     ))}

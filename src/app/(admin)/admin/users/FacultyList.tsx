@@ -33,7 +33,7 @@ export function FacultyList({ faculty }: { faculty: FacultyRow[] }) {
         />
       )}
       {faculty.length === 0 ? (
-        <p className="text-sm text-slate-500">No faculty accounts.</p>
+        <p className="text-sm text-slate-500 dark:text-zinc-400">No faculty accounts.</p>
       ) : (
         <div className="overflow-x-auto">
           <Table density="compact">
@@ -50,16 +50,16 @@ export function FacultyList({ faculty }: { faculty: FacultyRow[] }) {
               {faculty.map((f) => (
                 <TR key={f.id} className="group">
                   <TD>
-                    <span className="font-medium text-slate-800">{f.lastName}, {f.firstName}</span>
+                    <span className="font-medium text-slate-800 dark:text-zinc-100">{f.lastName}, {f.firstName}</span>
                   </TD>
                   <TD>
-                    <span className="tabular-nums text-slate-600">{f.employeeId}</span>
+                    <span className="tabular-nums text-slate-600 dark:text-zinc-300">{f.employeeId}</span>
                   </TD>
                   <TD>
-                    <span className="text-slate-500 text-sm">{f.email}</span>
+                    <span className="text-slate-500 dark:text-zinc-400 text-sm">{f.email}</span>
                   </TD>
                   <TD>
-                    <span className="text-slate-500 text-sm">{f.joinedAt}</span>
+                    <span className="text-slate-500 dark:text-zinc-400 text-sm">{f.joinedAt}</span>
                   </TD>
                   <TD>
                     <div className="flex items-center gap-2 justify-end">

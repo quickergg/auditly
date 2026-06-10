@@ -113,7 +113,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                       <TD>
                         <Link
                           href={`/faculty/exams/${ex.id}`}
-                          className="font-medium text-slate-900 hover:text-brand-700 transition-colors"
+                          className="font-medium text-slate-900 dark:text-zinc-100 hover:text-brand-700 dark:hover:text-brand-400 transition-colors"
                         >
                           {ex.title}
                         </Link>
@@ -130,7 +130,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                         <span className="tabular-nums">{qCount}/{ex.totalItems}</span>
                       </TD>
                       <TD>
-                        <span className="tabular-nums text-slate-500">{scoredCount}/{enrollments.length}</span>
+                        <span className="tabular-nums text-slate-500 dark:text-zinc-400">{scoredCount}/{enrollments.length}</span>
                       </TD>
                       <TD>
                         <Link
@@ -189,13 +189,13 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                       <span className="mono-label text-slate-400">{e.student.studentNumber}</span>
                     </TD>
                     <TD>
-                      <span className="font-medium text-slate-800">{e.student.lastName}, {e.student.firstName}</span>
+                      <span className="font-medium text-slate-800 dark:text-zinc-100">{e.student.lastName}, {e.student.firstName}</span>
                     </TD>
                     <TD>
-                      <span className="text-slate-500">{e.student.yearLevel}</span>
+                      <span className="text-slate-500 dark:text-zinc-400">{e.student.yearLevel}</span>
                     </TD>
                     <TD>
-                      <span className="text-slate-500">{e.student.user.email}</span>
+                      <span className="text-slate-500 dark:text-zinc-400">{e.student.user.email}</span>
                     </TD>
                   </TR>
                 ))}

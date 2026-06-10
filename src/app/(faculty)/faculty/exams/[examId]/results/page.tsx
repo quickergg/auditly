@@ -143,7 +143,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">Score Distribution</h2>
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Score Distribution</h2>
               <div className="flex items-center gap-3 text-xs text-slate-400">
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-brand-600" />Passing</span>
                 <span className="flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-sm bg-slate-300" />Failing</span>
@@ -157,7 +157,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
                 const isPass = d.isPassBucket;
                 return (
                   <div key={d.label} className="flex-1 flex flex-col items-center gap-1.5">
-                    <span className="text-xs font-semibold text-slate-600">{d.count > 0 ? d.count : ""}</span>
+                    <span className="text-xs font-semibold text-slate-600 dark:text-zinc-300">{d.count > 0 ? d.count : ""}</span>
                     <div className="w-full flex items-end" style={{ height: "80px" }}>
                       <div
                         className={`w-full rounded-t-lg transition-all ${isPass ? "bg-brand-600" : "bg-slate-300"}`}
@@ -181,7 +181,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
         <Card>
           <CardHeader>
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">Topic Breakdown</h2>
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Topic Breakdown</h2>
               <p className="text-xs text-slate-400">Sorted by weakest first</p>
             </div>
           </CardHeader>
@@ -190,7 +190,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
               {topicBreakdown.map(({ topic, correct, total: t, rate }, index) => (
                 <div key={topic}>
                   <div className="flex justify-between text-sm mb-1">
-                    <span className="font-medium text-slate-700">{topic}</span>
+                    <span className="font-medium text-slate-700 dark:text-zinc-200">{topic}</span>
                     <span className="text-slate-400 tabular-nums">
                       {correct}/{t} <span className="text-slate-300">·</span> {rate.toFixed(0)}%
                     </span>
@@ -230,11 +230,11 @@ export default async function ResultsPage({ params }: { params: { examId: string
             </div>
           </CardHeader>
           <CardBody>
-            <div className="divide-y divide-slate-50">
+            <div className="divide-y divide-slate-50 dark:divide-zinc-700/50">
               {pendingStudents.map((s) => (
                 <div key={s.id} className="py-2 flex items-center gap-3 text-sm">
                   <span className="font-mono text-xs text-slate-400 w-24 shrink-0">{s.studentNumber}</span>
-                  <span className="text-slate-700">{s.lastName}, {s.firstName}</span>
+                  <span className="text-slate-700 dark:text-zinc-200">{s.lastName}, {s.firstName}</span>
                 </div>
               ))}
             </div>
@@ -246,7 +246,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-700">Submissions</h2>
+            <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Submissions</h2>
             <span className="text-xs text-slate-400">{total} result{total !== 1 ? "s" : ""}</span>
           </div>
         </CardHeader>
@@ -275,12 +275,12 @@ export default async function ResultsPage({ params }: { params: { examId: string
                         <span className="text-xs font-mono text-slate-400">{i + 1}</span>
                       </TD>
                       <TD>
-                        <span className="font-mono text-xs text-slate-500">{a.student.studentNumber}</span>
+                        <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">{a.student.studentNumber}</span>
                       </TD>
                       <TD>
                         <Link
                           href={`/faculty/attempts/${a.id}`}
-                          className="font-medium text-slate-900 hover:text-brand-700 transition-colors"
+                          className="font-medium text-slate-900 dark:text-zinc-100 hover:text-brand-700 dark:hover:text-brand-400 transition-colors"
                         >
                           {a.student.lastName}, {a.student.firstName}
                         </Link>

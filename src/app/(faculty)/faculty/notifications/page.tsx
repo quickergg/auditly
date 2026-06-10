@@ -39,7 +39,7 @@ export default async function FacultyNotificationsPage() {
         </Card>
       ) : (
         <Card>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-zinc-700">
             {notifications.map((n) => {
               const payload = JSON.parse(n.payload) as {
                 examTitle?: string;
@@ -49,7 +49,7 @@ export default async function FacultyNotificationsPage() {
               return (
                 <div
                   key={n.id}
-                  className={`flex items-start gap-3 px-5 py-4 hover:bg-slate-50 transition-colors${!n.readAt ? " bg-brand-50/30" : ""}`}
+                  className={`flex items-start gap-3 px-5 py-4 hover:bg-slate-50 dark:hover:bg-zinc-700/50 transition-colors${!n.readAt ? " bg-brand-50/30 dark:bg-brand-900/10" : ""}`}
                 >
                   <span
                     className={`mt-1.5 w-2 h-2 rounded-full shrink-0 flex-shrink-0${n.readAt ? " bg-slate-200" : " bg-brand-600"}`}
