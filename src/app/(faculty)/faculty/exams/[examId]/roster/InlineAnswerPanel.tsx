@@ -306,43 +306,43 @@ export function InlineAnswerPanel({
                         <div
                           key={r.questionId}
                           onClick={() => setActive(idx)}
-                          className={`group flex items-center border-l-2 py-[3px] pr-1 pl-1.5 cursor-pointer select-none transition-colors ${
+                          className={`group relative flex items-center border-l-2 py-[3px] px-1 cursor-pointer select-none transition-colors ${
                             isActive
                               ? "border-l-blue-500 dark:border-l-blue-400 bg-blue-50/50 dark:bg-blue-900/20"
                               : "border-l-transparent hover:bg-slate-50 dark:hover:bg-zinc-700/30"
                           }`}
                         >
-                          {/* Q# — fixed-width mono */}
-                          <span className="w-6 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500 text-right shrink-0 mr-2">
-                            {r.number}
-                          </span>
-
-                          {/* A–E option bubbles */}
-                          <div className="flex items-center gap-0.5">
-                            {CHOICES.map((c) => (
-                              <button
-                                key={c}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  pick(idx, r.chosen === c ? null : c);
-                                  if (idx < rows.length - 1) setActive(idx + 1);
-                                }}
-                                className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
-                                  r.chosen === c
-                                    ? "bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900"
-                                    : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-700 dark:hover:text-zinc-200"
-                                }`}
-                                aria-label={`Q${r.number} ${c}`}
-                                aria-pressed={r.chosen === c}
-                              >
-                                {c}
-                              </button>
-                            ))}
+                          {/* Q# + A–E centered as a unit within the row */}
+                          <div className="flex items-center gap-2 mx-auto">
+                            <span className="w-6 font-mono text-[10px] tabular-nums text-slate-400 dark:text-zinc-500 text-right shrink-0">
+                              {r.number}
+                            </span>
+                            <div className="flex items-center gap-0.5">
+                              {CHOICES.map((c) => (
+                                <button
+                                  key={c}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    pick(idx, r.chosen === c ? null : c);
+                                    if (idx < rows.length - 1) setActive(idx + 1);
+                                  }}
+                                  className={`w-5 h-5 rounded-full text-[10px] font-bold transition-colors shrink-0 ${
+                                    r.chosen === c
+                                      ? "bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900"
+                                      : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-700 dark:hover:text-zinc-200"
+                                  }`}
+                                  aria-label={`Q${r.number} ${c}`}
+                                  aria-pressed={r.chosen === c}
+                                >
+                                  {c}
+                                </button>
+                              ))}
+                            </div>
                           </div>
 
-                          {/* Right zone: answer echo / blank indicator — fades in on hover */}
-                          <div className="ml-auto pl-2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 ease-out shrink-0">
+                          {/* Answer echo — absolute so it doesn't pull centered block off-axis */}
+                          <div className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-150 ease-out">
                             {!isBlank ? (
                               <span className="text-[9px] font-mono font-semibold text-slate-400 dark:text-zinc-400">
                                 {r.chosen}
