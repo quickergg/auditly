@@ -52,6 +52,8 @@ export function InlineAnswerPanel({
   const [pending, setPending] = useState<"save" | "submit" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  // Tracks unsaved corrections on an already-submitted attempt
+  const [hasCorrections, setHasCorrections] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   const submitted = existingStatus === "SUBMITTED";
@@ -81,22 +83,22 @@ export function InlineAnswerPanel({
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Auto-focus and set first question active
+  // Auto-focus and activate first cell
   useEffect(() => {
-    if (!submitted && !creating) {
+    if (!creating) {
       containerRef.current?.focus();
       setActive(0);
     }
-  }, [submitted, creating]);
+  }, [creating]);
 
   function pick(idx: number, c: Choice | null) {
-    if (submitted) return;
     setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, chosen: c } : r)));
+    if (submitted) setHasCorrections(true);
   }
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (submitted || active === null) return;
+      if (active === null) return;
       const key = e.key.toUpperCase();
       if (CHOICES.includes(key as Choice)) {
         e.preventDefault();
@@ -117,7 +119,7 @@ export function InlineAnswerPanel({
         setActive(Math.max(0, active - 1));
       }
     },
-    [active, rows.length, submitted] // eslint-disable-line react-hooks/exhaustive-deps
+    [active, rows.length] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   useEffect(() => {
@@ -179,6 +181,48 @@ export function InlineAnswerPanel({
     onSubmitted(attemptId, score, percent, passed);
   }
 
+  // Overwrite answers on an already-submitted attempt and recalculate the score
+  async function rescoreAttempt() {
+    if (!attemptId) return;
+    if (!confirm("Override answers and re-score this attempt? The current score will be replaced.")) return;
+    setPending("submit");
+    setError(null);
+
+    const put = await fetch(`/api/attempts/${attemptId}/answers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: rows.map((r) => ({ questionId: r.questionId, chosen: r.chosen })) }),
+    });
+    if (!put.ok) {
+      const d = await put.json().catch(() => ({}));
+      setError(d.error ?? "Save failed");
+      setPending(null);
+      return;
+    }
+
+    const sub = await fetch(`/api/attempts/${attemptId}/submit`, { method: "POST" });
+    setPending(null);
+    if (!sub.ok) {
+      const d = await sub.json().catch(() => ({}));
+      setError(d.error ?? "Re-score failed");
+      return;
+    }
+    const { score, percent, passed } = await sub.json();
+    setHasCorrections(false);
+    onSubmitted(attemptId, score, percent, passed);
+  }
+
+  function discardCorrections() {
+    const answerMap = new Map(existingAnswers.map((a) => [a.questionId, a.chosen as Choice | null]));
+    setRows(questions.map((q) => ({
+      questionId: q.id,
+      number: q.number,
+      chosen: answerMap.get(q.id) ?? null,
+    })));
+    setHasCorrections(false);
+    setError(null);
+  }
+
   if (creating) {
     return (
       <div className="px-6 py-4 border-t border-slate-200 bg-slate-50 text-sm text-slate-500">
@@ -199,12 +243,12 @@ export function InlineAnswerPanel({
     <div
       ref={containerRef}
       tabIndex={-1}
-      className="border-t border-slate-200 bg-slate-50 outline-none"
+      className="border-t border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/50 outline-none"
     >
       <div className="px-4 py-3 space-y-3">
-        {/* Submitted summary */}
+        {/* Submitted score summary */}
         {submitted && (
-          <div className="flex items-center gap-3 text-sm">
+          <div className="flex items-center gap-3 text-sm flex-wrap">
             <span className="font-semibold">
               {existingScore}/{totalItems} &nbsp;({existingPercent?.toFixed(1)}%)
             </span>
@@ -218,11 +262,14 @@ export function InlineAnswerPanel({
               {existingPassed ? "PASSED" : "FAILED"}
             </span>
             <span className="text-xs text-slate-400">passing: {passingPercent}%</span>
+            {hasCorrections && (
+              <span className="text-xs text-amber-700 font-medium">· Unsaved corrections</span>
+            )}
           </div>
         )}
 
-        {/* Blank count warning */}
-        {!submitted && blankCount > 0 && (
+        {/* Blank count warning (encoding mode or correcting) */}
+        {(!submitted || hasCorrections) && blankCount > 0 && (
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
             {blankCount} unanswered · click any cell then press <kbd className="font-mono bg-white border rounded px-1">A</kbd>–<kbd className="font-mono bg-white border rounded px-1">E</kbd> to encode fast · arrows navigate
           </p>
@@ -253,15 +300,13 @@ export function InlineAnswerPanel({
                         return (
                           <div
                             key={r.questionId}
-                            onClick={() => !submitted && setActive(idx)}
-                            className={`flex items-center gap-1 rounded border px-2 py-1.5 select-none transition-colors ${
-                              !submitted ? "cursor-pointer" : ""
-                            } ${
-                              active === idx && !submitted
+                            onClick={() => setActive(idx)}
+                            className={`flex items-center gap-1 rounded border px-2 py-1.5 cursor-pointer select-none transition-colors ${
+                              active === idx
                                 ? "border-blue-400 bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 shadow-sm"
                                 : r.chosen !== null
                                 ? "border-slate-300 bg-white dark:border-zinc-600 dark:bg-zinc-700/60"
-                                : submitted
+                                : submitted && !hasCorrections
                                 ? "border-slate-200 bg-slate-50 dark:border-zinc-700 dark:bg-zinc-800"
                                 : "border-amber-200 bg-amber-50/40 dark:border-amber-700/50 dark:bg-zinc-800"
                             }`}
@@ -274,7 +319,6 @@ export function InlineAnswerPanel({
                               <button
                                 key={c}
                                 type="button"
-                                disabled={submitted}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   pick(idx, r.chosen === c ? null : c);
@@ -284,7 +328,7 @@ export function InlineAnswerPanel({
                                   r.chosen === c
                                     ? "bg-slate-800 dark:bg-zinc-200 text-white dark:text-zinc-900"
                                     : "text-slate-400 dark:text-zinc-500 hover:bg-slate-200 dark:hover:bg-zinc-600 hover:text-slate-700 dark:hover:text-zinc-200"
-                                } disabled:cursor-default disabled:opacity-60`}
+                                }`}
                                 aria-label={`Q${r.number} ${c}`}
                                 aria-pressed={r.chosen === c}
                               >
@@ -302,7 +346,7 @@ export function InlineAnswerPanel({
           );
         })()}
 
-        {/* Action bar */}
+        {/* Action bar — encoding */}
         {!submitted && (
           <div className="flex items-center gap-2 flex-wrap pt-1">
             <Button
@@ -323,6 +367,28 @@ export function InlineAnswerPanel({
             {savedAt && (
               <span className="text-xs text-slate-400">Saved {savedAt}</span>
             )}
+            {error && <span className="text-xs text-red-600">{error}</span>}
+          </div>
+        )}
+
+        {/* Action bar — correction (submitted + edited) */}
+        {submitted && hasCorrections && (
+          <div className="flex items-center gap-2 flex-wrap pt-1">
+            <Button
+              size="sm"
+              onClick={rescoreAttempt}
+              disabled={pending !== null}
+            >
+              {pending === "submit" ? "Re-scoring…" : "Re-score"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={discardCorrections}
+              disabled={pending !== null}
+            >
+              Discard changes
+            </Button>
             {error && <span className="text-xs text-red-600">{error}</span>}
           </div>
         )}
