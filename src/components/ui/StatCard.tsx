@@ -22,7 +22,7 @@ interface StatCardProps {
 
 const iconColorMap: Record<IconColor, string> = {
   brand:   "bg-brand-100 text-brand-600",
-  navy:    "bg-navy-100 text-navy-600",
+  navy:    "bg-navy-100 text-navy-600 dark:bg-slate-700 dark:text-slate-200",
   success: "bg-emerald-50 text-emerald-600",
   warning: "bg-amber-50 text-amber-600",
   neutral: "bg-slate-100 text-slate-500",

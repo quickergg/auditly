@@ -220,8 +220,7 @@ export function Sidebar({
               A
             </div>
             <div className="min-w-0 flex-1">
-              <div className="font-semibold text-navy-600 dark:text-navy-300 tracking-tight text-sm leading-tight">AUDITLY</div>
-              <div className="text-xs text-slate-400 dark:text-slate-500 leading-tight">Academic Audit Platform</div>
+              <div className="font-semibold text-navy-600 dark:text-slate-100 tracking-tight text-sm leading-tight">AUDITLY</div>
             </div>
             {onToggleCollapse && (
               <button
@@ -301,7 +300,7 @@ export function Sidebar({
                   {/* Tooltip when collapsed */}
                   {collapsed && (
                     <div className="absolute left-[80px] top-1/2 -translate-y-1/2 z-50 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-[120ms]">
-                      <div className="bg-navy-600 text-white text-xs px-2.5 py-1.5 rounded-lg shadow-dropdown whitespace-nowrap">
+                      <div className="bg-slate-700 text-white text-xs px-2.5 py-1.5 rounded-lg shadow-dropdown whitespace-nowrap">
                         {item.label}
                       </div>
                     </div>

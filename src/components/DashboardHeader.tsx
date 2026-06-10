@@ -20,7 +20,7 @@ export function DashboardHeader({ firstName, subLine, actions }: DashboardHeader
   return (
     <div className="flex items-start justify-between gap-4 flex-wrap animate-fade-up">
       <div>
-        <h1 className="text-2xl font-bold text-navy-600 tracking-tight">
+        <h1 className="text-2xl font-bold text-navy-600 dark:text-slate-100 tracking-tight">
           {greeting}, {firstName}
         </h1>
         <p className="text-sm text-slate-400 mt-0.5">{subLine}</p>

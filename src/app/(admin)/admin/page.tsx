@@ -114,7 +114,7 @@ export default async function AdminDashboard() {
             metric={studentCount.toString()}
             label="Total Students"
             context={`${facultyCount} faculty managing ${classCount} classes`}
-            className="bg-gradient-to-br from-navy-600 to-navy-800"
+            className="bg-gradient-to-br from-navy-600 to-navy-800 dark:from-slate-700 dark:to-slate-900"
           />
         </div>
 

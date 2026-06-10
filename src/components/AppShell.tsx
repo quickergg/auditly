@@ -117,7 +117,7 @@ export function AppShell({
         <div
           className={clsx(
             "fixed inset-0 z-40 md:hidden",
-            "bg-navy-900/50 backdrop-blur-sm",
+            "bg-slate-900/60 backdrop-blur-sm",
             "transition-opacity duration-[--duration-slow]",
             drawerOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
           )}
@@ -153,7 +153,7 @@ export function AppShell({
             <line x1="3" y1="6" x2="21" y2="6" /><line x1="3" y1="12" x2="21" y2="12" /><line x1="3" y1="18" x2="21" y2="18" />
           </svg>
         </button>
-        <div className="ml-3 font-semibold text-navy-600 dark:text-navy-300 text-sm tracking-tight">AUDITLY</div>
+        <div className="ml-3 font-semibold text-navy-600 dark:text-slate-100 text-sm tracking-tight">AUDITLY</div>
       </header>
 
       {/* ── Content area ── */}
