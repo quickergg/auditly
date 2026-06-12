@@ -1,4 +1,3 @@
-# omr-service/format_utils.py
 """
 Utilities to normalize uploaded file bytes into a list of raw image
 byte strings regardless of whether the upload is a JPEG, PNG, PDF, or ZIP.
@@ -10,6 +9,10 @@ from pathlib import Path
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
 
+class PdfExpansionError(Exception):
+    """Raised when a PDF cannot be converted to images (e.g., Poppler not installed)."""
+
+
 def expand_upload(filename: str, data: bytes) -> list[tuple[str, bytes]]:
     """
     Given an uploaded file's name and bytes, return a list of
@@ -17,8 +20,12 @@ def expand_upload(filename: str, data: bytes) -> list[tuple[str, bytes]]:
 
     Handles:
       - JPEG / PNG  -> [(filename, data)]
-      - PDF         -> [(filename_p1.png, page1_bytes), ...]
+      - PDF         -> [(stem_p1.jpg, page1_bytes), ...]
       - ZIP         -> expand and recurse on images inside
+
+    Raises:
+        PdfExpansionError: when a PDF cannot be rendered. Callers must catch
+            this and surface a clear error — never let it reach process_image().
     """
     ext = Path(filename).suffix.lower()
 
@@ -31,24 +38,44 @@ def expand_upload(filename: str, data: bytes) -> list[tuple[str, bytes]]:
     if ext == ".zip":
         return _zip_to_images(data)
 
-    # Unknown format -- return as-is and let process_image handle the error
+    # Unknown format — return as-is and let process_image handle the error
     return [(filename, data)]
 
 
 def _pdf_to_images(pdf_name: str, data: bytes) -> list[tuple[str, bytes]]:
-    """Convert each page of a PDF to a PNG image."""
+    """Convert each page of a PDF to a JPEG image.
+
+    Raises:
+        PdfExpansionError: when Poppler is not installed, the PDF is corrupt,
+            or conversion fails for any other reason.
+    """
     try:
         from pdf2image import convert_from_bytes
-        pages = convert_from_bytes(data, dpi=300, fmt="png")
-    except Exception:
-        return [(pdf_name, data)]  # process_image will fail gracefully
+        from pdf2image.exceptions import (
+            PDFInfoNotInstalledError,
+            PDFPageCountError,
+            PDFSyntaxError,
+        )
+    except ImportError as e:
+        raise PdfExpansionError("pdf2image is not installed") from e
+
+    try:
+        pages = convert_from_bytes(data, dpi=300)
+    except PDFInfoNotInstalledError as e:
+        raise PdfExpansionError(
+            "PDF processing is unavailable: Poppler is not installed or not in PATH"
+        ) from e
+    except (PDFPageCountError, PDFSyntaxError) as e:
+        raise PdfExpansionError(f"PDF is corrupt or unreadable: {e}") from e
+    except Exception as e:
+        raise PdfExpansionError(f"PDF conversion failed: {e}") from e
 
     results = []
     stem = Path(pdf_name).stem
     for i, page in enumerate(pages, start=1):
         buf = io.BytesIO()
-        page.save(buf, format="PNG")
-        results.append((f"{stem}_p{i}.png", buf.getvalue()))
+        page.save(buf, format="JPEG", quality=90)
+        results.append((f"{stem}_p{i}.jpg", buf.getvalue()))
     return results
 
 
