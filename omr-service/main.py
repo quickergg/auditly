@@ -1,12 +1,14 @@
 # omr-service/main.py
+import base64
 import logging
+from pathlib import Path
 from typing import Annotated
 
 import numpy as np
 from fastapi import FastAPI, UploadFile, File
 
-from processor import process_image, validate_image
-from format_utils import expand_upload
+from processor import process_image, validate_image, SheetResult
+from format_utils import expand_upload, PdfExpansionError
 from constants import (
     CANONICAL_W, CANONICAL_H,
     BUBBLE_SAMPLE_RADIUS, FILL_THRESHOLD,
@@ -44,22 +46,40 @@ async def process_sheets(
 
     Accepts: JPEG, PNG (single), PDF (one sheet per page), ZIP (images inside).
     Returns: { "sheets": [ SheetResult, ... ] }
+
+    Each result for a PDF-sourced page includes page_img_b64 (base64 JPEG of the
+    rendered page) so the caller can store a per-page display image. Non-PDF results
+    have page_img_b64=null.
     """
-    image_list: list[tuple[str, bytes]] = []
+    results = []
+
     for upload in files:
         raw = await upload.read()
-        image_list.extend(expand_upload(upload.filename or "upload", raw))
-        logger.info(
-            "process: received %r — %d bytes, expanded to %d image(s)",
-            upload.filename, len(raw), len(image_list),
-        )
+        filename = upload.filename or "upload"
+        logger.info("process: received %r — %d bytes", filename, len(raw))
 
-    results = []
-    for idx, (name, img_bytes) in enumerate(image_list):
-        sheet_id = f"proc_{idx}"
-        logger.info("process: sheet %d/%d — %r", idx + 1, len(image_list), name)
-        sheet = process_image(img_bytes, sheet_id=sheet_id)
-        results.append(sheet.to_dict())
+        try:
+            image_list = expand_upload(filename, raw)
+        except PdfExpansionError as e:
+            logger.error("process: PDF expansion failed for %r: %s", filename, e)
+            d = SheetResult(
+                processing_error=f"pdf_rendering_unavailable: {e}",
+                failed_stage="pdf_expand",
+            ).to_dict()
+            d["page_img_b64"] = None
+            results.append(d)
+            continue
+
+        logger.info("process: %r expanded to %d image(s)", filename, len(image_list))
+        is_pdf = Path(filename).suffix.lower() == ".pdf"
+
+        for name, img_bytes in image_list:
+            sheet_id = f"proc_{len(results)}"
+            logger.info("process: sheet %d — %r", len(results) + 1, name)
+            sheet = process_image(img_bytes, sheet_id=sheet_id)
+            d = sheet.to_dict()
+            d["page_img_b64"] = base64.b64encode(img_bytes).decode() if is_pdf else None
+            results.append(d)
 
     logger.info("process: done — %d sheet(s) returned", len(results))
     return {"sheets": results}
@@ -89,7 +109,10 @@ async def debug_sheet(
     raw = await upload.read()
     logger.info("debug: received %r — %d bytes", upload.filename, len(raw))
 
-    image_list = expand_upload(upload.filename or "upload", raw)
+    try:
+        image_list = expand_upload(upload.filename or "upload", raw)
+    except PdfExpansionError as e:
+        return {"error": f"pdf_rendering_unavailable: {e}"}
     if not image_list:
         return {"error": "Could not extract any images from upload"}
 
