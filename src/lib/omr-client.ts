@@ -33,7 +33,7 @@ export async function callOmrService(files: OmrFile[]): Promise<OmrSheetResult[]
     form.append("files", new Blob([f.buffer], { type: f.mimeType }), f.name);
   }
 
-  const timeoutMs = Number(process.env.OMR_TIMEOUT_MS ?? 30_000);
+  const timeoutMs = Number(process.env.OMR_TIMEOUT_MS ?? 180_000);
   const res = await fetch(`${baseUrl}/process`, {
     method: "POST",
     body: form,
