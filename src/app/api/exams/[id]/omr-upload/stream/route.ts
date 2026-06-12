@@ -154,6 +154,21 @@ export async function POST(
           for (const result of results) {
             const sheetId = randomUUID();
 
+            // For PDF uploads the Python service returns a base64 JPEG of each rendered page.
+            // Write it as a .jpg so the UI can display it in an <img> tag.
+            // For JPEG/PNG/ZIP uploads page_img_b64 is null — reuse the source file path.
+            let sheetRelPath: string;
+            if (result.page_img_b64) {
+              const pageId = randomUUID();
+              sheetRelPath = `uploads/omr/${params.id}/${pageId}.jpg`;
+              await writeFile(
+                join(process.cwd(), sheetRelPath),
+                Buffer.from(result.page_img_b64, "base64"),
+              );
+            } else {
+              sheetRelPath = sourceRelPath;
+            }
+
             const matchResult = matchStudents(result.detected_student_no, enrolled);
             let matchStatus: string = matchResult.matchStatus;
 
@@ -187,8 +202,7 @@ export async function POST(
               data: {
                 id: sheetId,
                 uploadId: upload.id,
-                // Fix #3 & #4: shared forward-slash path, no per-sheet file write
-                imageStoragePath: sourceRelPath,
+                imageStoragePath: sheetRelPath,
                 detectedStudentNo: result.detected_student_no ?? undefined,
                 detectedName: result.detected_name ?? undefined,
                 ocrConfidence: result.ocr_confidence,

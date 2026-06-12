@@ -17,6 +17,8 @@ export interface OmrSheetResult {
   answers: Record<string, string | null>; // "1"→"A", "2"→null, ...
   bubble_issues: OmrBubbleIssue[];
   processing_error: string | null;
+  /** Base64-encoded JPEG of the rendered PDF page. Null for JPEG/PNG/ZIP uploads. */
+  page_img_b64?: string | null;
 }
 
 /**

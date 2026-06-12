@@ -119,9 +119,18 @@ export async function POST(
 
       for (const result of results) {
         const sheetId = randomUUID();
-        const ext = extname(omrFile.name) || ".jpg";
-        const relPath = join("uploads", "omr", params.id, `${sheetId}${ext}`);
-        await writeFile(join(process.cwd(), relPath), buf);
+        let relPath: string;
+        if (result.page_img_b64) {
+          relPath = join("uploads", "omr", params.id, `${sheetId}.jpg`);
+          await writeFile(
+            join(process.cwd(), relPath),
+            Buffer.from(result.page_img_b64, "base64"),
+          );
+        } else {
+          const ext = extname(omrFile.name) || ".jpg";
+          relPath = join("uploads", "omr", params.id, `${sheetId}${ext}`);
+          await writeFile(join(process.cwd(), relPath), buf);
+        }
 
         // Roster matching
         const matchResult = matchStudents(result.detected_student_no, enrolled);
