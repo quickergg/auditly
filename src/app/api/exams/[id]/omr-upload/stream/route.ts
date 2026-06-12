@@ -150,7 +150,7 @@ export async function POST(
           }
 
           // One result per detected sheet (PDF/ZIP may produce multiple).
-          // Fix #3: all sheets from this source file share the same stored path (no buffer re-writes).
+          // PDF uploads get a per-page JPEG written from page_img_b64; JPEG/PNG/ZIP reuse sourceRelPath.
           for (const result of results) {
             const sheetId = randomUUID();
 
