@@ -8,6 +8,7 @@ export const runtime = "nodejs";
 export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
   const auth = await requireRole(["FACULTY"]);
   if (!auth.ok) return auth.response;
+  if (!auth.user.facultyId) return jsonError("Faculty profile missing", 403);
   const exam = await prisma.exam.findUnique({
     where: { id: params.id },
     include: { class: true },

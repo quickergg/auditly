@@ -222,7 +222,7 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     setSaving(true);
 
     try {
-      let questionsToSave: ReturnType<typeof previewRowToSavePayload>[];
+      let questionsToSave: (ReturnType<typeof previewRowToSavePayload> | (Omit<ReturnType<typeof previewRowToSavePayload>, "choicesMeta"> & { choicesMeta: string | undefined }))[];
 
       if (mergeMode === "replace") {
         questionsToSave = previewRows.map((r, i) => previewRowToSavePayload(r, i + 1));
@@ -235,7 +235,7 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
           choiceA: r.choiceA, choiceB: r.choiceB, choiceC: r.choiceC,
           choiceD: r.choiceD, choiceE: r.choiceE,
           correctChoice: r.correctChoice,
-          choicesMeta: r.choicesMeta ?? "",
+          choicesMeta: r.choicesMeta ?? undefined,
         }));
         const importedPayload = previewRows.map((r, i) => previewRowToSavePayload(r, lastNum + i + 1));
         questionsToSave = [...existingPayload, ...importedPayload];
