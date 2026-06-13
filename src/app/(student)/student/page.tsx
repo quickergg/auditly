@@ -50,6 +50,7 @@ export default async function StudentDashboard() {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="col-span-2 sm:col-span-1 animate-fade-up" style={{ animationDelay: "80ms" }}>
           <StatCard hero
+            href="/student/exams"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             metric={overallAvg !== null ? `${overallAvg.toFixed(1)}%` : "—"}
             label="Overall Average"
@@ -59,12 +60,14 @@ export default async function StudentDashboard() {
         </div>
         <div className="animate-fade-up" style={{ animationDelay: "120ms" }}>
           <StatCard
+            href="/student/exams"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>}
             metric={attempts.length.toString()} label="Exams Taken" context="Total submitted attempts" iconColor="navy"
           />
         </div>
         <div className="animate-fade-up" style={{ animationDelay: "160ms" }}>
           <StatCard
+            href="/student/exams"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             metric={passCount.toString()} label="Passed"
             context={attempts.length > 0 ? `${Math.round(passRatePct)}% pass rate` : "No results yet"} iconColor="success"
@@ -72,6 +75,7 @@ export default async function StudentDashboard() {
         </div>
         <div className="animate-fade-up" style={{ animationDelay: "200ms" }}>
           <StatCard
+            href="/student/exams"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18" strokeWidth="1.8" strokeLinecap="round" /><line x1="6" y1="6" x2="18" y2="18" strokeWidth="1.8" strokeLinecap="round" /></svg>}
             metric={failCount.toString()} label="Failed"
             context={failCount > 0 ? "Review these exams" : "Clean record"}

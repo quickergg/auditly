@@ -1,5 +1,6 @@
 // src/components/ui/StatCard.tsx
 "use client";
+import Link from "next/link";
 import { ReactNode } from "react";
 import { clsx } from "clsx";
 import { useCounter } from "@/hooks/useCounter";
@@ -18,6 +19,8 @@ interface StatCardProps {
   hero?: boolean;
   iconColor?: IconColor;
   className?: string;
+  /** When provided the card becomes a navigation link */
+  href?: string;
 }
 
 const iconColorMap: Record<IconColor, string> = {
@@ -78,13 +81,17 @@ export function StatCard({
   hero = false,
   iconColor = "brand",
   className,
+  href,
 }: StatCardProps) {
+  const isLink = Boolean(href);
+
   if (hero) {
-    return (
+    const card = (
       <div
         className={clsx(
-          "rounded-3xl p-6 shadow-modal text-white",
+          "rounded-3xl p-6 shadow-modal text-white relative overflow-hidden",
           "bg-gradient-to-br from-brand-600 to-brand-800",
+          isLink && "transition-all duration-200 group-hover:scale-[1.015] group-hover:shadow-modal group-focus-visible:ring-2 group-focus-visible:ring-white/60 group-focus-visible:outline-none",
           className
         )}
       >
@@ -101,12 +108,30 @@ export function StatCard({
         <AnimatedMetric metric={metric} hero />
         <p className="text-xs font-semibold uppercase tracking-wide text-white/70 mt-1">{label}</p>
         <p className="text-xs text-white/60 mt-1">{context}</p>
+        {isLink && (
+          <span className="absolute bottom-3 right-4 text-[10px] font-medium text-white/50 opacity-0 group-hover:opacity-100 transition-opacity duration-150 select-none">
+            View →
+          </span>
+        )}
       </div>
     );
+
+    if (isLink) {
+      return (
+        <Link href={href!} className="group block focus-visible:outline-none">
+          {card}
+        </Link>
+      );
+    }
+    return card;
   }
 
-  return (
-    <div className={clsx("rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-slate-100 dark:border-zinc-700 p-5", className)}>
+  const card = (
+    <div className={clsx(
+      "rounded-xl bg-white dark:bg-zinc-800 shadow-card border border-slate-100 dark:border-zinc-700 p-5 relative overflow-hidden",
+      isLink && "transition-all duration-200 group-hover:shadow-card-hover group-hover:scale-[1.015] group-focus-visible:ring-2 group-focus-visible:ring-brand-500 group-focus-visible:outline-none",
+      className
+    )}>
       <div className="flex items-start justify-between mb-3">
         <div className={clsx("w-10 h-10 rounded-xl flex items-center justify-center", iconColorMap[iconColor])}>
           {icon}
@@ -120,6 +145,20 @@ export function StatCard({
       <AnimatedMetric metric={metric} hero={false} />
       <p className="card-title mt-1">{label}</p>
       <p className="caption-text mt-1">{context}</p>
+      {isLink && (
+        <span className="absolute bottom-3 right-4 text-[10px] font-medium text-brand-500 dark:text-brand-400 opacity-0 group-hover:opacity-100 transition-opacity duration-150 select-none">
+          View →
+        </span>
+      )}
     </div>
   );
+
+  if (isLink) {
+    return (
+      <Link href={href!} className="group block focus-visible:outline-none">
+        {card}
+      </Link>
+    );
+  }
+  return card;
 }

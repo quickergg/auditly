@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { clsx } from "clsx";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -62,17 +63,19 @@ const ALLOWED_EXT = ".jpg, .jpeg, .png, .pdf, .zip";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
-function matchStatusConfig(status: string) {
+function matchStatusConfig(status: string): {
+  bg: string; text: string; icon: string; label: string;
+} {
   switch (status) {
     case "MATCHED":
-      return { bg: "bg-green-100", text: "text-green-800", icon: "✓" };
+      return { bg: "bg-emerald-100 dark:bg-emerald-900/25", text: "text-emerald-800 dark:text-emerald-300", icon: "✓", label: "Verified" };
     case "UNMATCHED":
-      return { bg: "bg-amber-100", text: "text-amber-800", icon: "⚠" };
+      return { bg: "bg-amber-50 dark:bg-amber-900/20", text: "text-amber-900 dark:text-amber-400", icon: "⚑", label: "Unmatched" };
     case "DUPLICATE":
-      return { bg: "bg-purple-100", text: "text-purple-800", icon: "↩" };
+      return { bg: "bg-purple-100 dark:bg-purple-900/25", text: "text-purple-800 dark:text-purple-300", icon: "↩", label: "Duplicate" };
     case "ERROR":
     default:
-      return { bg: "bg-red-100", text: "text-red-800", icon: "✗" };
+      return { bg: "bg-amber-100 dark:bg-amber-900/20", text: "text-amber-900 dark:text-amber-400", icon: "⚠", label: "Requires Attention" };
   }
 }
 
@@ -103,7 +106,7 @@ function SheetChip({ sheet }: { sheet: SheetSummary }) {
       <div className="flex items-center gap-2">
         <span className="shrink-0">{cfg.icon}</span>
         <span className="truncate max-w-xs">{primaryLabel}</span>
-        <span className="shrink-0 opacity-60">{sheet.matchStatus}</span>
+        <span className="shrink-0 opacity-60">{cfg.label}</span>
       </div>
       {errorDetail && (
         <div className="text-[10px] opacity-70 truncate pl-5 font-mono">
@@ -125,6 +128,9 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
   const [rejectedCount, setRejectedCount] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
+  // Progress tracking
+  const uploadStartRef = useRef<number>(0);
+  const [nowMs, setNowMs] = useState(0);
 
   // ── Auto-focus on open ───────────────────────────────────────────────────
 
@@ -141,6 +147,14 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [phase, onClose]);
+
+  // ── Progress timer ───────────────────────────────────────────────────────
+
+  useEffect(() => {
+    if (phase !== "uploading") return;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [phase]);
 
   // ── File management ──────────────────────────────────────────────────────
 
@@ -166,6 +180,8 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
 
   async function handleUpload() {
     if (files.length === 0 || examStatus === "DRAFT") return;
+    uploadStartRef.current = Date.now();
+    setNowMs(Date.now());
     setPhase("uploading");
     setSheets([]);
     setErrorMsg(null);
@@ -402,36 +418,109 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
           )}
 
           {/* ── Phase: uploading ── */}
-          {phase === "uploading" && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 text-sm text-slate-600">
-                <svg
-                  className="w-4 h-4 animate-spin text-brand-500 shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path
-                    className="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                  />
-                </svg>
-                <span>
-                  Processing
-                  {sheets.length > 0 ? ` — ${sheets.length} sheet${sheets.length !== 1 ? "s" : ""} so far` : "…"}
-                </span>
-              </div>
+          {phase === "uploading" && (() => {
+            const estimatedTotal = Math.max(files.length, sheets.length, 1);
+            const processed      = sheets.length;
+            const remaining      = Math.max(estimatedTotal - processed, 0);
+            const progressPct    = Math.min((processed / estimatedTotal) * 100, 93);
+            const elapsedSec     = uploadStartRef.current > 0
+              ? Math.max((nowMs - uploadStartRef.current) / 1000, 0.5)
+              : 0.5;
+            const rate           = elapsedSec > 1 && processed > 1 ? processed / elapsedSec : 0;
+            const etaSec         = rate > 0 && remaining > 0 ? Math.ceil(remaining / rate) : null;
 
-              {sheets.length > 0 && (
-                <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
-                  {sheets.map((s) => (
-                    <SheetChip key={s.sheetId} sheet={s} />
+            const matchedSoFar  = sheets.filter((s) => s.matchStatus === "MATCHED").length;
+            const reviewSoFar   = sheets.filter((s) => ["UNMATCHED", "DUPLICATE"].includes(s.matchStatus)).length;
+            const errorsSoFar   = sheets.filter((s) => s.matchStatus === "ERROR").length;
+
+            return (
+              <div className="space-y-4">
+                {/* Title row */}
+                <div className="flex items-center gap-2">
+                  <svg className="w-4 h-4 animate-spin text-brand-500 shrink-0" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
+                    Processing OMR Sheets
+                  </span>
+                </div>
+
+                {/* Progress bar */}
+                <div>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span className="text-xs text-slate-500 dark:text-zinc-400">Analyzing uploaded files…</span>
+                    <span className="text-xs tabular-nums font-semibold text-slate-700 dark:text-zinc-200">
+                      {Math.round(progressPct)}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 bg-slate-100 dark:bg-zinc-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-brand-500 rounded-full transition-all duration-500 ease-out"
+                      style={{ width: `${progressPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Stats grid */}
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  {([
+                    { value: files.length, label: "Uploaded" },
+                    { value: processed,    label: "Processed", highlight: true },
+                    { value: remaining,    label: "Remaining" },
+                  ] as const).map(({ value, label, highlight }) => (
+                    <div key={label} className="bg-slate-50 dark:bg-zinc-700/50 rounded-lg px-3 py-2">
+                      <div className={clsx(
+                        "text-xl font-bold tabular-nums",
+                        highlight ? "text-brand-600 dark:text-brand-400" : "text-slate-700 dark:text-zinc-200"
+                      )}>
+                        {value}
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">{label}</div>
+                    </div>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
+
+                {/* Time + keep-open notice */}
+                <p className="text-xs text-slate-400 dark:text-zinc-500 text-center">
+                  {etaSec !== null
+                    ? `~${etaSec}s remaining`
+                    : "Calculating remaining time…"}
+                  {" · "}Please keep this page open.
+                </p>
+
+                {/* Live match summary (once we have sheets) */}
+                {processed > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {matchedSoFar > 0 && (
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 font-medium">
+                        ✓ {matchedSoFar} verified
+                      </span>
+                    )}
+                    {reviewSoFar > 0 && (
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-400 font-medium">
+                        ⚑ {reviewSoFar} need review
+                      </span>
+                    )}
+                    {errorsSoFar > 0 && (
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-200 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-medium">
+                        ⚠ {errorsSoFar} require attention
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Scrollable sheet chips */}
+                {sheets.length > 0 && (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                    {sheets.map((s) => (
+                      <SheetChip key={s.sheetId} sheet={s} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* ── Phase: done ── */}
           {phase === "done" && (
@@ -449,18 +538,18 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
               {/* Summary chips */}
               <div className="flex flex-wrap gap-2">
                 {matchedCount > 0 && (
-                  <span className="text-xs px-3 py-1 rounded-full bg-green-100 text-green-800 font-medium">
-                    ✓ {matchedCount} matched
+                  <span className="text-xs px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 font-medium">
+                    ✓ {matchedCount} verified
                   </span>
                 )}
                 {needsReviewCount > 0 && (
-                  <span className="text-xs px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-medium">
-                    ⚠ {needsReviewCount} need review
+                  <span className="text-xs px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-400 font-medium">
+                    ⚑ {needsReviewCount} need review
                   </span>
                 )}
                 {errorCount > 0 && (
-                  <span className="text-xs px-3 py-1 rounded-full bg-red-100 text-red-800 font-medium">
-                    ✗ {errorCount} error{errorCount !== 1 ? "s" : ""}
+                  <span className="text-xs px-3 py-1 rounded-full bg-amber-200 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 font-medium">
+                    ⚠ {errorCount} require attention
                   </span>
                 )}
               </div>

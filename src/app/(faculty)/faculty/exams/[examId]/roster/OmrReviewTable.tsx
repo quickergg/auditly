@@ -43,37 +43,37 @@ function rowStyle(sheet: ReviewSheet): {
 } {
   if (sheet.matchStatus === "MATCHED" && sheet.bubbleIssues.length === 0) {
     return {
-      row: "bg-green-50",
-      badge: "bg-green-100 text-green-800",
-      label: "Matched",
+      row: "bg-emerald-50 dark:bg-emerald-900/10",
+      badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300",
+      label: "Verified",
     };
   }
   if (sheet.matchStatus === "MATCHED" && sheet.bubbleIssues.length > 0) {
     return {
-      row: "bg-amber-50",
-      badge: "bg-amber-100 text-amber-800",
-      label: "Needs Fix",
+      row: "bg-amber-50/60 dark:bg-amber-900/10",
+      badge: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300",
+      label: "Needs Review",
     };
   }
   if (sheet.matchStatus === "DUPLICATE") {
     return {
-      row: "bg-purple-50",
-      badge: "bg-purple-100 text-purple-800",
+      row: "bg-purple-50 dark:bg-purple-900/10",
+      badge: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300",
       label: "Duplicate",
     };
   }
   if (sheet.matchStatus === "UNMATCHED") {
     return {
-      row: "bg-red-50",
-      badge: "bg-red-100 text-red-800",
+      row: "bg-slate-50 dark:bg-zinc-800/60",
+      badge: "bg-amber-100/70 text-amber-900 dark:bg-amber-900/25 dark:text-amber-400",
       label: "Unmatched",
     };
   }
-  // ERROR
+  // ERROR → Requires Attention (amber, not red)
   return {
-    row: "bg-red-50",
-    badge: "bg-red-200 text-red-900",
-    label: "Error",
+    row: "bg-amber-50/40 dark:bg-amber-900/10",
+    badge: "bg-amber-200 text-amber-900 dark:bg-amber-900/40 dark:text-amber-300",
+    label: "Requires Attention",
   };
 }
 
