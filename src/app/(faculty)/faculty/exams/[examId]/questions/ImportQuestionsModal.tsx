@@ -30,6 +30,21 @@ type PreviewRow = {
   prompt: string;
   choices: { key: string; text: string }[];
   correctChoice: string | null;
+  suggestedChoice?: string;             // AI recommendation — ephemeral, never sent to DB
+  previousCorrectChoice?: string | null; // snapshot before Accept, restored on Undo
+};
+
+type SuggestionStatus = "suggested" | "accepted" | "rejected";
+
+type SuggestWarning = {
+  id?: string;
+  chunk: number;
+  reason: string;
+};
+
+type SuggestResponse = {
+  suggestions: { id: string; suggestedChoice: string | null }[];
+  warnings: SuggestWarning[];
 };
 
 type MergeMode = "replace" | "append";
@@ -131,6 +146,9 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showSkipped, setShowSkipped] = useState(false);
   const [showInfoWarnings, setShowInfoWarnings] = useState(false);
+  const [suggestionStatus, setSuggestionStatus] = useState<Record<string, SuggestionStatus>>({});
+  const [suggestState, setSuggestState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [suggestWarnings, setSuggestWarnings] = useState<SuggestWarning[]>([]);
 
   // ── Upload & parse ─────────────────────────────────────────────────────────
 
@@ -215,6 +233,94 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     setPreviewRows((rs) => rs.filter((r) => r.id !== id));
   }
 
+  // ── AI suggestions ─────────────────────────────────────────────────────────
+
+  async function handleSuggest() {
+    setSuggestState("loading");
+    setSuggestWarnings([]);
+    try {
+      const questions = previewRows.map((r) => ({
+        id: r.id,
+        prompt: r.prompt,
+        choices: Object.fromEntries(r.choices.map((c) => [c.key, c.text])),
+      }));
+      const res = await fetch(`/api/exams/${examId}/suggest-answers`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questions }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setSuggestState("error");
+        setSuggestWarnings([{ chunk: 0, reason: d.error ?? "AI suggestion request failed." }]);
+        return;
+      }
+      const data: SuggestResponse = await res.json();
+      setPreviewRows((rs) =>
+        rs.map((r) => {
+          const match = data.suggestions.find((s) => s.id === r.id);
+          if (!match || match.suggestedChoice === null) return r;
+          return { ...r, suggestedChoice: match.suggestedChoice };
+        })
+      );
+      setSuggestionStatus((prev) => {
+        const next = { ...prev };
+        for (const s of data.suggestions) {
+          if (s.suggestedChoice !== null) next[s.id] = "suggested";
+        }
+        return next;
+      });
+      setSuggestWarnings(data.warnings);
+      setSuggestState("done");
+    } catch {
+      setSuggestState("error");
+      setSuggestWarnings([{ chunk: 0, reason: "Network error. Please check your connection and try again." }]);
+    }
+  }
+
+  function acceptSuggestion(id: string) {
+    setPreviewRows((rs) =>
+      rs.map((r) => {
+        if (r.id !== id || !r.suggestedChoice) return r;
+        return { ...r, previousCorrectChoice: r.correctChoice, correctChoice: r.suggestedChoice };
+      })
+    );
+    setSuggestionStatus((prev) => ({ ...prev, [id]: "accepted" }));
+  }
+
+  function rejectSuggestion(id: string) {
+    setSuggestionStatus((prev) => ({ ...prev, [id]: "rejected" }));
+  }
+
+  function undoSuggestion(id: string) {
+    setPreviewRows((rs) =>
+      rs.map((r) => {
+        if (r.id !== id) return r;
+        if (suggestionStatus[id] === "accepted") {
+          return { ...r, correctChoice: r.previousCorrectChoice ?? null, previousCorrectChoice: undefined };
+        }
+        return r;
+      })
+    );
+    setSuggestionStatus((prev) => ({ ...prev, [id]: "suggested" }));
+  }
+
+  function acceptAllSuggestions() {
+    setPreviewRows((rs) =>
+      rs.map((r) => {
+        if (!r.suggestedChoice || suggestionStatus[r.id] !== "suggested") return r;
+        return { ...r, previousCorrectChoice: r.correctChoice, correctChoice: r.suggestedChoice };
+      })
+    );
+    setSuggestionStatus((prev) => {
+      const next = { ...prev };
+      for (const [id, status] of Object.entries(next)) {
+        if (status === "suggested") next[id] = "accepted";
+      }
+      return next;
+    });
+  }
+
   // ── Commit ─────────────────────────────────────────────────────────────────
 
   async function handleCommit() {
@@ -287,16 +393,43 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
               {phase === "upload" ? "Upload a PDF or CSV file to extract questions" : `${previewRows.length} question(s) extracted`}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
-            aria-label="Close"
-          >
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+          <div className="flex items-center gap-2">
+            {phase === "preview" && (
+              <button
+                type="button"
+                onClick={handleSuggest}
+                disabled={suggestState === "loading" || saving}
+                className="inline-flex items-center gap-1.5 text-xs font-medium border border-violet-200 bg-violet-50 text-violet-700 px-3 py-1.5 rounded-lg hover:bg-violet-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {suggestState === "loading" ? (
+                  <>
+                    <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                    </svg>
+                    Generating…
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
+                    </svg>
+                    Generate AI Suggestions
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
+              aria-label="Close"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -462,6 +595,53 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                       </button>
                     </div>
 
+                    {/* AI suggestion badge */}
+                    {suggestionStatus[row.id] === "suggested" && row.suggestedChoice && (
+                      <div className="flex items-center gap-2 pl-5 pt-1">
+                        <span className="text-xs text-violet-600">
+                          💡 AI suggests: <span className="font-semibold">[{row.suggestedChoice}]</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => acceptSuggestion(row.id)}
+                          className="text-xs px-2 py-0.5 rounded bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => rejectSuggestion(row.id)}
+                          className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                    {suggestionStatus[row.id] === "accepted" && row.suggestedChoice && (
+                      <div className="flex items-center gap-2 pl-5 pt-1">
+                        <span className="text-xs text-green-600">✓ AI suggestion [{row.suggestedChoice}] accepted</span>
+                        <button
+                          type="button"
+                          onClick={() => undoSuggestion(row.id)}
+                          className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
+                        >
+                          Undo
+                        </button>
+                      </div>
+                    )}
+                    {suggestionStatus[row.id] === "rejected" && row.suggestedChoice && (
+                      <div className="flex items-center gap-2 pl-5 pt-1">
+                        <span className="text-xs text-slate-400">✗ AI suggestion [{row.suggestedChoice}] rejected</span>
+                        <button
+                          type="button"
+                          onClick={() => undoSuggestion(row.id)}
+                          className="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-500 hover:bg-slate-200 transition-colors"
+                        >
+                          Undo
+                        </button>
+                      </div>
+                    )}
+
                     {warnings.filter((w) => w.severity === "warning" && w.source === row.sourceLabel).map((w, i) => (
                       <p key={i} className="text-xs text-yellow-700 pl-5">{w.reason}</p>
                     ))}
@@ -493,6 +673,31 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
 
           {phase === "preview" && (
             <>
+              {/* AI suggestion warning banner */}
+              {suggestWarnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                  <p className="text-xs font-medium text-amber-800">
+                    AI suggestions incomplete — {suggestWarnings.length} issue(s) encountered. Affected questions show no suggestion.
+                  </p>
+                  <ul className="mt-1 space-y-0.5">
+                    {suggestWarnings.map((w, i) => (
+                      <li key={i} className="text-xs text-amber-700">{w.reason}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Bulk accept all suggestions */}
+              {suggestState === "done" && Object.values(suggestionStatus).some((s) => s === "suggested") && (
+                <button
+                  type="button"
+                  onClick={acceptAllSuggestions}
+                  className="w-full text-sm font-medium border border-violet-200 bg-violet-50 text-violet-700 px-4 py-2 rounded-lg hover:bg-violet-100 transition-colors"
+                >
+                  Accept All Suggestions
+                </button>
+              )}
+
               {/* Merge mode */}
               <div className="flex gap-4 text-sm">
                 <label className="flex items-center gap-2 cursor-pointer">
