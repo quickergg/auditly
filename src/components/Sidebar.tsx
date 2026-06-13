@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from "react";
 import { clsx } from "clsx";
 import { NavGroupConfig } from "@/lib/nav-config";
 import { ThemeSwitchRow } from "./ThemeToggle";
+import { AuditlyLogo } from "./branding/AuditlyLogo";
 
 // ── SVG Icons ────────────────────────────────────────────────
 
@@ -202,8 +203,8 @@ export function Sidebar({
             onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggleCollapse?.(); } }}
           >
             {/* Logo — fades out on hover */}
-            <div className="absolute inset-0 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center select-none transition-opacity duration-[150ms] ease-out group-hover:opacity-0">
-              A
+            <div className="absolute inset-0 rounded-xl bg-brand-600 text-white flex items-center justify-center select-none transition-opacity duration-[150ms] ease-out group-hover:opacity-0">
+              <AuditlyLogo size={20} />
             </div>
             {/* Expand icon — fades in on hover, exact same footprint */}
             <div
@@ -216,8 +217,8 @@ export function Sidebar({
         ) : (
           /* ── Expanded: logo + text + collapse button ── */
           <>
-            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-bold text-sm flex items-center justify-center shrink-0 select-none">
-              A
+            <div className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 select-none">
+              <AuditlyLogo size={20} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-navy-600 dark:text-zinc-100 tracking-tight text-sm leading-tight">AUDITLY</div>
@@ -293,9 +294,9 @@ export function Sidebar({
                   </Link>
 
                   {/* Active dot indicator when collapsed */}
-                  {collapsed && active && (
+                  {/* {collapsed && active && (
                     <span className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-brand-600 pointer-events-none" />
-                  )}
+                  )} */}
 
                   {/* Tooltip when collapsed */}
                   {collapsed && (
