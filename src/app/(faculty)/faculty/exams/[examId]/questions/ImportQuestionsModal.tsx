@@ -25,6 +25,8 @@ type ImportResponse = {
 // Row in the editable preview
 type PreviewRow = {
   id: string;          // client-only key
+  number: number;
+  sourceLabel: string;
   prompt: string;
   choices: { key: string; text: string }[];
   correctChoice: string | null;
@@ -57,9 +59,9 @@ function uid(): string {
   return Math.random().toString(36).slice(2);
 }
 
-function parsedToPreview(q: ParsedQuestion): PreviewRow {
+function parsedToPreview(q: ParsedQuestion, idx: number): PreviewRow {
   const choices = Object.entries(q.choices).map(([key, text]) => ({ key, text }));
-  return { id: uid(), prompt: q.prompt, choices, correctChoice: q.correctChoice };
+  return { id: uid(), number: idx + 1, sourceLabel: `Question ${idx + 1}`, prompt: q.prompt, choices, correctChoice: q.correctChoice };
 }
 
 function nextChoiceKey(existing: { key: string }[]): string {
@@ -127,6 +129,7 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [showSkipped, setShowSkipped] = useState(false);
+  const [showInfoWarnings, setShowInfoWarnings] = useState(false);
 
   // ── Upload & parse ─────────────────────────────────────────────────────────
 
@@ -161,11 +164,15 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     }
 
     setWarnings(data.warnings);
-    setPreviewRows(data.questions.map(parsedToPreview));
+    setPreviewRows(data.questions.map((q, i) => parsedToPreview(q, i)));
     setPhase("preview");
   }
 
   // ── Preview row editors ────────────────────────────────────────────────────
+
+  function updateNumber(id: string, n: number) {
+    setPreviewRows((rs) => rs.map((r) => r.id === id ? { ...r, number: n } : r));
+  }
 
   function updatePrompt(id: string, prompt: string) {
     setPreviewRows((rs) => rs.map((r) => r.id === id ? { ...r, prompt } : r));
@@ -248,6 +255,7 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
 
   const { blocking, noAnswerCount } = validatePreview(previewRows);
   const criticalWarnings = warnings.filter((w) => w.severity === "critical");
+  const infoWarnings = warnings.filter((w) => w.severity === "info");
   const importCount = mergeMode === "replace"
     ? previewRows.length
     : existingRows.length + previewRows.length;
@@ -339,12 +347,28 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                 </div>
               )}
 
-              {/* Per-row warnings */}
-              {warnings.filter((w) => w.severity === "warning").map((w, i) => (
-                <p key={i} className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
-                  <span className="font-medium">{w.source}:</span> {w.reason}
-                </p>
-              ))}
+              {/* Info notes banner (collapsed by default) */}
+              {infoWarnings.length > 0 && (
+                <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowInfoWarnings((v) => !v)}
+                    className="flex items-center gap-2 w-full text-left text-xs font-medium text-blue-800"
+                  >
+                    <span>{infoWarnings.length} info note{infoWarnings.length === 1 ? "" : "s"}</span>
+                    <span className="ml-auto">{showInfoWarnings ? "▲" : "▼"}</span>
+                  </button>
+                  {showInfoWarnings && (
+                    <ul className="mt-2 space-y-1">
+                      {infoWarnings.map((w, i) => (
+                        <li key={i} className="text-xs text-blue-700">
+                          <span className="font-medium">{w.source}:</span> {w.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
 
               {/* Preview rows */}
               {previewRows.map((row, rowIdx) => {
@@ -355,7 +379,13 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                     className={`rounded-xl border p-4 space-y-3 ${hasBlockingIssue ? "border-red-200 bg-red-50" : "border-slate-100 bg-white dark:bg-zinc-800"}`}
                   >
                     <div className="flex items-start gap-2">
-                      <span className="text-xs font-mono text-slate-400 pt-1.5 shrink-0">{rowIdx + 1}.</span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={row.number}
+                        onChange={(e) => updateNumber(row.id, Number(e.target.value))}
+                        className="w-10 text-xs font-mono text-slate-400 border-none outline-none bg-transparent focus:ring-0 p-0 text-right pt-1.5 shrink-0"
+                      />
                       <input
                         type="text"
                         value={row.prompt}
@@ -416,6 +446,10 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                         <span>+</span> Add choice
                       </button>
                     </div>
+
+                    {warnings.filter((w) => w.severity === "warning" && w.source === row.sourceLabel).map((w, i) => (
+                      <p key={i} className="text-xs text-yellow-700 pl-5">{w.reason}</p>
+                    ))}
 
                     {hasBlockingIssue && (
                       <p className="text-xs text-red-600 pl-5">
