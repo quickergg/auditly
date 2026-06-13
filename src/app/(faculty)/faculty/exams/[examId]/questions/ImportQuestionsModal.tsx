@@ -1,0 +1,508 @@
+"use client";
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
+
+// ── Types ─────────────────────────────────────────────────────────────────────
+
+type ParsedQuestion = {
+  prompt: string;
+  choices: Record<string, string>;
+  correctChoice: string | null;
+};
+
+type ImportWarning = {
+  source: string;
+  reason: string;
+  severity: "info" | "warning" | "critical";
+};
+
+type ImportResponse = {
+  status: "success" | "partial_success" | "empty_result";
+  questions: ParsedQuestion[];
+  warnings: ImportWarning[];
+};
+
+// Row in the editable preview
+type PreviewRow = {
+  id: string;          // client-only key
+  prompt: string;
+  choices: { key: string; text: string }[];
+  correctChoice: string | null;
+};
+
+type MergeMode = "replace" | "append";
+
+// Minimal shape of existing questions needed for append merge
+type ExistingQ = {
+  number: number;
+  prompt: string;
+  choiceA: string; choiceB: string; choiceC: string;
+  choiceD: string; choiceE: string;
+  correctChoice: string;
+  topic: string;
+  choicesMeta?: string;
+};
+
+interface Props {
+  examId: string;
+  existingRows: ExistingQ[];
+  totalItems: number;
+  onClose: () => void;
+  onComplete: () => void;
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function uid(): string {
+  return Math.random().toString(36).slice(2);
+}
+
+function parsedToPreview(q: ParsedQuestion): PreviewRow {
+  const choices = Object.entries(q.choices).map(([key, text]) => ({ key, text }));
+  return { id: uid(), prompt: q.prompt, choices, correctChoice: q.correctChoice };
+}
+
+function nextChoiceKey(existing: { key: string }[]): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const used = new Set(existing.map((c) => c.key.toUpperCase()));
+  for (const l of letters) { if (!used.has(l)) return l; }
+  return `Z${existing.length}`;
+}
+
+function previewRowToSavePayload(row: PreviewRow, number: number) {
+  const choiceMap: Record<string, string> = {};
+  row.choices.forEach(({ key, text }) => { choiceMap[key.toUpperCase()] = text; });
+
+  // Default correctChoice to first choice key if null
+  const correctChoice = (row.correctChoice ?? row.choices[0]?.key ?? "A").toUpperCase();
+
+  return {
+    number,
+    prompt: row.prompt,
+    choiceA: choiceMap["A"] ?? "",
+    choiceB: choiceMap["B"] ?? "",
+    choiceC: choiceMap["C"] ?? "",
+    choiceD: choiceMap["D"] ?? "",
+    choiceE: choiceMap["E"] ?? "",
+    correctChoice,
+    choicesMeta: JSON.stringify({ choices: choiceMap }),
+  };
+}
+
+// ── Validation ────────────────────────────────────────────────────────────────
+
+type BlockingIssue = { rowId: string; label: string; type: "empty_prompt" | "too_few_choices" };
+
+function validatePreview(rows: PreviewRow[]): {
+  blocking: BlockingIssue[];
+  noAnswerCount: number;
+} {
+  const blocking: BlockingIssue[] = [];
+  let noAnswerCount = 0;
+
+  rows.forEach((r, i) => {
+    const label = `Question ${i + 1}`;
+    if (!r.prompt.trim()) blocking.push({ rowId: r.id, label, type: "empty_prompt" });
+    else if (r.choices.filter((c) => c.text.trim()).length < 2) {
+      blocking.push({ rowId: r.id, label, type: "too_few_choices" });
+    }
+    if (!r.correctChoice) noAnswerCount++;
+  });
+
+  return { blocking, noAnswerCount };
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+type Phase = "upload" | "preview";
+
+export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose, onComplete }: Props) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [phase, setPhase] = useState<Phase>("upload");
+  const [parsing, setParsing] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<ImportWarning[]>([]);
+  const [previewRows, setPreviewRows] = useState<PreviewRow[]>([]);
+  const [mergeMode, setMergeMode] = useState<MergeMode>("replace");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [showSkipped, setShowSkipped] = useState(false);
+
+  // ── Upload & parse ─────────────────────────────────────────────────────────
+
+  async function handleParse() {
+    const file = fileRef.current?.files?.[0];
+    if (!file) return;
+
+    setParseError(null);
+    setParsing(true);
+
+    const form = new FormData();
+    form.append("file", file);
+
+    const res = await fetch(`/api/exams/${examId}/import-questions`, {
+      method: "POST",
+      body: form,
+    });
+
+    setParsing(false);
+
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setParseError(d.error ?? "Failed to parse file.");
+      return;
+    }
+
+    const data: ImportResponse = await res.json();
+
+    if (data.status === "empty_result") {
+      setParseError("No questions could be detected. Check that the file follows the expected format.");
+      return;
+    }
+
+    setWarnings(data.warnings);
+    setPreviewRows(data.questions.map(parsedToPreview));
+    setPhase("preview");
+  }
+
+  // ── Preview row editors ────────────────────────────────────────────────────
+
+  function updatePrompt(id: string, prompt: string) {
+    setPreviewRows((rs) => rs.map((r) => r.id === id ? { ...r, prompt } : r));
+  }
+
+  function updateChoiceText(id: string, key: string, text: string) {
+    setPreviewRows((rs) => rs.map((r) =>
+      r.id !== id ? r : { ...r, choices: r.choices.map((c) => c.key === key ? { ...c, text } : c) }
+    ));
+  }
+
+  function addChoice(id: string) {
+    setPreviewRows((rs) => rs.map((r) => {
+      if (r.id !== id) return r;
+      const key = nextChoiceKey(r.choices);
+      return { ...r, choices: [...r.choices, { key, text: "" }] };
+    }));
+  }
+
+  function removeChoice(id: string, key: string) {
+    setPreviewRows((rs) => rs.map((r) => {
+      if (r.id !== id) return r;
+      const choices = r.choices.filter((c) => c.key !== key);
+      const correctChoice = r.correctChoice === key ? (choices[0]?.key ?? null) : r.correctChoice;
+      return { ...r, choices, correctChoice };
+    }));
+  }
+
+  function setCorrectChoice(id: string, key: string) {
+    setPreviewRows((rs) => rs.map((r) => r.id === id ? { ...r, correctChoice: key } : r));
+  }
+
+  function removeRow(id: string) {
+    setPreviewRows((rs) => rs.filter((r) => r.id !== id));
+  }
+
+  // ── Commit ─────────────────────────────────────────────────────────────────
+
+  async function handleCommit() {
+    setSaveError(null);
+    setSaving(true);
+
+    let questionsToSave: ReturnType<typeof previewRowToSavePayload>[];
+
+    if (mergeMode === "replace") {
+      questionsToSave = previewRows.map((r, i) => previewRowToSavePayload(r, i + 1));
+    } else {
+      // Append: preserve all existing rows, add imported after last number
+      const lastNum = existingRows.reduce((max, r) => Math.max(max, r.number), 0);
+      const existingPayload = existingRows.map((r) => ({
+        number: r.number,
+        prompt: r.prompt,
+        choiceA: r.choiceA, choiceB: r.choiceB, choiceC: r.choiceC,
+        choiceD: r.choiceD, choiceE: r.choiceE,
+        correctChoice: r.correctChoice,
+        choicesMeta: r.choicesMeta ?? "",
+      }));
+      const importedPayload = previewRows.map((r, i) => previewRowToSavePayload(r, lastNum + i + 1));
+      questionsToSave = [...existingPayload, ...importedPayload];
+    }
+
+    const res = await fetch(`/api/exams/${examId}/questions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ questions: questionsToSave }),
+    });
+
+    setSaving(false);
+
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      setSaveError(d.error ?? "Failed to save questions.");
+      return;
+    }
+
+    onComplete();
+  }
+
+  // ── Derived state ──────────────────────────────────────────────────────────
+
+  const { blocking, noAnswerCount } = validatePreview(previewRows);
+  const criticalWarnings = warnings.filter((w) => w.severity === "critical");
+  const importCount = mergeMode === "replace"
+    ? previewRows.length
+    : existingRows.length + previewRows.length;
+  const exceedsTotal = importCount > totalItems;
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px] px-4"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div className="w-full max-w-2xl bg-white dark:bg-zinc-800 rounded-2xl shadow-card-hover ring-1 ring-black/5 dark:ring-zinc-700 flex flex-col max-h-[90vh]">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-zinc-700 shrink-0">
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">Import Questions</h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {phase === "upload" ? "Upload a PDF or CSV file to extract questions" : `${previewRows.length} question(s) extracted`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-zinc-700 transition-colors"
+            aria-label="Close"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+
+          {/* ── Phase 1: Upload ── */}
+          {phase === "upload" && (
+            <div className="space-y-4">
+              <div
+                className="border-2 border-dashed border-slate-200 dark:border-zinc-600 rounded-xl p-8 text-center cursor-pointer hover:border-brand-400 transition-colors"
+                onClick={() => fileRef.current?.click()}
+              >
+                <svg className="w-8 h-8 mx-auto text-slate-300 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+                <p className="text-sm text-slate-500">Click to select a file</p>
+                <p className="text-xs text-slate-400 mt-1">PDF (digital, not scanned) or CSV · Max 5 MB</p>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".pdf,.csv,text/csv,application/pdf"
+                  className="hidden"
+                  onChange={() => { setParseError(null); }}
+                />
+              </div>
+              {fileRef.current?.files?.[0] && (
+                <p className="text-xs text-slate-500 text-center">{fileRef.current.files[0].name}</p>
+              )}
+              {parseError && (
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{parseError}</p>
+              )}
+            </div>
+          )}
+
+          {/* ── Phase 2: Preview ── */}
+          {phase === "preview" && (
+            <div className="space-y-3">
+              {/* Skipped entries */}
+              {criticalWarnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowSkipped((v) => !v)}
+                    className="flex items-center gap-2 w-full text-left text-xs font-medium text-amber-800"
+                  >
+                    <span>{criticalWarnings.length} skipped entr{criticalWarnings.length === 1 ? "y" : "ies"} (failed validation)</span>
+                    <span className="ml-auto">{showSkipped ? "▲" : "▼"}</span>
+                  </button>
+                  {showSkipped && (
+                    <ul className="mt-2 space-y-1">
+                      {criticalWarnings.map((w, i) => (
+                        <li key={i} className="text-xs text-amber-700">
+                          <span className="font-medium">{w.source}:</span> {w.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+
+              {/* Per-row warnings */}
+              {warnings.filter((w) => w.severity === "warning").map((w, i) => (
+                <p key={i} className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
+                  <span className="font-medium">{w.source}:</span> {w.reason}
+                </p>
+              ))}
+
+              {/* Preview rows */}
+              {previewRows.map((row, rowIdx) => {
+                const hasBlockingIssue = blocking.some((b) => b.rowId === row.id);
+                return (
+                  <div
+                    key={row.id}
+                    className={`rounded-xl border p-4 space-y-3 ${hasBlockingIssue ? "border-red-200 bg-red-50" : "border-slate-100 bg-white dark:bg-zinc-800"}`}
+                  >
+                    <div className="flex items-start gap-2">
+                      <span className="text-xs font-mono text-slate-400 pt-1.5 shrink-0">{rowIdx + 1}.</span>
+                      <input
+                        type="text"
+                        value={row.prompt}
+                        onChange={(e) => updatePrompt(row.id, e.target.value)}
+                        placeholder="Question prompt…"
+                        className="flex-1 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 text-slate-800 dark:text-zinc-100 placeholder:text-slate-300"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeRow(row.id)}
+                        className="text-slate-300 hover:text-red-500 transition-colors shrink-0"
+                        aria-label="Remove question"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 pl-5">
+                      {row.choices.map((c) => {
+                        const isCorrect = row.correctChoice === c.key;
+                        return (
+                          <div key={c.key} className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 transition-colors ${isCorrect ? "border-green-200 bg-green-50" : "border-slate-100"}`}>
+                            <button
+                              type="button"
+                              onClick={() => setCorrectChoice(row.id, c.key)}
+                              title="Set as correct answer"
+                              className={`flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold shrink-0 transition-colors ${isCorrect ? "bg-green-500 text-white" : "bg-slate-100 text-slate-400 hover:bg-slate-200"}`}
+                            >
+                              {c.key}
+                            </button>
+                            <input
+                              type="text"
+                              value={c.text}
+                              onChange={(e) => updateChoiceText(row.id, c.key, e.target.value)}
+                              placeholder={`Choice ${c.key}…`}
+                              className="flex-1 text-sm bg-transparent border-none outline-none focus:ring-0 p-0 text-slate-800 dark:text-zinc-100 placeholder:text-slate-300"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => removeChoice(row.id, c.key)}
+                              className="text-slate-200 hover:text-red-400 transition-colors"
+                              aria-label={`Remove choice ${c.key}`}
+                            >
+                              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          </div>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => addChoice(row.id)}
+                        className="text-xs text-slate-400 hover:text-brand-600 transition-colors flex items-center gap-1"
+                      >
+                        <span>+</span> Add choice
+                      </button>
+                    </div>
+
+                    {hasBlockingIssue && (
+                      <p className="text-xs text-red-600 pl-5">
+                        {blocking.find((b) => b.rowId === row.id)?.type === "empty_prompt"
+                          ? "Prompt is required."
+                          : "At least 2 choices are required."}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="shrink-0 border-t border-slate-100 dark:border-zinc-700 px-5 py-4 space-y-3">
+          {phase === "upload" && (
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button onClick={handleParse} disabled={parsing}>
+                {parsing ? "Parsing…" : "Parse file"}
+              </Button>
+            </div>
+          )}
+
+          {phase === "preview" && (
+            <>
+              {/* Merge mode */}
+              <div className="flex gap-4 text-sm">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="merge"
+                    checked={mergeMode === "replace"}
+                    onChange={() => setMergeMode("replace")}
+                    className="accent-brand-600"
+                  />
+                  <span className="text-slate-700 dark:text-zinc-200">Replace all questions</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="merge"
+                    checked={mergeMode === "append"}
+                    onChange={() => setMergeMode("append")}
+                    className="accent-brand-600"
+                  />
+                  <span className="text-slate-700 dark:text-zinc-200">Append after existing questions</span>
+                </label>
+              </div>
+
+              {/* Validation summary */}
+              {exceedsTotal && (
+                <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
+                  This will result in {importCount} questions, which exceeds the exam&apos;s item count ({totalItems}).
+                </p>
+              )}
+              {noAnswerCount > 0 && (
+                <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  {noAnswerCount} question{noAnswerCount > 1 ? "s have" : " has"} no correct answer selected. You can set them in the editor after import.
+                </p>
+              )}
+              {blocking.length > 0 && (
+                <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {blocking.length} question{blocking.length > 1 ? "s have" : " has"} errors that must be fixed before importing.
+                </p>
+              )}
+              {saveError && (
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{saveError}</p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" onClick={() => { setPhase("upload"); setPreviewRows([]); setWarnings([]); }}>
+                  Back
+                </Button>
+                <Button
+                  onClick={handleCommit}
+                  disabled={saving || blocking.length > 0 || previewRows.length === 0}
+                >
+                  {saving ? "Importing…" : `Import ${previewRows.length} question${previewRows.length !== 1 ? "s" : ""}`}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
