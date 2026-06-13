@@ -127,4 +127,94 @@ describe("suggestAnswers", () => {
     const { suggestAnswers } = await import("../gemini-client");
     await expect(suggestAnswers([])).rejects.toThrow("GEMINI_API_KEY");
   });
+
+  it("happy path: valid JSON returned → suggestions populated correctly", async () => {
+    vi.doMock("@google/generative-ai", () => ({
+      GoogleGenerativeAI: vi.fn().mockImplementation(() => ({
+        getGenerativeModel: () => ({
+          generateContent: vi.fn().mockResolvedValue({
+            response: {
+              text: () =>
+                JSON.stringify([
+                  { id: "q1", answer: "B" },
+                  { id: "q2", answer: "A" },
+                ]),
+            },
+          }),
+        }),
+      })),
+    }));
+    const { suggestAnswers } = await import("../gemini-client");
+    const questions: QuestionInput[] = [
+      { id: "q1", prompt: "Q1?", choices: { A: "One", B: "Two" } },
+      { id: "q2", prompt: "Q2?", choices: { A: "Yes", B: "No" } },
+    ];
+    const result = await suggestAnswers(questions);
+    expect(result.warnings).toHaveLength(0);
+    expect(result.suggestions.find((s) => s.id === "q1")?.suggestedChoice).toBe("B");
+    expect(result.suggestions.find((s) => s.id === "q2")?.suggestedChoice).toBe("A");
+  });
+
+  it("multi-chunk: splits questions and concatenates results", async () => {
+    vi.doMock("@google/generative-ai", () => ({
+      GoogleGenerativeAI: vi.fn().mockImplementation(() => ({
+        getGenerativeModel: () => ({
+          generateContent: vi.fn().mockImplementation((_prompt: string) =>
+            Promise.resolve({
+              response: {
+                text: () => {
+                  // Extract the id from the prompt and return a valid answer
+                  const match = _prompt.match(/\[id: (\w+)\]/);
+                  const id = match ? match[1] : "unknown";
+                  return JSON.stringify([{ id, answer: "A" }]);
+                },
+              },
+            })
+          ),
+        }),
+      })),
+    }));
+    const { suggestAnswers } = await import("../gemini-client");
+    const questions: QuestionInput[] = [
+      { id: "qa", prompt: "Q A?", choices: { A: "Yes", B: "No" } },
+      { id: "qb", prompt: "Q B?", choices: { A: "Yes", B: "No" } },
+    ];
+    // chunkSize=1 forces two separate API calls
+    const result = await suggestAnswers(questions, 1);
+    expect(result.suggestions).toHaveLength(2);
+    expect(result.suggestions[0].id).toBe("qa");
+    expect(result.suggestions[1].id).toBe("qb");
+  });
+
+  it("empty input: returns empty arrays without calling API", async () => {
+    const generateContent = vi.fn();
+    vi.doMock("@google/generative-ai", () => ({
+      GoogleGenerativeAI: vi.fn().mockImplementation(() => ({
+        getGenerativeModel: () => ({ generateContent }),
+      })),
+    }));
+    const { suggestAnswers } = await import("../gemini-client");
+    const result = await suggestAnswers([]);
+    expect(result.suggestions).toHaveLength(0);
+    expect(result.warnings).toHaveLength(0);
+    expect(generateContent).not.toHaveBeenCalled();
+  });
+
+  it("network error: emits a warning and returns nulls", async () => {
+    vi.doMock("@google/generative-ai", () => ({
+      GoogleGenerativeAI: vi.fn().mockImplementation(() => ({
+        getGenerativeModel: () => ({
+          generateContent: vi.fn().mockRejectedValue(new Error("Network error")),
+        }),
+      })),
+    }));
+    const { suggestAnswers } = await import("../gemini-client");
+    const questions: QuestionInput[] = [
+      { id: "x1", prompt: "Q?", choices: { A: "One", B: "Two" } },
+    ];
+    const result = await suggestAnswers(questions);
+    expect(result.suggestions[0].suggestedChoice).toBeNull();
+    expect(result.warnings.length).toBeGreaterThan(0);
+    expect(result.warnings[0].reason).toContain("failed");
+  });
 });

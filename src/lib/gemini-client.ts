@@ -128,13 +128,14 @@ export async function suggestAnswers(
     const displayIdx = chunkIdx + 1;
 
     let rawText: string;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
     try {
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timerId = setTimeout(
           () => reject(new Error("timeout")),
           timeoutMs
-        )
-      );
+        );
+      });
       const result = await Promise.race([
         model.generateContent(prompt),
         timeoutPromise,
@@ -150,15 +151,15 @@ export async function suggestAnswers(
       allWarnings.push({ chunk: displayIdx, reason });
       allSuggestions.push(...chunk.map((q) => ({ id: q.id, suggestedChoice: null })));
       continue;
+    } finally {
+      clearTimeout(timerId);
     }
 
     let parsed: unknown;
     try {
       // Strip markdown code fences Gemini sometimes adds despite instructions
-      const cleaned = rawText
-        .replace(/^```(?:json)?\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .trim();
+      const fenceMatch = rawText.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+      const cleaned = (fenceMatch ? fenceMatch[1] : rawText).trim();
       parsed = JSON.parse(cleaned);
     } catch {
       console.error(
