@@ -198,3 +198,54 @@ describe("parseCsv", () => {
     expect(r.questions[0].choices["F"]).toBe("F");
   });
 });
+
+// ── Real-world PDF format regression tests ───────────────────────────────────
+
+describe("parseText — real-world PDF patterns", () => {
+  it("splits 2-column choices separated by single space (A+C on same line)", () => {
+    const text = `1. What is X?
+A. Necessity Theory C. Piercing the Veil
+B. Doctrine of Symbiotic Relationship D. Lifeblood Doctrine`;
+    const r = parseText(text);
+    expect(r.questions).toHaveLength(1);
+    const choices = r.questions[0].choices;
+    expect(choices["A"]).toBe("Necessity Theory");
+    expect(choices["B"]).toBe("Doctrine of Symbiotic Relationship");
+    expect(choices["C"]).toBe("Piercing the Veil");
+    expect(choices["D"]).toBe("Lifeblood Doctrine");
+  });
+
+  it("does not append section headers to choice text", () => {
+    const text = `1. What is X?
+A. Alpha B. Beta C. Gamma D. Delta
+PART II – Some Section
+2. What is Y?
+A. One B. Two C. Three D. Four`;
+    const r = parseText(text);
+    expect(r.questions).toHaveLength(2);
+    // Choice D of Q1 must not contain the section header
+    expect(r.questions[0].choices["D"]).toBe("Delta");
+    expect(r.questions[1].choices["A"]).toBe("One");
+  });
+
+  it("handles 5-choice questions where each choice is on its own line", () => {
+    const text = `1. Which is NOT a requisite?
+A. First requisite.
+B. Second requisite.
+C. Third requisite.
+D. Fourth requisite.
+E. Fifth requisite.`;
+    const r = parseText(text);
+    expect(Object.keys(r.questions[0].choices)).toHaveLength(5);
+    expect(r.questions[0].choices["E"]).toBe("Fifth requisite.");
+  });
+
+  it("handles end-of-examination marker without polluting last question", () => {
+    const text = `1. What is X?
+A. Alpha B. Beta C. Gamma D. Delta
+–– End of Examination ––`;
+    const r = parseText(text);
+    expect(r.questions).toHaveLength(1);
+    expect(r.questions[0].choices["D"]).toBe("Delta");
+  });
+});

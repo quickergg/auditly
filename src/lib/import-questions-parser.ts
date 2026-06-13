@@ -75,10 +75,14 @@ const QUESTION_RE = /^(\d+)[.)]\s*(.*)/;
 // Matches: A. | A) | (A) | a. | a) | (a)
 const CHOICE_RE = /^(?:\(([A-Za-z])\)|([A-Za-z])[.)]\s*)(.*)/;
 
+// Section headers, exam headers, and end markers that appear between questions
+// and should not be appended to question or choice text.
+const NOISE_LINE_RE = /^(?:PART\s+[IVXLCD]+\s*[–—-]|[–—-]{2,}|name\s*:|instructions?\s*:|program\s*,\s*year)/i;
+
 function expandInlineChoices(line: string): string[] {
-  // Split "A. foo   B. bar   C. baz" into ["A. foo", "B. bar", "C. baz"]
-  // Splits on 2+ whitespace before a choice pattern
-  const parts = line.split(/(?=\s{2,}(?:[A-Za-z][.)]\s|\([A-Za-z]\)))/);
+  // Split "A. foo B. bar C. baz" into ["A. foo", "B. bar", "C. baz"]
+  // Uses \s+ (not 2+) to handle PDFs that collapse column spacing to a single space.
+  const parts = line.split(/\s+(?=[A-Z][.)]\s)/);
   return parts.map((p) => p.trim()).filter((p) => p.length > 0);
 }
 
@@ -173,6 +177,9 @@ export function parseText(text: string): ParseResult {
 
     // Blank line — skip without flushing
     if (!trimmed) continue;
+
+    // Section headers / exam noise — skip without appending to any buffer
+    if (NOISE_LINE_RE.test(trimmed)) continue;
 
     // Continuation — append to whichever buffer is open
     if (currentChoiceKey !== null) {
