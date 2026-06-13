@@ -29,6 +29,7 @@ export async function POST(
 ) {
   const auth = await requireRole(["FACULTY"]);
   if (!auth.ok) return auth.response;
+  if (!auth.user.facultyId) return jsonError("Faculty profile missing", 403);
 
   const exam = await prisma.exam.findUnique({
     where: { id: params.id },
@@ -49,6 +50,7 @@ export async function POST(
   if (!file) return jsonError("No file provided", 400);
 
   if (file.size > MAX_FILE_BYTES) return jsonError("File exceeds 5 MB limit.", 413);
+  if (file.size === 0) return jsonError("File is empty.", 400);
 
   const mime = file.type.toLowerCase().split(";")[0].trim();
   if (!ALLOWED_MIME.has(mime)) {
@@ -68,7 +70,7 @@ export async function POST(
       pdfText = data.text;
       await parser.destroy();
     } catch {
-      return jsonError("Could not read the PDF. The file may be corrupted.", 500);
+      return jsonError("Could not read the PDF. The file may be corrupted.", 422);
     }
 
     if (pdfText.trim().length < MIN_PDF_TEXT_LENGTH) {
