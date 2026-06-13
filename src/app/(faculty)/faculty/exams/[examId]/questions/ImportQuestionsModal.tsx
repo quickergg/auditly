@@ -238,6 +238,8 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
   async function handleSuggest() {
     setSuggestState("loading");
     setSuggestWarnings([]);
+    setSuggestionStatus({});
+    setPreviewRows((rs) => rs.map((r) => ({ ...r, suggestedChoice: undefined, previousCorrectChoice: undefined })));
     try {
       const questions = previewRows.map((r) => ({
         id: r.id,
@@ -293,30 +295,36 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
   }
 
   function undoSuggestion(id: string) {
-    setPreviewRows((rs) =>
-      rs.map((r) => {
-        if (r.id !== id) return r;
-        if (suggestionStatus[id] === "accepted") {
-          return { ...r, correctChoice: r.previousCorrectChoice ?? null, previousCorrectChoice: undefined };
-        }
-        return r;
-      })
-    );
-    setSuggestionStatus((prev) => ({ ...prev, [id]: "suggested" }));
+    setSuggestionStatus((prev) => {
+      const wasAccepted = prev[id] === "accepted";
+      if (wasAccepted) {
+        setPreviewRows((rs) =>
+          rs.map((r) =>
+            r.id !== id
+              ? r
+              : { ...r, correctChoice: r.previousCorrectChoice ?? null, previousCorrectChoice: undefined }
+          )
+        );
+      }
+      return { ...prev, [id]: "suggested" };
+    });
   }
 
   function acceptAllSuggestions() {
+    const toAccept = new Set(
+      Object.entries(suggestionStatus)
+        .filter(([, s]) => s === "suggested")
+        .map(([id]) => id)
+    );
     setPreviewRows((rs) =>
       rs.map((r) => {
-        if (!r.suggestedChoice || suggestionStatus[r.id] !== "suggested") return r;
+        if (!r.suggestedChoice || !toAccept.has(r.id)) return r;
         return { ...r, previousCorrectChoice: r.correctChoice, correctChoice: r.suggestedChoice };
       })
     );
     setSuggestionStatus((prev) => {
       const next = { ...prev };
-      for (const [id, status] of Object.entries(next)) {
-        if (status === "suggested") next[id] = "accepted";
-      }
+      for (const id of toAccept) next[id] = "accepted";
       return next;
     });
   }
@@ -677,7 +685,9 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
               {suggestWarnings.length > 0 && (
                 <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
                   <p className="text-xs font-medium text-amber-800">
-                    AI suggestions incomplete — {suggestWarnings.length} issue(s) encountered. Affected questions show no suggestion.
+                    {suggestState === "error"
+                      ? "AI suggestions failed — please try again."
+                      : `AI suggestions incomplete — ${suggestWarnings.length} issue(s) encountered. Affected questions show no suggestion.`}
                   </p>
                   <ul className="mt-1 space-y-0.5">
                     {suggestWarnings.map((w, i) => (
