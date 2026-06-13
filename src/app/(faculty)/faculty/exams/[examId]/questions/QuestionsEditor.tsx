@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Table, THead, TH, TBody, TR, TD } from "@/components/ui/Table";
 import { EmptyState } from "@/components/EmptyState";
 import { FormField } from "@/components/ui/FormField";
+import { ImportQuestionsModal } from "./ImportQuestionsModal";
 
 type Choice = "A" | "B" | "C" | "D" | "E";
 const CHOICES: Choice[] = ["A", "B", "C", "D", "E"];
@@ -19,6 +20,7 @@ type Q = {
   choiceE: string;
   correctChoice: Choice;
   topic: string;
+  choicesMeta?: string;
 };
 
 function blankQuestion(n: number): Q {
@@ -136,6 +138,7 @@ export function QuestionsEditor({
 
   // ── Misc state ─────────────────────────────────────────────────
   const [dirty, setDirty] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
@@ -351,6 +354,10 @@ export function QuestionsEditor({
                 </div>
               )}
             </div>
+
+            <Button variant="ghost" onClick={() => setShowImport(true)}>
+              Import from File
+            </Button>
 
             <Button onClick={save} disabled={pending}>
               {pending ? "Saving…" : "Save all questions"}
@@ -600,6 +607,17 @@ export function QuestionsEditor({
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── Import Questions modal ─────────────────────────────── */}
+      {showImport && (
+        <ImportQuestionsModal
+          examId={examId}
+          existingRows={rows as { number: number; prompt: string; choiceA: string; choiceB: string; choiceC: string; choiceD: string; choiceE: string; correctChoice: string; topic: string; choicesMeta?: string }[]}
+          totalItems={totalItems}
+          onClose={() => setShowImport(false)}
+          onComplete={() => { setShowImport(false); router.refresh(); }}
+        />
       )}
     </div>
   );

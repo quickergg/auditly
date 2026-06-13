@@ -20,13 +20,14 @@ export const bulkQuestionsSchema = z.object({
   questions: z.array(z.object({
     number: z.number().int().min(1).max(200),
     prompt: z.string().min(1).max(2000),
-    choiceA: z.string().min(1).max(500),
-    choiceB: z.string().min(1).max(500),
-    choiceC: z.string().min(1).max(500),
-    choiceD: z.string().min(1).max(500),
-    choiceE: z.string().min(1).max(500),
+    choiceA: z.string().max(500),
+    choiceB: z.string().max(500),
+    choiceC: z.string().max(500),
+    choiceD: z.string().max(500),
+    choiceE: z.string().max(500),
     correctChoice: choiceEnum,
     topic: z.string().max(100).optional(),
+    choicesMeta: z.string().optional(), // JSON: { choices: Record<string, string> }
   })).min(1).max(200),
 });
 
