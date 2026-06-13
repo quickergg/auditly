@@ -56,7 +56,7 @@ interface Props {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function uid(): string {
-  return Math.random().toString(36).slice(2);
+  return crypto.randomUUID();
 }
 
 function parsedToPreview(q: ParsedQuestion, idx: number): PreviewRow {
@@ -120,6 +120,7 @@ type Phase = "upload" | "preview";
 
 export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose, onComplete }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("upload");
   const [parsing, setParsing] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -140,38 +141,43 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     setParseError(null);
     setParsing(true);
 
-    const form = new FormData();
-    form.append("file", file);
+    try {
+      const form = new FormData();
+      form.append("file", file);
 
-    const res = await fetch(`/api/exams/${examId}/import-questions`, {
-      method: "POST",
-      body: form,
-    });
+      const res = await fetch(`/api/exams/${examId}/import-questions`, {
+        method: "POST",
+        body: form,
+      });
 
-    setParsing(false);
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setParseError(d.error ?? "Failed to parse file.");
+        return;
+      }
 
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setParseError(d.error ?? "Failed to parse file.");
-      return;
+      const data: ImportResponse = await res.json();
+
+      if (data.status === "empty_result") {
+        setParseError("No questions could be detected. Check that the file follows the expected format.");
+        return;
+      }
+
+      setWarnings(data.warnings);
+      setPreviewRows(data.questions.map((q, i) => parsedToPreview(q, i)));
+      setPhase("preview");
+    } catch {
+      setParseError("Network error. Please check your connection and try again.");
+    } finally {
+      setParsing(false);
     }
-
-    const data: ImportResponse = await res.json();
-
-    if (data.status === "empty_result") {
-      setParseError("No questions could be detected. Check that the file follows the expected format.");
-      return;
-    }
-
-    setWarnings(data.warnings);
-    setPreviewRows(data.questions.map((q, i) => parsedToPreview(q, i)));
-    setPhase("preview");
   }
 
   // ── Preview row editors ────────────────────────────────────────────────────
 
   function updateNumber(id: string, n: number) {
-    setPreviewRows((rs) => rs.map((r) => r.id === id ? { ...r, number: n } : r));
+    const clamped = Math.max(1, Number.isNaN(n) ? 1 : n);
+    setPreviewRows((rs) => rs.map((r) => r.id === id ? { ...r, number: clamped } : r));
   }
 
   function updatePrompt(id: string, prompt: string) {
@@ -215,40 +221,44 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     setSaveError(null);
     setSaving(true);
 
-    let questionsToSave: ReturnType<typeof previewRowToSavePayload>[];
+    try {
+      let questionsToSave: ReturnType<typeof previewRowToSavePayload>[];
 
-    if (mergeMode === "replace") {
-      questionsToSave = previewRows.map((r, i) => previewRowToSavePayload(r, i + 1));
-    } else {
-      // Append: preserve all existing rows, add imported after last number
-      const lastNum = existingRows.reduce((max, r) => Math.max(max, r.number), 0);
-      const existingPayload = existingRows.map((r) => ({
-        number: r.number,
-        prompt: r.prompt,
-        choiceA: r.choiceA, choiceB: r.choiceB, choiceC: r.choiceC,
-        choiceD: r.choiceD, choiceE: r.choiceE,
-        correctChoice: r.correctChoice,
-        choicesMeta: r.choicesMeta ?? "",
-      }));
-      const importedPayload = previewRows.map((r, i) => previewRowToSavePayload(r, lastNum + i + 1));
-      questionsToSave = [...existingPayload, ...importedPayload];
+      if (mergeMode === "replace") {
+        questionsToSave = previewRows.map((r, i) => previewRowToSavePayload(r, i + 1));
+      } else {
+        // Append: preserve all existing rows, add imported after last number
+        const lastNum = existingRows.reduce((max, r) => Math.max(max, r.number), 0);
+        const existingPayload = existingRows.map((r) => ({
+          number: r.number,
+          prompt: r.prompt,
+          choiceA: r.choiceA, choiceB: r.choiceB, choiceC: r.choiceC,
+          choiceD: r.choiceD, choiceE: r.choiceE,
+          correctChoice: r.correctChoice,
+          choicesMeta: r.choicesMeta ?? "",
+        }));
+        const importedPayload = previewRows.map((r, i) => previewRowToSavePayload(r, lastNum + i + 1));
+        questionsToSave = [...existingPayload, ...importedPayload];
+      }
+
+      const res = await fetch(`/api/exams/${examId}/questions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questions: questionsToSave }),
+      });
+
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setSaveError(d.error ?? "Failed to save questions.");
+        return;
+      }
+
+      onComplete();
+    } catch {
+      setSaveError("Network error. Please check your connection and try again.");
+    } finally {
+      setSaving(false);
     }
-
-    const res = await fetch(`/api/exams/${examId}/questions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questions: questionsToSave }),
-    });
-
-    setSaving(false);
-
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      setSaveError(d.error ?? "Failed to save questions.");
-      return;
-    }
-
-    onComplete();
   }
 
   // ── Derived state ──────────────────────────────────────────────────────────
@@ -309,11 +319,11 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                   type="file"
                   accept=".pdf,.csv,text/csv,application/pdf"
                   className="hidden"
-                  onChange={() => { setParseError(null); }}
+                  onChange={() => { setParseError(null); setFileName(fileRef.current?.files?.[0]?.name ?? null); }}
                 />
               </div>
-              {fileRef.current?.files?.[0] && (
-                <p className="text-xs text-slate-500 text-center">{fileRef.current.files[0].name}</p>
+              {fileName && (
+                <p className="text-xs text-slate-500 text-center">{fileName}</p>
               )}
               {parseError && (
                 <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{parseError}</p>
@@ -371,7 +381,12 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
               )}
 
               {/* Preview rows */}
-              {previewRows.map((row, rowIdx) => {
+              {previewRows.length === 0 && (
+                <p className="text-sm text-slate-400 text-center py-6">
+                  No questions remaining. Go back to re-parse your file or add questions manually.
+                </p>
+              )}
+              {previewRows.map((row) => {
                 const hasBlockingIssue = blocking.some((b) => b.rowId === row.id);
                 return (
                   <div
@@ -383,7 +398,7 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                         type="number"
                         min={1}
                         value={row.number}
-                        onChange={(e) => updateNumber(row.id, Number(e.target.value))}
+                        onChange={(e) => updateNumber(row.id, parseInt(e.target.value, 10))}
                         className="w-10 text-xs font-mono text-slate-400 border-none outline-none bg-transparent focus:ring-0 p-0 text-right pt-1.5 shrink-0"
                       />
                       <input
