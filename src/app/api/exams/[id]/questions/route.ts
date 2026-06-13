@@ -20,6 +20,29 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const parsed = bulkQuestionsSchema.safeParse(body);
   if (!parsed.success) return jsonError("Invalid input", 400, { issues: parsed.error.issues });
 
+  // Pre-transaction validation: at least 2 non-empty choices, correctChoice in non-empty set
+  const choiceKeys = ["choiceA", "choiceB", "choiceC", "choiceD", "choiceE"] as const;
+  const choiceLetters: Record<typeof choiceKeys[number], string> = {
+    choiceA: "A", choiceB: "B", choiceC: "C", choiceD: "D", choiceE: "E",
+  };
+  const invalidQuestions: number[] = [];
+  for (const q of parsed.data.questions) {
+    const nonEmpty = choiceKeys.filter((k) => q[k].trim().length > 0);
+    if (nonEmpty.length < 2) {
+      invalidQuestions.push(q.number);
+      continue;
+    }
+    const nonEmptyLetters = nonEmpty.map((k) => choiceLetters[k]);
+    if (!nonEmptyLetters.includes(q.correctChoice)) {
+      invalidQuestions.push(q.number);
+    }
+  }
+  if (invalidQuestions.length > 0) {
+    return jsonError("Validation failed", 400, {
+      message: `Questions with invalid choices or answer: ${invalidQuestions.join(", ")}`,
+    });
+  }
+
   await prisma.$transaction([
     prisma.question.deleteMany({ where: { examId: exam.id } }),
     prisma.question.createMany({
@@ -31,6 +54,7 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
         choiceD: q.choiceD, choiceE: q.choiceE,
         correctChoice: q.correctChoice,
         topic: q.topic ?? null,
+        choicesMeta: q.choicesMeta ?? null,
       })),
     }),
   ]);
