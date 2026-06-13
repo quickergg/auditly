@@ -116,6 +116,7 @@ model Question {
   choiceE       String
   correctChoice String // "A" | "B" | "C" | "D" | "E"
   topic         String?
+  choicesMeta   String?  // JSON: { choices: Record<string, string> }
 
   attemptAnswers AttemptAnswer[]
 
