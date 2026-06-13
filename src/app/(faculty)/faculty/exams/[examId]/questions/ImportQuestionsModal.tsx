@@ -239,13 +239,13 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     setSuggestState("loading");
     setSuggestWarnings([]);
     setSuggestionStatus({});
+    const questions = previewRows.map((r) => ({
+      id: r.id,
+      prompt: r.prompt,
+      choices: Object.fromEntries(r.choices.map((c) => [c.key, c.text])),
+    }));
     setPreviewRows((rs) => rs.map((r) => ({ ...r, suggestedChoice: undefined, previousCorrectChoice: undefined })));
     try {
-      const questions = previewRows.map((r) => ({
-        id: r.id,
-        prompt: r.prompt,
-        choices: Object.fromEntries(r.choices.map((c) => [c.key, c.text])),
-      }));
       const res = await fetch(`/api/exams/${examId}/suggest-answers`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

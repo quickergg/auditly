@@ -217,4 +217,25 @@ describe("suggestAnswers", () => {
     expect(result.warnings.length).toBeGreaterThan(0);
     expect(result.warnings[0].reason).toContain("failed");
   });
+
+  it("timeout: emits a timeout warning and returns nulls", async () => {
+    vi.doMock("@google/generative-ai", () => ({
+      GoogleGenerativeAI: vi.fn().mockImplementation(() => ({
+        getGenerativeModel: () => ({
+          generateContent: vi.fn().mockImplementation(
+            () => new Promise(() => { /* never resolves */ })
+          ),
+        }),
+      })),
+    }));
+    const { suggestAnswers } = await import("../gemini-client");
+    const questions: QuestionInput[] = [
+      { id: "t1", prompt: "Q?", choices: { A: "One", B: "Two" } },
+    ];
+    // timeoutMs=1 forces immediate timeout
+    const result = await suggestAnswers(questions, 15, 1);
+    expect(result.suggestions[0].suggestedChoice).toBeNull();
+    expect(result.warnings.length).toBeGreaterThan(0);
+    expect(result.warnings[0].reason).toMatch(/timed out/i);
+  });
 });
