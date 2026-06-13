@@ -59,7 +59,10 @@ export function parseCsv(text: string): ParseResult {
       return;
     }
     const choices: Record<string, string> = {};
-    choiceCols.forEach((text, i) => { choices[LETTERS[i]] = text; });
+    choiceCols.forEach((val, i) => {
+      const letter = LETTERS[i];
+      if (letter) choices[letter] = val;
+    });
     questions.push({ prompt, choices, correctChoice: null });
   });
 
@@ -150,6 +153,7 @@ export function parseText(text: string): ParseResult {
     const qMatch = QUESTION_RE.exec(trimmed);
     if (qMatch) {
       if (hasStarted) flushQuestion();
+      else promptParts = []; // discard pre-question preamble
       sourceNum = parseInt(qMatch[1], 10);
       hasStarted = true;
       const rest = qMatch[2].trim();

@@ -142,6 +142,19 @@ describe("parseText", () => {
     expect(Object.keys(r.questions[0].choices)).toHaveLength(6);
     expect(r.questions[0].choices["F"]).toBe("Six");
   });
+
+  it("ignores text before the first question number", () => {
+    const text = [
+      "Exam Title",
+      "Some instructions here.",
+      "1. Question?",
+      "A. Yes",
+      "B. No",
+    ].join("\n");
+    const r = parseText(text);
+    expect(r.questions).toHaveLength(1);
+    expect(r.questions[0].prompt).toBe("Question?");
+  });
 });
 
 // ── parseCsv ─────────────────────────────────────────────────────────────────
