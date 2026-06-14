@@ -15,6 +15,51 @@ const BUCKETS = [
   { label: "85–100%", min: 85, max: 100 },
 ];
 
+const DIFFICULTY_ORDER = ["Easy", "Medium", "Hard"] as const;
+const COGNITIVE_ORDER = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] as const;
+
+type DimStat = { level: string; correct: number; total: number; rate: number };
+type DimResult = { stats: DimStat[]; taggedQuestions: number; totalQuestions: number };
+
+type AnswerWithQuestion = {
+  isCorrect: boolean;
+  questionId: string;
+  question: { aiDifficulty: string | null; aiCognitiveLevel: string | null } | null;
+};
+
+function buildDimStats(
+  answers: AnswerWithQuestion[],
+  getLevel: (q: AnswerWithQuestion["question"]) => string | null | undefined,
+  order: readonly string[]
+): DimResult {
+  const uniqueQIds = new Set(answers.map((a) => a.questionId));
+  const totalQuestions = uniqueQIds.size;
+
+  const taggedIds = new Set(
+    answers.filter((a) => getLevel(a.question)).map((a) => a.questionId)
+  );
+  const taggedQuestions = taggedIds.size;
+
+  const map = new Map<string, { correct: number; total: number }>();
+  for (const a of answers) {
+    const level = getLevel(a.question);
+    if (!level) continue;
+    const cur = map.get(level) ?? { correct: 0, total: 0 };
+    cur.total += 1;
+    if (a.isCorrect) cur.correct += 1;
+    map.set(level, cur);
+  }
+
+  const stats: DimStat[] = order
+    .filter((l) => map.has(l))
+    .map((level) => {
+      const { correct, total } = map.get(level)!;
+      return { level, correct, total, rate: total > 0 ? (correct / total) * 100 : 0 };
+    });
+
+  return { stats, taggedQuestions, totalQuestions };
+}
+
 export default async function ResultsPage({ params }: { params: { examId: string } }) {
   const user = (await getCurrentUser())!;
   const exam = await prisma.exam.findUnique({
@@ -75,6 +120,58 @@ export default async function ResultsPage({ params }: { params: { examId: string
     }))
     .sort((a, b) => a.rate - b.rate);
   const hasTopics = topicBreakdown.some((t) => t.topic !== "Uncategorised");
+
+  // Flatten all answers from submitted attempts for AI analytics
+  const allAnswers = submitted.flatMap((a) =>
+    a.answers.map((ans) => ({
+      isCorrect: ans.isCorrect,
+      questionId: ans.questionId,
+      question: ans.question
+        ? { aiDifficulty: ans.question.aiDifficulty ?? null, aiCognitiveLevel: ans.question.aiCognitiveLevel ?? null }
+        : null,
+    }))
+  );
+
+  const difficultyResult = buildDimStats(
+    allAnswers,
+    (q) => q?.aiDifficulty,
+    DIFFICULTY_ORDER
+  );
+  const cognitiveResult = buildDimStats(
+    allAnswers,
+    (q) => q?.aiCognitiveLevel,
+    COGNITIVE_ORDER
+  );
+
+  const showDifficulty = total > 0 && difficultyResult.taggedQuestions >= 2;
+  const showCognitive = total > 0 && cognitiveResult.taggedQuestions >= 2;
+
+  const DIFFICULTY_COLOR: Record<string, string> = {
+    Easy: "bg-emerald-500",
+    Medium: "bg-amber-400",
+    Hard: "bg-red-400",
+  };
+  const DIFFICULTY_TEXT: Record<string, string> = {
+    Easy: "text-emerald-600",
+    Medium: "text-amber-600",
+    Hard: "text-red-500",
+  };
+  const COGNITIVE_COLOR: Record<string, string> = {
+    Remember: "bg-slate-400",
+    Understand: "bg-blue-400",
+    Apply: "bg-indigo-500",
+    Analyze: "bg-purple-500",
+    Evaluate: "bg-orange-400",
+    Create: "bg-red-400",
+  };
+  const COGNITIVE_TEXT: Record<string, string> = {
+    Remember: "text-slate-600",
+    Understand: "text-blue-700",
+    Apply: "text-indigo-700",
+    Analyze: "text-purple-700",
+    Evaluate: "text-orange-700",
+    Create: "text-red-600",
+  };
 
   return (
     <div className="space-y-6">
@@ -216,6 +313,104 @@ export default async function ResultsPage({ params }: { params: { examId: string
                 </span>
               </div>
             )}
+          </CardBody>
+        </Card>
+      )}
+
+      {/* Difficulty Breakdown */}
+      {showDifficulty && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Difficulty Breakdown</h2>
+                <p className="text-xs text-slate-400 italic">AI-derived analytics</p>
+              </div>
+              <p className="text-xs text-slate-400 tabular-nums">
+                {difficultyResult.taggedQuestions} of {difficultyResult.totalQuestions} questions tagged
+              </p>
+            </div>
+            {difficultyResult.taggedQuestions < difficultyResult.totalQuestions && (
+              <p className="text-xs text-amber-600 mt-1">
+                ⚠ {difficultyResult.totalQuestions - difficultyResult.taggedQuestions} questions missing difficulty tags — run "Generate AI Tags" in the Questions Editor to improve coverage.
+              </p>
+            )}
+          </CardHeader>
+          <CardBody>
+            <div className="space-y-3">
+              {difficultyResult.stats.map(({ level, correct, total: t, rate }, index) => (
+                <div key={level}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="font-medium text-slate-700 dark:text-zinc-200">{level}</span>
+                    <span className="text-slate-400 tabular-nums">
+                      {correct}/{t} <span className="text-slate-300">·</span>{" "}
+                      <span className={DIFFICULTY_TEXT[level]}>{rate.toFixed(0)}%</span>
+                    </span>
+                  </div>
+                  <AnimatedBar
+                    percent={rate}
+                    colorClass={DIFFICULTY_COLOR[level] ?? "bg-slate-400"}
+                    height="h-1.5"
+                    delay={200 + index * 60}
+                  />
+                  {t < 3 && (
+                    <p className="text-[10px] text-slate-400 mt-0.5">⚠ small sample ({t} question{t !== 1 ? "s" : ""})</p>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-slate-400 mt-3 italic">
+              Stats reflect performance on tagged questions only — not exam-wide averages.
+            </p>
+          </CardBody>
+        </Card>
+      )}
+
+      {/* Cognitive Level Breakdown */}
+      {showCognitive && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Cognitive Level Breakdown</h2>
+                <p className="text-xs text-slate-400 italic">AI-derived analytics · Bloom{"'"}s Taxonomy</p>
+              </div>
+              <p className="text-xs text-slate-400 tabular-nums">
+                {cognitiveResult.taggedQuestions} of {cognitiveResult.totalQuestions} questions tagged
+              </p>
+            </div>
+            {cognitiveResult.taggedQuestions < cognitiveResult.totalQuestions && (
+              <p className="text-xs text-amber-600 mt-1">
+                ⚠ {cognitiveResult.totalQuestions - cognitiveResult.taggedQuestions} questions missing cognitive level tags — run "Generate AI Tags" in the Questions Editor to improve coverage.
+              </p>
+            )}
+          </CardHeader>
+          <CardBody>
+            <div className="space-y-3">
+              {cognitiveResult.stats.map(({ level, correct, total: t, rate }, index) => (
+                <div key={level}>
+                  <div className="flex justify-between text-sm mb-1">
+                    <span className="font-medium text-slate-700 dark:text-zinc-200">{level}</span>
+                    <span className="text-slate-400 tabular-nums">
+                      {correct}/{t} <span className="text-slate-300">·</span>{" "}
+                      <span className={COGNITIVE_TEXT[level]}>{rate.toFixed(0)}%</span>
+                    </span>
+                  </div>
+                  <AnimatedBar
+                    percent={rate}
+                    colorClass={COGNITIVE_COLOR[level] ?? "bg-slate-400"}
+                    height="h-1.5"
+                    delay={200 + index * 60}
+                  />
+                  {t < 3 && (
+                    <p className="text-[10px] text-slate-400 mt-0.5">⚠ small sample ({t} question{t !== 1 ? "s" : ""})</p>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-slate-400 mt-3 italic">
+              Stats reflect performance on tagged questions only — not exam-wide averages.
+            </p>
           </CardBody>
         </Card>
       )}
