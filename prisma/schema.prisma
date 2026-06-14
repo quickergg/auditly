@@ -117,6 +117,8 @@ model Question {
   correctChoice String // "A" | "B" | "C" | "D" | "E"
   topic         String?
   choicesMeta   String?  // JSON: { choices: Record<string, string> }
+  aiDifficulty     String?  // "Easy" | "Medium" | "Hard"
+  aiCognitiveLevel String?  // "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
 
   attemptAnswers AttemptAnswer[]
 

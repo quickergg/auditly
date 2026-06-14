@@ -44,21 +44,28 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     });
   }
 
-  await prisma.$transaction([
-    prisma.question.deleteMany({ where: { examId: exam.id } }),
-    prisma.question.createMany({
-      data: parsed.data.questions.map((q) => ({
-        examId: exam.id,
-        number: q.number,
-        prompt: q.prompt,
-        choiceA: q.choiceA, choiceB: q.choiceB, choiceC: q.choiceC,
-        choiceD: q.choiceD, choiceE: q.choiceE,
-        correctChoice: q.correctChoice,
-        topic: q.topic ?? null,
-        choicesMeta: q.choicesMeta ?? null,
-      })),
-    }),
-  ]);
+  try {
+    await prisma.$transaction([
+      prisma.question.deleteMany({ where: { examId: exam.id } }),
+      prisma.question.createMany({
+        data: parsed.data.questions.map((q) => ({
+          examId: exam.id,
+          number: q.number,
+          prompt: q.prompt,
+          choiceA: q.choiceA, choiceB: q.choiceB, choiceC: q.choiceC,
+          choiceD: q.choiceD, choiceE: q.choiceE,
+          correctChoice: q.correctChoice,
+          topic: q.topic ?? null,
+          choicesMeta: q.choicesMeta ?? null,
+          aiDifficulty: q.aiDifficulty ?? null,
+          aiCognitiveLevel: q.aiCognitiveLevel ?? null,
+        })),
+      }),
+    ]);
+  } catch (err) {
+    console.error("[questions POST] transaction failed:", err);
+    return jsonError("Database error while saving questions.", 500);
+  }
 
   return NextResponse.json({ ok: true, count: parsed.data.questions.length });
 }

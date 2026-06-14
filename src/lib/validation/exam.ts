@@ -16,6 +16,12 @@ export const updateExamSchema = z.object({
 
 export const choiceEnum = z.enum(["A", "B", "C", "D", "E"]);
 
+export const difficultyEnum = z.enum(["Easy", "Medium", "Hard"]);
+
+export const cognitiveLevelEnum = z.enum([
+  "Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create",
+]);
+
 export const bulkQuestionsSchema = z.object({
   questions: z.array(z.object({
     number: z.number().int().min(1).max(200),
@@ -27,7 +33,9 @@ export const bulkQuestionsSchema = z.object({
     choiceE: z.string().max(500),
     correctChoice: choiceEnum,
     topic: z.string().max(100).optional(),
-    choicesMeta: z.string().optional(), // JSON: { choices: Record<string, string> }
+    choicesMeta: z.string().optional(),
+    aiDifficulty: difficultyEnum.optional(),
+    aiCognitiveLevel: cognitiveLevelEnum.optional(),
   })).min(1).max(200),
 });
 
