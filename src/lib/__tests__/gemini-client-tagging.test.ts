@@ -169,7 +169,7 @@ describe("tagQuestions", () => {
       }),
     }));
     const { tagQuestions } = await import("../gemini-client");
-    const result = await tagQuestions([QUESTIONS[0]], 15, 1);
+    const result = await tagQuestions([QUESTIONS[0]], 15, 1, 0);
     expect(generateContent).toHaveBeenCalledTimes(2); // initial + 1 retry
     expect(result.tags[0].aiDifficulty).toBeNull();
     expect(result.warnings[0].reason).toContain("timed out");

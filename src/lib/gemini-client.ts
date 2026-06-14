@@ -49,7 +49,8 @@ export type TagQuestionsResult = {
 };
 
 export const CHUNK_SIZE = 15;
-const DEFAULT_TIMEOUT_MS = 60_000;
+const SUGGEST_TIMEOUT_MS = 15_000;
+const TAG_TIMEOUT_MS = 60_000;
 
 const DIFFICULTY_VALUES = ["Easy", "Medium", "Hard"] as const;
 const COGNITIVE_VALUES = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] as const;
@@ -223,7 +224,7 @@ export function validateTagResponse(
 export async function suggestAnswers(
   questions: QuestionInput[],
   chunkSize = CHUNK_SIZE,
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = SUGGEST_TIMEOUT_MS
 ): Promise<SuggestAnswersResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
@@ -307,7 +308,8 @@ export async function suggestAnswers(
 export async function tagQuestions(
   questions: TagInput[],
   chunkSize = CHUNK_SIZE,
-  timeoutMs = DEFAULT_TIMEOUT_MS
+  timeoutMs = TAG_TIMEOUT_MS,
+  retryDelayMs = 3000
 ): Promise<TagQuestionsResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
@@ -335,7 +337,7 @@ export async function tagQuestions(
     let lastErr: unknown;
 
     for (let attempt = 0; attempt < 2; attempt++) {
-      if (attempt > 0) await new Promise((r) => setTimeout(r, 3000));
+      if (attempt > 0) await new Promise((r) => setTimeout(r, retryDelayMs));
       let timerId: ReturnType<typeof setTimeout> | undefined;
       try {
         const timeoutPromise = new Promise<never>((_, reject) => {
