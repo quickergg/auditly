@@ -32,6 +32,10 @@ type PreviewRow = {
   correctChoice: string | null;
   suggestedChoice?: string;             // AI recommendation — ephemeral, never sent to DB
   previousCorrectChoice?: string | null; // snapshot before Accept, restored on Undo
+  // AI tag fields — ephemeral, never sent directly to DB
+  aiTopic?: string | null;
+  aiDifficulty?: string | null;
+  aiCognitiveLevel?: string | null;
 };
 
 type SuggestionStatus = "suggested" | "accepted" | "rejected";
@@ -45,6 +49,17 @@ type SuggestWarning = {
 type SuggestResponse = {
   suggestions: { id: string; suggestedChoice: string | null }[];
   warnings: SuggestWarning[];
+};
+
+type TagWarning = {
+  id?: string;
+  chunk: number;
+  reason: string;
+};
+
+type TagResponse = {
+  tags: { id: string; topic: string | null; aiDifficulty: string | null; aiCognitiveLevel: string | null }[];
+  warnings: TagWarning[];
 };
 
 type MergeMode = "replace" | "append";
@@ -93,6 +108,9 @@ function previewRowToSavePayload(row: PreviewRow, number: number) {
   // Default correctChoice to first choice key if null
   const correctChoice = (row.correctChoice ?? row.choices[0]?.key ?? "A").toUpperCase();
 
+  // topic: use aiTopic if no faculty-entered topic (ownership rule)
+  const topic = row.aiTopic ?? undefined;
+
   return {
     number,
     prompt: row.prompt,
@@ -103,8 +121,26 @@ function previewRowToSavePayload(row: PreviewRow, number: number) {
     choiceE: choiceMap["E"] ?? "",
     correctChoice,
     choicesMeta: JSON.stringify({ choices: choiceMap }),
+    topic,
+    aiDifficulty: row.aiDifficulty ?? undefined,
+    aiCognitiveLevel: row.aiCognitiveLevel ?? undefined,
   };
 }
+
+const DIFFICULTY_CHIP: Record<string, string> = {
+  Easy: "bg-emerald-100 text-emerald-700",
+  Medium: "bg-amber-100 text-amber-700",
+  Hard: "bg-red-100 text-red-700",
+};
+
+const COGNITIVE_CHIP: Record<string, string> = {
+  Remember: "bg-slate-100 text-slate-600",
+  Understand: "bg-blue-100 text-blue-700",
+  Apply: "bg-indigo-100 text-indigo-700",
+  Analyze: "bg-purple-100 text-purple-700",
+  Evaluate: "bg-orange-100 text-orange-700",
+  Create: "bg-red-100 text-red-700",
+};
 
 // ── Validation ────────────────────────────────────────────────────────────────
 
@@ -149,6 +185,8 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
   const [suggestionStatus, setSuggestionStatus] = useState<Record<string, SuggestionStatus>>({});
   const [suggestState, setSuggestState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [suggestWarnings, setSuggestWarnings] = useState<SuggestWarning[]>([]);
+  const [tagState, setTagState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [tagWarnings, setTagWarnings] = useState<TagWarning[]>([]);
 
   // ── Upload & parse ─────────────────────────────────────────────────────────
 
@@ -280,6 +318,51 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
     }
   }
 
+  async function handleTag() {
+    setTagState("loading");
+    setTagWarnings([]);
+    // Clear existing ephemeral tag fields on all rows before re-tagging
+    setPreviewRows((rs) =>
+      rs.map((r) => ({ ...r, aiTopic: undefined, aiDifficulty: undefined, aiCognitiveLevel: undefined }))
+    );
+    const questions = previewRows.map((r) => ({
+      id: r.id,
+      prompt: r.prompt,
+      choices: Object.fromEntries(r.choices.map((c) => [c.key, c.text])),
+    }));
+    try {
+      const res = await fetch(`/api/exams/${examId}/tag-questions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questions }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        setTagState("error");
+        setTagWarnings([{ chunk: 0, reason: d.error ?? "AI tagging request failed." }]);
+        return;
+      }
+      const data: TagResponse = await res.json();
+      setPreviewRows((rs) =>
+        rs.map((r) => {
+          const match = data.tags.find((t) => t.id === r.id);
+          if (!match) return r;
+          return {
+            ...r,
+            aiTopic: match.topic,
+            aiDifficulty: match.aiDifficulty,
+            aiCognitiveLevel: match.aiCognitiveLevel,
+          };
+        })
+      );
+      setTagWarnings(data.warnings);
+      setTagState("done");
+    } catch {
+      setTagState("error");
+      setTagWarnings([{ chunk: 0, reason: "Network error. Please check your connection and try again." }]);
+    }
+  }
+
   function acceptSuggestion(id: string) {
     setPreviewRows((rs) =>
       rs.map((r) => {
@@ -350,6 +433,9 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
           choiceD: r.choiceD, choiceE: r.choiceE,
           correctChoice: r.correctChoice,
           choicesMeta: r.choicesMeta ?? undefined,
+          topic: r.topic ?? undefined,
+          aiDifficulty: undefined as string | undefined,
+          aiCognitiveLevel: undefined as string | undefined,
         }));
         const importedPayload = previewRows.map((r, i) => previewRowToSavePayload(r, lastNum + i + 1));
         questionsToSave = [...existingPayload, ...importedPayload];
@@ -423,6 +509,31 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
                     </svg>
                     Generate AI Suggestions
+                  </>
+                )}
+              </button>
+            )}
+            {phase === "preview" && (
+              <button
+                type="button"
+                onClick={handleTag}
+                disabled={tagState === "loading" || saving}
+                className="inline-flex items-center gap-1.5 text-xs font-medium border border-teal-200 bg-teal-50 text-teal-700 px-3 py-1.5 rounded-lg hover:bg-teal-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                {tagState === "loading" ? (
+                  <>
+                    <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                    </svg>
+                    Tagging…
+                  </>
+                ) : (
+                  <>
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z" />
+                    </svg>
+                    {tagState === "done" ? "Regenerate AI Tags" : "Generate AI Tags"}
                   </>
                 )}
               </button>
@@ -521,6 +632,25 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                 </div>
               )}
 
+              {/* Re-import notice */}
+              {tagState === "idle" && (
+                <p className="text-xs text-amber-600">
+                  Re-importing will reset AI tags from the previous import. Run &quot;Generate AI Tags&quot; to regenerate them.
+                </p>
+              )}
+
+              {/* Tag warnings banner */}
+              {tagWarnings.length > 0 && (
+                <div className={`rounded-lg border px-4 py-3 text-xs ${tagState === "error" ? "border-red-200 bg-red-50 text-red-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>
+                  <p className="font-medium mb-1">
+                    {tagState === "error" ? "AI tagging failed." : `AI tagging — ${tagWarnings.length} issue(s) encountered.`}
+                  </p>
+                  <ul className="space-y-0.5">
+                    {tagWarnings.map((w, i) => <li key={i}>{w.reason}</li>)}
+                  </ul>
+                </div>
+              )}
+
               {/* Preview rows */}
               {previewRows.length === 0 && (
                 <p className="text-sm text-slate-400 text-center py-6">
@@ -560,6 +690,27 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                         </svg>
                       </button>
                     </div>
+
+                    {/* AI tag chips — read-only, shown after tagging */}
+                    {(row.aiTopic || row.aiDifficulty || row.aiCognitiveLevel) && (
+                      <div className="flex flex-wrap items-center gap-1 mt-1">
+                        {row.aiTopic && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 text-slate-600">
+                            {row.aiTopic}
+                          </span>
+                        )}
+                        {row.aiDifficulty && (
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${DIFFICULTY_CHIP[row.aiDifficulty] ?? "bg-slate-100 text-slate-600"}`}>
+                            {row.aiDifficulty}
+                          </span>
+                        )}
+                        {row.aiCognitiveLevel && (
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${COGNITIVE_CHIP[row.aiCognitiveLevel] ?? "bg-slate-100 text-slate-600"}`}>
+                            {row.aiCognitiveLevel}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="space-y-1.5 pl-5">
                       {row.choices.map((c) => {
