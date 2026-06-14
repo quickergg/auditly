@@ -287,6 +287,7 @@ export function QuestionsEditor({
     }));
 
     try {
+      const capturedAt = new Date().toISOString();
       const tagRes = await fetch(`/api/exams/${examId}/tag-questions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -302,8 +303,6 @@ export function QuestionsEditor({
         tags: { id: string; topic: string | null; aiDifficulty: string | null; aiCognitiveLevel: string | null }[];
         warnings: { chunk: number; reason: string }[];
       } = await tagRes.json();
-
-      const capturedAt = new Date().toISOString();
 
       const applyRes = await fetch(`/api/exams/${examId}/apply-tags`, {
         method: "POST",
@@ -776,7 +775,7 @@ export function QuestionsEditor({
       {showImport && (
         <ImportQuestionsModal
           examId={examId}
-          existingRows={rows as { number: number; prompt: string; choiceA: string; choiceB: string; choiceC: string; choiceD: string; choiceE: string; correctChoice: string; topic: string; choicesMeta?: string }[]}
+          existingRows={rows as { number: number; prompt: string; choiceA: string; choiceB: string; choiceC: string; choiceD: string; choiceE: string; correctChoice: string; topic: string; choicesMeta?: string; aiDifficulty?: string; aiCognitiveLevel?: string }[]}
           totalItems={totalItems}
           onClose={() => setShowImport(false)}
           onComplete={() => { setShowImport(false); router.refresh(); }}

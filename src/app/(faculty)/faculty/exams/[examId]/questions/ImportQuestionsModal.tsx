@@ -73,6 +73,8 @@ type ExistingQ = {
   correctChoice: string;
   topic: string;
   choicesMeta?: string;
+  aiDifficulty?: string;
+  aiCognitiveLevel?: string;
 };
 
 interface Props {
@@ -439,8 +441,8 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
           correctChoice: r.correctChoice,
           choicesMeta: r.choicesMeta ?? undefined,
           topic: r.topic ?? undefined,
-          aiDifficulty: undefined as string | undefined,
-          aiCognitiveLevel: undefined as string | undefined,
+          aiDifficulty: r.aiDifficulty ?? undefined,
+          aiCognitiveLevel: r.aiCognitiveLevel ?? undefined,
         }));
         const importedPayload = previewRows.map((r, i) => previewRowToSavePayload(r, lastNum + i + 1));
         questionsToSave = [...existingPayload, ...importedPayload];
