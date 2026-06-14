@@ -119,6 +119,7 @@ model Question {
   choicesMeta   String?  // JSON: { choices: Record<string, string> }
   aiDifficulty     String?  // "Easy" | "Medium" | "Hard"
   aiCognitiveLevel String?  // "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
+  updatedAt        DateTime @updatedAt
 
   attemptAnswers AttemptAnswer[]
 

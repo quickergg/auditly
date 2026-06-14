@@ -46,10 +46,9 @@ export async function POST(
   const { tags, retagMode } = parsed.data;
 
   // Fetch current questions for staleness check and ownership rule
-  // Note: Question model has no updatedAt field; staleness guard is skipped (advisory only)
   const questions = await prisma.question.findMany({
     where: { examId: exam.id },
-    select: { id: true, topic: true },
+    select: { id: true, topic: true, updatedAt: true },
   });
   const questionMap = new Map(questions.map((q) => [q.id, q]));
 
@@ -60,6 +59,11 @@ export async function POST(
     const q = questionMap.get(tag.id);
     if (!q) {
       warnings.push(`Question ${tag.id} no longer exists — skipped.`);
+      continue;
+    }
+    // Staleness guard: advisory only — clock drift may cause false positives
+    if (new Date(q.updatedAt) > new Date(tag.capturedAt)) {
+      warnings.push(`Question ${tag.id} was modified after tagging — skipped (staleness guard).`);
       continue;
     }
     validTags.push(tag);
