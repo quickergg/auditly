@@ -237,7 +237,7 @@ export function QuestionsEditor({
     const incomplete = rows.find((r) => !isComplete(r));
     if (incomplete) {
       setError(
-        `Question ${incomplete.number} is incomplete — prompt and all choices A–E are required. Use ⋯ → Edit choices to fill them in.`
+        `Question ${incomplete.number} is incomplete — a prompt, at least 2 choices, and a valid correct answer are required.`
       );
       return;
     }
@@ -330,6 +330,7 @@ export function QuestionsEditor({
           if (!tag) return r;
           return {
             ...r,
+            // r.topic is "" (not null) for blank topics due to ?? "" in page.tsx; semantically equivalent to server's === null check
             topic: (retagMode || !r.topic) && tag.topic ? tag.topic : r.topic,
             aiDifficulty: tag.aiDifficulty ?? r.aiDifficulty,
             aiCognitiveLevel: tag.aiCognitiveLevel ?? r.aiCognitiveLevel,
@@ -778,7 +779,7 @@ export function QuestionsEditor({
           existingRows={rows as { number: number; prompt: string; choiceA: string; choiceB: string; choiceC: string; choiceD: string; choiceE: string; correctChoice: string; topic: string; choicesMeta?: string }[]}
           totalItems={totalItems}
           onClose={() => setShowImport(false)}
-          onComplete={() => { setShowImport(false); window.location.reload(); }}
+          onComplete={() => { setShowImport(false); router.refresh(); }}
         />
       )}
     </div>
