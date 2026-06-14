@@ -10,7 +10,23 @@ import { ImportQuestionsModal } from "./ImportQuestionsModal";
 type Choice = "A" | "B" | "C" | "D" | "E";
 const CHOICES: Choice[] = ["A", "B", "C", "D", "E"];
 
+const DIFFICULTY_CHIP: Record<string, string> = {
+  Easy: "bg-emerald-100 text-emerald-700",
+  Medium: "bg-amber-100 text-amber-700",
+  Hard: "bg-red-100 text-red-700",
+};
+
+const COGNITIVE_CHIP: Record<string, string> = {
+  Remember: "bg-slate-100 text-slate-600",
+  Understand: "bg-blue-100 text-blue-700",
+  Apply: "bg-indigo-100 text-indigo-700",
+  Analyze: "bg-purple-100 text-purple-700",
+  Evaluate: "bg-orange-100 text-orange-700",
+  Create: "bg-red-100 text-red-700",
+};
+
 type Q = {
+  id?: string;
   number: number;
   prompt: string;
   choiceA: string;
@@ -21,6 +37,8 @@ type Q = {
   correctChoice: Choice;
   topic: string;
   choicesMeta?: string;
+  aiDifficulty?: string;
+  aiCognitiveLevel?: string;
 };
 
 function blankQuestion(n: number): Q {
@@ -32,10 +50,10 @@ function blankQuestion(n: number): Q {
 }
 
 function isComplete(q: Q): boolean {
-  return (
-    q.prompt.trim().length > 0 &&
-    CHOICES.every((c) => q[`choice${c}` as `choice${Choice}`].trim().length > 0)
-  );
+  if (!q.prompt.trim()) return false;
+  const nonEmpty = CHOICES.filter((c) => q[`choice${c}` as `choice${Choice}`].trim().length > 0);
+  if (nonEmpty.length < 2) return false;
+  return nonEmpty.includes(q.correctChoice as Choice);
 }
 
 export function QuestionsEditor({
@@ -141,6 +159,9 @@ export function QuestionsEditor({
   const [showImport, setShowImport] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [editorTagState, setEditorTagState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [editorTagWarnings, setEditorTagWarnings] = useState<string[]>([]);
+  const [retagMode, setRetagMode] = useState(false);
 
   // ── Helpers ────────────────────────────────────────────────────
   function update(globalIdx: number, patch: Partial<Q>) {
@@ -237,6 +258,97 @@ export function QuestionsEditor({
       return;
     }
     router.refresh();
+  }
+
+  // ── Tag ────────────────────────────────────────────────────────
+  async function handleEditorTag() {
+    setEditorTagState("loading");
+    setEditorTagWarnings([]);
+
+    // Only send questions that have a DB id
+    const toTag = retagMode
+      ? rows.filter((r) => r.id)
+      : rows.filter((r) => r.id && (!r.topic || !r.aiDifficulty || !r.aiCognitiveLevel));
+
+    if (toTag.length === 0) {
+      setEditorTagState("done");
+      setRetagMode(true);
+      return;
+    }
+
+    const questionsPayload = toTag.map((r) => ({
+      id: r.id!,
+      prompt: r.prompt,
+      choices: Object.fromEntries(
+        (["A", "B", "C", "D", "E"] as const)
+          .filter((c) => r[`choice${c}` as `choice${Choice}`].trim())
+          .map((c) => [c, r[`choice${c}` as `choice${Choice}`]])
+      ),
+    }));
+
+    try {
+      const tagRes = await fetch(`/api/exams/${examId}/tag-questions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questions: questionsPayload }),
+      });
+      if (!tagRes.ok) {
+        const d = await tagRes.json().catch(() => ({}));
+        setEditorTagState("error");
+        setEditorTagWarnings([d.error ?? "AI tagging request failed."]);
+        return;
+      }
+      const tagData: {
+        tags: { id: string; topic: string | null; aiDifficulty: string | null; aiCognitiveLevel: string | null }[];
+        warnings: { chunk: number; reason: string }[];
+      } = await tagRes.json();
+
+      const capturedAt = new Date().toISOString();
+
+      const applyRes = await fetch(`/api/exams/${examId}/apply-tags`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tags: tagData.tags.map((t) => ({ ...t, capturedAt })),
+          retagMode,
+        }),
+      });
+      if (!applyRes.ok) {
+        const d = await applyRes.json().catch(() => ({}));
+        setEditorTagState("error");
+        setEditorTagWarnings([d.error ?? "Failed to save AI tags."]);
+        return;
+      }
+      const applyData: { updated: number; warnings: string[] } = await applyRes.json();
+
+      // Update local rows state so UI reflects new tags without waiting for router.refresh()
+      const tagMap = new Map(tagData.tags.map((t) => [t.id, t]));
+      setRows((rs) =>
+        rs.map((r) => {
+          if (!r.id) return r;
+          const tag = tagMap.get(r.id);
+          if (!tag) return r;
+          return {
+            ...r,
+            topic: (retagMode || !r.topic) && tag.topic ? tag.topic : r.topic,
+            aiDifficulty: tag.aiDifficulty ?? r.aiDifficulty,
+            aiCognitiveLevel: tag.aiCognitiveLevel ?? r.aiCognitiveLevel,
+          };
+        })
+      );
+
+      const allWarnings = [
+        ...tagData.warnings.map((w) => w.reason),
+        ...applyData.warnings,
+      ];
+      setEditorTagWarnings(allWarnings);
+      setEditorTagState("done");
+      setRetagMode(true);
+      router.refresh();
+    } catch {
+      setEditorTagState("error");
+      setEditorTagWarnings(["Network error. Please check your connection and try again."]);
+    }
   }
 
   // ── Render ─────────────────────────────────────────────────────
@@ -355,6 +467,30 @@ export function QuestionsEditor({
               )}
             </div>
 
+            <button
+              type="button"
+              onClick={handleEditorTag}
+              disabled={editorTagState === "loading" || pending}
+              className="inline-flex items-center gap-1.5 text-sm font-medium border border-teal-200 bg-teal-50 text-teal-700 px-3 py-1.5 rounded-lg hover:bg-teal-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"
+            >
+              {editorTagState === "loading" ? (
+                <>
+                  <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                  </svg>
+                  Tagging…
+                </>
+              ) : (
+                <>
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z" />
+                  </svg>
+                  {retagMode ? "Regenerate AI Tags" : "Generate AI Tags"}
+                </>
+              )}
+            </button>
+
             <Button variant="ghost" onClick={() => setShowImport(true)}>
               Import from File
             </Button>
@@ -368,6 +504,17 @@ export function QuestionsEditor({
 
       {error && (
         <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>
+      )}
+
+      {editorTagWarnings.length > 0 && (
+        <div className={`text-sm rounded-lg px-4 py-3 border ${editorTagState === "error" ? "bg-red-50 border-red-200 text-red-700" : "bg-amber-50 border-amber-200 text-amber-700"}`}>
+          <p className="font-medium mb-1">
+            {editorTagState === "error" ? "AI tagging failed." : `AI tagging — ${editorTagWarnings.length} issue(s).`}
+          </p>
+          <ul className="text-xs space-y-0.5">
+            {editorTagWarnings.map((w, i) => <li key={i}>{w}</li>)}
+          </ul>
+        </div>
       )}
 
       {/* ── Question table ────────────────────────────────────── */}
@@ -450,6 +597,21 @@ export function QuestionsEditor({
                       placeholder="Question prompt…"
                       className="flex-1 min-w-0 w-full text-sm bg-transparent border-none outline-none focus:ring-0 p-0 placeholder:text-slate-300 text-slate-800 disabled:text-slate-700 cursor-text"
                     />
+                    {/* AI tag chips — read-only, informational only */}
+                    {(q.aiDifficulty || q.aiCognitiveLevel) && (
+                      <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                        {q.aiDifficulty && (
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${DIFFICULTY_CHIP[q.aiDifficulty] ?? "bg-slate-100 text-slate-600"}`}>
+                            {q.aiDifficulty}
+                          </span>
+                        )}
+                        {q.aiCognitiveLevel && (
+                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${COGNITIVE_CHIP[q.aiCognitiveLevel] ?? "bg-slate-100 text-slate-600"}`}>
+                            {q.aiCognitiveLevel}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </td>
 
                   {/* Answer column — click-to-cycle */}
@@ -616,7 +778,7 @@ export function QuestionsEditor({
           existingRows={rows as { number: number; prompt: string; choiceA: string; choiceB: string; choiceC: string; choiceD: string; choiceE: string; correctChoice: string; topic: string; choicesMeta?: string }[]}
           totalItems={totalItems}
           onClose={() => setShowImport(false)}
-          onComplete={() => { setShowImport(false); router.refresh(); }}
+          onComplete={() => { setShowImport(false); window.location.reload(); }}
         />
       )}
     </div>

@@ -38,10 +38,16 @@ export default async function QuestionsPage({ params }: { params: { examId: stri
         readOnly={exam.status !== "DRAFT"}
         totalItems={exam.totalItems}
         initial={exam.questions.map((q) => ({
-          number: q.number, prompt: q.prompt,
-          choiceA: q.choiceA, choiceB: q.choiceB, choiceC: q.choiceC, choiceD: q.choiceD, choiceE: q.choiceE,
+          id: q.id,
+          number: q.number,
+          prompt: q.prompt,
+          choiceA: q.choiceA, choiceB: q.choiceB, choiceC: q.choiceC,
+          choiceD: q.choiceD, choiceE: q.choiceE,
           correctChoice: q.correctChoice as Choice,
           topic: q.topic ?? "",
+          aiDifficulty: q.aiDifficulty ?? undefined,
+          aiCognitiveLevel: q.aiCognitiveLevel ?? undefined,
+          choicesMeta: q.choicesMeta ?? undefined,
         }))}
       />
     </div>
