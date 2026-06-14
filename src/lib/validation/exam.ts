@@ -48,4 +48,6 @@ export const patchQuestionSchema = z.object({
   choiceE: z.string().min(1).max(500).optional(),
   correctChoice: choiceEnum.optional(),
   topic: z.string().max(100).nullable().optional(),
+  aiDifficulty: difficultyEnum.nullable().optional(),
+  aiCognitiveLevel: cognitiveLevelEnum.nullable().optional(),
 });
