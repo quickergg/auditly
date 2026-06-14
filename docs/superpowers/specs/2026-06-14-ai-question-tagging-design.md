@@ -4,7 +4,11 @@
 
 **Goal:** Automatically tag exam questions with topic, difficulty, and cognitive level using Gemini at import time and on-demand in the Questions Editor, then surface class-level analytics by difficulty and cognitive level on the faculty results page.
 
-**Architecture:** Approach A — two independent Gemini operations. `tagQuestions()` is a second function in `gemini-client.ts` (separate from `suggestAnswers`). A stateless `POST /api/exams/[id]/tag-questions` route returns tags without DB writes. A transactional `POST /api/exams/[id]/apply-tags` route persists them with ownership guards. The import modal uses the stateless route (preview state); the Questions Editor uses both routes sequentially.
+**Architecture:** Approach A — two independent Gemini operations. `tagQuestions()` is a second function in `gemini-client.ts` (separate from `suggestAnswers`). A stateless `POST /api/exams/[id]/tag-questions` route returns tags without DB writes. A transactional `POST /api/exams/[id]/apply-tags` route persists tags for the **Questions Editor only**. The import modal persists tags through the existing bulk save route (`POST /api/exams/[id]/questions`) — `apply-tags` is not used in the import flow.
+
+**Global invariant:** AI tagging is derived metadata only. It must never affect grading, scoring, or correct answers. `aiDifficulty`, `aiCognitiveLevel`, and AI-suggested `topic` values are never read by any grading, OMR, or scoring logic.
+
+**Question set lifecycle:** Only the current question set owns AI tags. A re-import resets the system — `deleteMany + createMany` wipes all previous AI tags along with questions. The editor's "Generate AI Tags" applies only to the current DB snapshot. These two surfaces never conflict because they operate on different states (preview vs. persisted).
 
 **Tech Stack:** Next.js 14 App Router, Prisma 5.18 / SQLite, `@google/generative-ai` SDK v0.24.1, Zod, Tailwind CSS
 
@@ -102,6 +106,10 @@ export async function tagQuestions(
 
 `tagQuestions` uses the same pattern as `suggestAnswers`: 15 questions/chunk, sequential, 60s timeout per chunk, `clearTimeout` in `finally`, fence-strip regex, per-chunk graceful failure (nulls + warning).
 
+**Retry strategy:** On 429 (rate limit) or timeout, auto-retry the chunk once after a 3-second backoff before falling back to nulls + warning. Only one retry per chunk — no exponential backoff in V1.
+
+**Shared Gemini output constraint (applies to both `suggestAnswers` and `tagQuestions`):** All Gemini outputs must conform to strict JSON schema validation. Any output that fails JSON parsing, returns a non-array, or contains fields outside the defined schema is treated as a null batch for that chunk. Partial arrays are accepted — missing entries filled with nulls. Invalid enum values normalized via `validateTagResponse`; unrecoverable invalid values set to null with a warning. This is the single source of truth for how both Gemini operations handle bad output.
+
 Prompt instructs Gemini to return JSON array:
 ```json
 [{ "id": "...", "topic": "...", "difficulty": "Easy|Medium|Hard", "cognitiveLevel": "Remember|..." }]
@@ -185,12 +193,18 @@ tagState: "idle" | "loading" | "done" | "error"
 tagWarnings: TagWarning[]
 ```
 
+### AI tag lifecycle in import modal
+
+AI tags are **ephemeral until the bulk save completes**. Tags returned by `tag-questions` live only in preview state (`PreviewRow.aiTopic`, `.aiDifficulty`, `.aiCognitiveLevel`). They are persisted to the DB only when faculty clicks "Save All Questions", which includes them in the `POST /api/exams/[id]/questions` payload. `apply-tags` is NOT used in the import flow.
+
+AI tagging is **optional and does NOT block saving.** Faculty can save without tagging. Untagged fields are null in the DB; faculty can run "Generate AI Tags" in the Questions Editor later.
+
 ### Tag button behavior
 
 | `tagState` | Button label | Behavior |
 |---|---|---|
-| `"idle"` or `"error"` | "Tag with AI" | Sends all preview rows; fills AI fields on each row |
-| `"done"` | "Re-tag All" | Resets tag fields on all rows, re-sends all; overwrites existing |
+| `"idle"` or `"error"` | "Generate AI Tags" | Sends all preview rows; fills AI fields on each row |
+| `"done"` | "Regenerate AI Tags" | Resets tag fields on all rows, re-sends all; overwrites existing |
 
 Button disabled during `tagState === "loading"`, during answer suggestion loading, and during save.
 
@@ -273,8 +287,8 @@ Each question row gains a read-only chip strip below the prompt showing `topic`,
 
 | Button | When shown | Questions sent |
 |---|---|---|
-| "Tag Missing with AI" | Always (when not loading) | Only questions where any of `topic`, `aiDifficulty`, `aiCognitiveLevel` is null |
-| "Re-tag All" | After first successful tag run | All questions, ignoring null check |
+| "Generate AI Tags" | Always (when not loading) | Only questions where any of `topic`, `aiDifficulty`, `aiCognitiveLevel` is null |
+| "Regenerate AI Tags" | After first successful tag run (`retagMode = true`) | All questions, ignoring null check |
 
 Both buttons disabled during `editorTagState === "loading"` and during any save operation.
 
@@ -290,7 +304,7 @@ retagMode: boolean  // true after first successful tag run
 
 **Step 1:** `POST /api/exams/[id]/tag-questions` (Section 2 route). Returns `{ tags, warnings }`. No DB writes.
 
-Client captures `capturedAt = new Date().toISOString()` immediately after response. Each tag entry carries this timestamp to Step 2.
+Client captures `capturedAt = new Date().toISOString()` immediately after response. Each tag entry carries this timestamp to Step 2. **The staleness guard is advisory only — client clock drift or rapid sequential edits may cause false positives. Worst outcome is a skipped tag that faculty can resolve by re-running "Generate AI Tags". This is acceptable in V1.**
 
 **Step 2:** `POST /api/exams/[id]/apply-tags` (Section 2 route). Handles staleness guard and ownership rules server-side.
 
@@ -318,6 +332,8 @@ After Step 2 succeeds, call `router.refresh()` to re-fetch updated question data
 ## Section 5: Faculty Results Analytics
 
 Two new panels added to `/faculty/exams/[examId]/results/page.tsx`, placed after the existing Topic Breakdown card. Server-computed from data already fetched — no Prisma query changes needed (`answers: { include: { question: true } }` already provides `aiDifficulty` and `aiCognitiveLevel`).
+
+**Analytics disclaimer (must be visible on both panels):** These stats are conditional performance on tagged question subsets — they are NOT exam-wide performance metrics. Low coverage (few tagged questions) makes the percentages unreliable. The coverage line and unmapped notice (defined below) are the primary mechanism for communicating this to faculty.
 
 ### Helper functions
 
