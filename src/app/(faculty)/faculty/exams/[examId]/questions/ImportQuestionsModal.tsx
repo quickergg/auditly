@@ -108,7 +108,8 @@ function previewRowToSavePayload(row: PreviewRow, number: number) {
   // Default correctChoice to first choice key if null
   const correctChoice = (row.correctChoice ?? row.choices[0]?.key ?? "A").toUpperCase();
 
-  // topic: use aiTopic if no faculty-entered topic (ownership rule)
+  // Import context: no faculty-entered topic field in the modal.
+  // Use aiTopic if the user ran "Generate AI Tags", otherwise omit.
   const topic = row.aiTopic ?? undefined;
 
   return {
@@ -321,11 +322,14 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
   async function handleTag() {
     setTagState("loading");
     setTagWarnings([]);
-    // Clear existing ephemeral tag fields on all rows before re-tagging
-    setPreviewRows((rs) =>
-      rs.map((r) => ({ ...r, aiTopic: undefined, aiDifficulty: undefined, aiCognitiveLevel: undefined }))
-    );
-    const questions = previewRows.map((r) => ({
+    // Snapshot inside the updater to avoid stale-closure bugs (same pattern as handleSuggest)
+    let snapshot: PreviewRow[] = [];
+    setPreviewRows((rs) => {
+      const cleared = rs.map((r) => ({ ...r, aiTopic: undefined, aiDifficulty: undefined, aiCognitiveLevel: undefined }));
+      snapshot = cleared;
+      return cleared;
+    });
+    const questions = snapshot.map((r) => ({
       id: r.id,
       prompt: r.prompt,
       choices: Object.fromEntries(r.choices.map((c) => [c.key, c.text])),
@@ -343,9 +347,10 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
         return;
       }
       const data: TagResponse = await res.json();
+      const tagMap = new Map(data.tags.map((t) => [t.id, t]));
       setPreviewRows((rs) =>
         rs.map((r) => {
-          const match = data.tags.find((t) => t.id === r.id);
+          const match = tagMap.get(r.id);
           if (!match) return r;
           return {
             ...r,
@@ -632,8 +637,8 @@ export function ImportQuestionsModal({ examId, existingRows, totalItems, onClose
                 </div>
               )}
 
-              {/* Re-import notice */}
-              {tagState === "idle" && (
+              {/* Re-import notice — only relevant when existing questions already have tags */}
+              {tagState === "idle" && existingRows.length > 0 && (
                 <p className="text-xs text-amber-600">
                   Re-importing will reset AI tags from the previous import. Run &quot;Generate AI Tags&quot; to regenerate them.
                 </p>
