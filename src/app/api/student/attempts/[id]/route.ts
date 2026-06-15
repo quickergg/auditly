@@ -19,6 +19,15 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   if (!attempt) return jsonError("Not found", 404);
   if (attempt.studentId !== auth.user.studentId) return jsonError("Forbidden", 403);
   if (attempt.status !== "SUBMITTED") return jsonError("Result not available", 403);
+  if (!attempt.exam.resultsPublished) {
+    return NextResponse.json({
+      pending: true,
+      examTitle: attempt.exam.title,
+      enteredAt: attempt.enteredAt,
+      // enteredAt shown intentionally — tells student when their paper was checked
+      // No score, percent, passed, answers, isCorrect, topic breakdown, or feedback
+    });
+  }
 
   // Build topic breakdown grouped by question.topic
   const topicMap = new Map<string, { correct: number; total: number }>();

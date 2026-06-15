@@ -29,6 +29,8 @@ export async function GET() {
       percent: a.percent,
       passed: a.passed,
       date: a.enteredAt,
+      resultsPublished: a.exam.resultsPublished,
+      resultsPublishedAt: a.exam.resultsPublishedAt,
     })),
   });
 }
