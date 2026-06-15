@@ -6,7 +6,7 @@ Give faculty full control over when exam results become visible to students, ens
 
 ## Architecture
 
-An `resultsPublished` flag on the `Exam` model acts as a visibility gate. All student-facing queries check this flag before exposing scores. A new `POST /api/exams/[id]/publish` route atomically flips the flag and batch-notifies students. Grading and publishing are separate, independent actions.
+A `resultsPublished` flag on the `Exam` model acts as a visibility gate for student-facing views. All student-facing queries check this flag before exposing scores. A new `POST /api/exams/[id]/publish` route atomically flips the flag and batch-notifies students. Grading and publishing are entirely separate, independent actions.
 
 ## Tech Stack
 
@@ -14,17 +14,25 @@ Next.js 14 App Router, Prisma 5/SQLite, Zod, existing `requireRole` RBAC, existi
 
 ---
 
-## State Machine
+## Lifecycle Model
 
+Two separate lifecycles govern an exam. They must never be conflated:
+
+**Exam content lifecycle** (what state the exam is in for faculty operations):
 ```
-Exam: DRAFT → PUBLISHED → [attempts created via OMR/manual entry] → CLOSED
-                                                 ↓
-                                   resultsPublished = false  →  "Pending Release"
-                                                 ↓
-                                   resultsPublished = true   →  "Released"
+DRAFT → ACTIVE (PUBLISHED in Exam.status) → CLOSED (archived, no submissions allowed)
 ```
 
-Student result visibility state (derived at query time, not stored):
+**Result visibility lifecycle** (what students can see — driven by `resultsPublished` flag):
+```
+UNPUBLISHED (resultsPublished = false) → PUBLISHED (resultsPublished = true)
+```
+
+`DRAFT`, `PUBLISHED`, and `CLOSED` in `Exam.status` describe exam availability, not result visibility. `resultsPublished` is the only field that controls student access to scores and assessments. The two lifecycles operate independently.
+
+### Student result visibility state
+
+Derived at query time from attempt status + exam flag. Never stored separately.
 
 | `attempt.status` | `exam.resultsPublished` | Student visibility state |
 |---|---|---|
@@ -32,7 +40,7 @@ Student result visibility state (derived at query time, not stored):
 | `SUBMITTED` | `false` | **Pending Release** — title, subject, date, status only |
 | `SUBMITTED` | `true` | **Released** — full scores, assessments, analytics |
 
-**Hard invariant:** `status: "SUBMITTED"` is the authoritative final graded state. Any future attempt status additions must update this invariant or introduce a migration.
+**SUBMITTED invariant:** `status: "SUBMITTED"` represents a finalized graded attempt snapshot. Grading status and result visibility status are separate concerns — a SUBMITTED attempt may or may not be visible to the student depending on `exam.resultsPublished`.
 
 ---
 
@@ -59,17 +67,45 @@ Migration impact: `resultsPublished` defaults to `false`; `resultsPublishedAt` a
 
 ---
 
+## Irreversibility Rule
+
+**Publishing is a one-way operation in V1.** Once `resultsPublished = true`, it stays true permanently.
+
+Enforcement:
+- The `POST /api/exams/[id]/publish` route returns `409` if `exam.resultsPublished` is already `true` (via optimistic lock — see API section).
+- **No API route exists to set `resultsPublished` back to `false` in V1.** Any future unpublish feature requires a new design.
+
+---
+
 ## Snapshot Integrity Rules
 
-**Immutability:** `ExamAttempt.score`, `.percent`, and `.passed` are computed once on submit and stored. The student API reads these stored values — it never recomputes them. Published results are safe from scoring drift by construction.
+**Score immutability:** `ExamAttempt.score`, `.percent`, and `.passed` are computed once on submit and stored. The student API reads these stored values — it never recomputes them. Published results are safe from scoring drift by construction.
 
 **Regrading lock:** Two guards in the submit route prevent regrading after publish:
-1. `if (attempt.status === "SUBMITTED") → 409` (existing, prevents re-submission)
-2. `if (exam.resultsPublished) → 409 "Exam results have been published — regrading is not permitted."` (new)
+1. `if (attempt.status === "SUBMITTED") → 409` (existing — prevents re-submission at attempt level)
+2. `if (exam.resultsPublished) → 409 "Exam results have been published — regrading is not permitted."` (new — prevents re-submission at exam level)
 
-**Post-publication question edits:** In V1, faculty may still edit question text via the Questions Editor after publishing. Stored scores are unaffected (they were computed against the answer key at submit time). This is a known V1 limitation; a warning banner on the Questions Editor noting "Results are published" is a V2 concern.
+**Post-publication question edits:** Faculty may still edit question text via the Questions Editor after publishing. Stored scores are unaffected (computed against the answer key at submit time). This is a known V1 limitation. A warning banner on the Questions Editor when `resultsPublished = true` is a V2 concern.
 
-**V1 constraint:** One final submission per student per exam is enforced by `@@unique([examId, studentId])` on `ExamAttempt`. Multi-attempt versioning requires an additional design layer (out of scope).
+**V1 constraint:** One final submission per student per exam, enforced by `@@unique([examId, studentId])` on `ExamAttempt`. Multi-attempt versioning requires an additional design layer (out of scope).
+
+---
+
+## Notification Rules
+
+**Notification.payload is ALWAYS stored as a serialized JSON string via `JSON.stringify`. No exceptions.** This is required because `Notification.payload` is a `String` column in SQLite (the DB has no native JSON type). All existing notification code in the codebase uses this convention.
+
+**Notifications are not deduplicated within the publish fanout in V1.** Idempotency is handled at the publish route level only (the optimistic lock ensures `notifyStudents` is called at most once per publish event). Retry logic for failed notification fanouts is a V2 concern.
+
+| Event | Old behavior | New behavior |
+|---|---|---|
+| Faculty grades a paper (`submit` route) | `RESULT_RELEASED` notification sent to student | **No notification sent** |
+| Faculty publishes exam (`publish` route) | (no event) | `RESULTS_PUBLISHED` batch notification to all students with SUBMITTED attempts |
+
+`RESULTS_PUBLISHED` payload:
+```json
+{ "examTitle": "...", "examId": "...", "attemptId": "..." }
+```
 
 ---
 
@@ -79,62 +115,81 @@ Migration impact: `resultsPublished` defaults to `false`; `resultsPublishedAt` a
 
 Auth: `requireRole(["FACULTY"])` + exam ownership (`exam.class.facultyId === auth.user.facultyId`).
 
-```ts
-// Two helper functions — cleanly separated concerns
+**Execution order — must not be reordered:**
+1. Snapshot submitted attempts (before any state change — clean boundary, no timing ambiguity)
+2. Atomic publish via optimistic lock
+3. Send notifications using the pre-publish snapshot
 
-async function publishExam(examId: string, facultyId: string, now: Date) {
-  // Atomic optimistic lock via updateMany.
-  // Eliminates check-then-act race: two concurrent requests both run this;
-  // the second gets count=0 and returns alreadyPublished without notifying.
+```ts
+// Step 1: Snapshot SUBMITTED attempts BEFORE publishing.
+// This establishes a clean boundary: notifyStudents uses this snapshot,
+// not a post-publish query, to avoid timing ambiguity with concurrent grading.
+async function snapshotSubmittedAttempts(examId: string) {
+  return prisma.examAttempt.findMany({
+    where: { examId, status: "SUBMITTED" },
+    include: { student: { include: { user: true } } },
+  });
+}
+
+// Step 2: Atomic publish via optimistic lock.
+// updateMany with { resultsPublished: false } eliminates check-then-act race.
+// Two concurrent requests: one gets count=1 (success), the other gets count=0 (already published).
+async function setExamPublishedState(examId: string, facultyId: string, now: Date) {
   const { count } = await prisma.exam.updateMany({
     where: { id: examId, resultsPublished: false },
     data: { resultsPublished: true, resultsPublishedAt: now, publishedById: facultyId },
   });
-  return count; // 1 = success, 0 = already published
+  return count; // 1 = success, 0 = already published (race)
 }
 
-async function notifyStudents(examId: string, examTitle: string): Promise<number> {
-  // Post-commit fanout. Never called in the already_published path.
-  const submitted = await prisma.examAttempt.findMany({
-    where: { examId, status: "SUBMITTED" }, // hard invariant
-    include: { student: { include: { user: true } } },
-  });
-  if (submitted.length === 0) return 0;
+// Step 3: Post-commit fanout using pre-publish snapshot.
+// Never called in the already_published path.
+async function sendPublishNotifications(
+  snapshot: Awaited<ReturnType<typeof snapshotSubmittedAttempts>>,
+  examId: string,
+  examTitle: string
+): Promise<number> {
+  if (snapshot.length === 0) return 0;
   await prisma.notification.createMany({
-    data: submitted.map((a) => ({
+    data: snapshot.map((a) => ({
       userId: a.student.userId,
       type: "RESULTS_PUBLISHED",
-      payload: JSON.stringify({ examTitle, examId, attemptId: a.id }),
+      payload: JSON.stringify({ examTitle, examId, attemptId: a.id }), // always JSON.stringify
     })),
   });
-  return submitted.length;
+  return snapshot.length;
 }
 
 // Route handler
-// POST /api/exams/[id]/publish
-// Normalized response shape for all outcomes:
+// Normalized response — same shape for all outcomes (prevents frontend branching bugs):
 // { ok: true, status: "published" | "already_published" | "no_submissions", publishedAt: Date | null, studentCount: number }
 
-const now = new Date(); // single source for DB write and response
+const now = new Date(); // single timestamp for DB write and response
 
-const count = await publishExam(examId, facultyId, now);
+// Step 1: snapshot before any state change
+const snapshot = await snapshotSubmittedAttempts(examId);
+
+// Step 2: atomic publish
+const count = await setExamPublishedState(examId, facultyId, now);
 
 if (count === 0) {
-  // Idempotent: already published (race condition or client retry)
+  // Idempotent path: already published by this or a concurrent request.
+  // sendPublishNotifications is NOT called — no duplicate notifications.
   return { ok: true, status: "already_published", publishedAt: null, studentCount: 0 };
 }
 
-// Exam is now published. Notify students (post-commit, non-blocking).
+// Step 3: notify using pre-publish snapshot (exam is now published)
+if (snapshot.length === 0) {
+  return { ok: true, status: "no_submissions", publishedAt: now, studentCount: 0 };
+}
+
 let studentCount = 0;
 try {
-  studentCount = await notifyStudents(examId, exam.title);
+  studentCount = await sendPublishNotifications(snapshot, examId, exam.title);
 } catch (err) {
   console.error("[publish] notification fanout failed:", err);
   // Exam is published. Notification failure is logged, never surfaced to client.
-}
-
-if (studentCount === 0) {
-  return { ok: true, status: "no_submissions", publishedAt: now, studentCount: 0 };
+  // Affected students can still see results by visiting the portal.
 }
 
 return { ok: true, status: "published", publishedAt: now, studentCount };
@@ -144,7 +199,7 @@ return { ok: true, status: "published", publishedAt: now, studentCount };
 
 **Remove** the `notification.create` block (type `RESULT_RELEASED`) from the transaction.
 
-**Add** after existing ownership check:
+**Add** after fetching the attempt (alongside existing ownership check):
 ```ts
 if (exam.resultsPublished) {
   return jsonError("Exam results have been published — regrading is not permitted.", 409);
@@ -153,7 +208,7 @@ if (exam.resultsPublished) {
 
 ### Modified: `GET /api/student/attempts/[id]`
 
-Ownership check required before any data is returned (existing pattern, made explicit):
+Ownership check is required before any data is returned — including the pending response. This prevents students from using attempt IDs to learn about other students' exams:
 ```ts
 if (attempt.studentId !== auth.user.studentId) return jsonError("Forbidden", 403);
 ```
@@ -165,7 +220,8 @@ if (!attempt.exam.resultsPublished) {
     pending: true,
     examTitle: attempt.exam.title,
     enteredAt: attempt.enteredAt,
-    // Nothing else — no score, percent, passed, answers, feedback, isCorrect, topic breakdown
+    // enteredAt is intentionally included — shows the student when their paper was checked.
+    // No score, percent, passed, answers, feedback, isCorrect, topic breakdown.
   });
 }
 // ...existing full result response (unchanged)
@@ -173,7 +229,7 @@ if (!attempt.exam.resultsPublished) {
 
 ### Modified: `GET /api/student/attempts` (list)
 
-Include `resultsPublished` and `resultsPublishedAt` in the Exam select so the client can determine display state per attempt.
+Include `resultsPublished` and `resultsPublishedAt` in the Exam select so the client can determine display state per attempt without additional requests.
 
 ---
 
@@ -183,13 +239,13 @@ File: `src/app/(faculty)/faculty/exams/[examId]/results/page.tsx`
 
 ### Publication status banner
 
-Rendered above the stat cards. Implemented as a Server Component section — no interactivity needed for the banner itself.
+Rendered above the stat cards.
 
 **Unpublished:**
 ```
-[amber/yellow banner]
+[amber banner]
 Results Status: Unpublished — Students cannot view results yet.
-[Preview Student Assessment ↗]   [Publish Results]
+[Preview Student Assessment ↗]   [Publish Results button]
 ```
 
 **Published:**
@@ -202,26 +258,29 @@ Results published on [resultsPublishedAt formatted] · Published by: [publishedB
 
 New file: `src/components/PublishResultsButton.tsx`
 
-- Receives `examId`, `studentCount` (number of submitted attempts) as props
-- Click → confirmation dialog:
-  > "Are you sure you want to publish results? This will make exam results and assessments visible to all [N] students simultaneously. This action cannot be undone."
-- Confirm → `POST /api/exams/[examId]/publish` → on success (`status: "published"` or `"no_submissions"`) → `router.refresh()`
-- On `status: "already_published"` → `router.refresh()` (idempotent)
-- On HTTP error → inline error message in dialog, button re-enabled
+Receives `examId` and `studentCount` (number of SUBMITTED attempts at page render time) as props.
+
+Flow:
+1. Click → confirmation dialog: *"Are you sure you want to publish results? This will make exam results and assessments visible to all [N] students simultaneously. This action cannot be undone."*
+2. Confirm → `POST /api/exams/[examId]/publish`
+3. On `status: "published"` → `router.refresh()`
+4. On `status: "already_published"` or `"no_submissions"` → `router.refresh()` (idempotent)
+5. On HTTP error → inline error message in dialog, button re-enabled
 
 ### Preview Student Assessment
 
-Links to `/faculty/exams/[examId]/preview/[attemptId]` in a new tab, populated with the ID of the first submitted attempt.
+Links to `/faculty/exams/[examId]/preview/[attemptId]` in a new tab. Populated with the `id` of the first SUBMITTED attempt (if any).
 
 New file: `src/app/(faculty)/faculty/exams/[examId]/preview/[attemptId]/page.tsx`
 
-This is a Faculty Server Component that:
-- Authenticates as faculty + verifies exam ownership
-- Fetches the same attempt data as the student detail page
-- Renders the exact same components (`Card`, `AnimatedBar`, `Badge`, insight, topic breakdown, feedback) as `src/app/(student)/student/exams/[attemptId]/page.tsx`
-- Shows a banner: "Faculty Preview — This is how the student will see their result after publication."
+**Rule:** Faculty preview reuses **presentational components only**, not data-fetch logic from student routes. This prevents the preview from accidentally bypassing future student-side restrictions as the codebase evolves.
 
-**No separate preview rendering logic.** The same presentational components are shared. If the student view changes, the faculty preview automatically matches.
+Implementation:
+- Faculty Server Component — authenticates as faculty, verifies exam ownership
+- Fetches attempt data directly from Prisma (same data shape as student page, different auth)
+- Renders the exact same presentational components as the student detail page: `Card`, `AnimatedBar`, `Badge`, insight card, topic breakdown, feedback block
+- Shows a banner: *"Faculty Preview — This is how the student will see their result after publication."*
+- Does NOT import from or call `src/app/(student)/…` routes
 
 ---
 
@@ -235,16 +294,15 @@ Query updated to include `exam.resultsPublished`. Each attempt card renders base
 
 **Unpublished (Pending Release):**
 ```
-[Card with no left border color]
+[Card — no left border color accent]
 Exam Title
 CLASS-CODE · Date taken
-[Badge: "Pending Release" neutral/slate variant]       (no score shown)
-[no action link]
+[Badge: "Pending Release" — neutral/slate variant]   (no score shown, no link)
 ```
 
 ### `/student/exams/[attemptId]` — Detail page
 
-Checks `attempt.exam.resultsPublished`. If `false`, renders:
+Checks `attempt.exam.resultsPublished`. If `false`, renders a placeholder — no score, no breakdown:
 
 ```
 ← Back to My Exams
@@ -256,21 +314,26 @@ Checks `attempt.exam.resultsPublished`. If `false`, renders:
  Your instructor will make your results available when they are ready."
 ```
 
-No score hero, no correct/incorrect counts, no topic breakdown, no insight card, no assessment. The page renders successfully (no 404/403) — the student is entitled to know the exam exists.
+The page renders successfully (no 404/403). The student is entitled to know the exam exists and has been checked.
 
 ### `/student` — Dashboard
 
-Statistics are split by publication state:
+Performance statistics are split by publication state. Labels make the scope explicit:
 
-- **Pass count, fail count, overall average, score trend chart** — only `resultsPublished = true` attempts
-- **Exams Taken stat card** — all `SUBMITTED` attempts (pending + released) — shows total graded
-- **Pending notice** — if any `SUBMITTED` but unpublished attempts exist, a subtle line below the stat cards:
-  ```
-  [N] result(s) pending faculty release
-  ```
-  Not a stat card — a small informational note only.
-- **Latest Result card** — only the most recent published attempt
-- **Score Trend chart** — only published attempts
+| Stat | Scope | Label |
+|---|---|---|
+| **Exams Taken** | All SUBMITTED attempts (pending + released) | "Total graded" |
+| **Passed / Failed** | Published attempts only | "(published results)" |
+| **Overall Average** | Published attempts only | "(published results)" |
+| **Score Trend** | Published attempts only | "Published exams · last N" |
+| **Latest Result card** | Most recent published attempt | Unchanged |
+
+**Pending notice** — if any SUBMITTED+unpublished attempts exist, shown as a small informational line below the stat cards (not a major stat card):
+```
+[N] result(s) pending faculty release
+```
+
+The split labeling prevents UX confusion: a student who sees "10 exams taken" and "6 results in trend" understands why — the remaining 4 are pending release.
 
 ---
 
@@ -279,29 +342,15 @@ Statistics are split by publication state:
 | Surface | Guard | Notes |
 |---|---|---|
 | `POST /api/exams/[id]/publish` | `requireRole(["FACULTY"])` + exam ownership | New route |
-| `GET /api/student/attempts/[id]` | Student ownership + `resultsPublished` gate | Modified |
-| `GET /api/student/attempts` | Student role | Adds `resultsPublished` to shape |
-| `/student/exams/[attemptId]` page | `resultsPublished` check, placeholder if false | Modified |
-| `/student` dashboard | Stats computed from published only | Modified |
+| `GET /api/student/attempts/[id]` | Student ownership (403 if mismatch) + `resultsPublished` gate | Modified |
+| `GET /api/student/attempts` | Student role; adds `resultsPublished` to shape | Modified |
+| `/student/exams/[attemptId]` page | `resultsPublished` check; placeholder if false | Modified |
+| `/student` dashboard | Stats computed from published only; pending count shown | Modified |
 | `/faculty/…/preview/[attemptId]` | `requireRole(["FACULTY"])` + exam ownership | New route |
-| All existing faculty routes | No change — faculty always sees full data | Unchanged |
 | Submit route regrading | `resultsPublished` guard → 409 | Modified |
+| All existing faculty routes | No change — faculty always sees full data | Unchanged |
 
 **Never exposed to students regardless of publication state:** `correctChoice`, other students' data, raw answer keys. These exclusions are present in all current student routes and remain unchanged.
-
----
-
-## Notification Changes
-
-| Event | Old behavior | New behavior |
-|---|---|---|
-| Faculty grades a paper (submit) | `RESULT_RELEASED` notification → student | No notification |
-| Faculty publishes exam | (no event) | `RESULTS_PUBLISHED` batch notification → all students with submitted attempts |
-
-`RESULTS_PUBLISHED` notification payload:
-```json
-{ "examTitle": "...", "examId": "...", "attemptId": "..." }
-```
 
 ---
 
@@ -311,13 +360,13 @@ Statistics are split by publication state:
 |---|---|---|
 | `prisma/schema.prisma` | Modify | Add 3 fields to Exam + named relation on FacultyProfile |
 | `prisma/migrations/…` | Create | Migration for new Exam fields |
-| `src/app/api/exams/[id]/publish/route.ts` | **Create** | Publish route (atomic update + fanout) |
+| `src/app/api/exams/[id]/publish/route.ts` | **Create** | Publish route: snapshot → atomic update → fanout |
 | `src/app/api/attempts/[id]/submit/route.ts` | Modify | Remove RESULT_RELEASED; add regrading guard |
 | `src/app/api/student/attempts/route.ts` | Modify | Include `resultsPublished` in response shape |
-| `src/app/api/student/attempts/[id]/route.ts` | Modify | Gate on `resultsPublished`; pending response |
-| `src/app/(faculty)/faculty/exams/[examId]/results/page.tsx` | Modify | Status banner + pass PublishResultsButton props |
-| `src/components/PublishResultsButton.tsx` | **Create** | Client component: confirm dialog + POST |
-| `src/app/(faculty)/faculty/exams/[examId]/preview/[attemptId]/page.tsx` | **Create** | Faculty preview of student result view |
-| `src/app/(student)/student/exams/[attemptId]/page.tsx` | Modify | Pending Release placeholder |
-| `src/app/(student)/student/exams/page.tsx` | Modify | "Pending Release" badge state |
-| `src/app/(student)/student/page.tsx` | Modify | Stats from published only + pending notice |
+| `src/app/api/student/attempts/[id]/route.ts` | Modify | Ownership check; pending response; gate on `resultsPublished` |
+| `src/app/(faculty)/faculty/exams/[examId]/results/page.tsx` | Modify | Status banner; pass props to PublishResultsButton |
+| `src/components/PublishResultsButton.tsx` | **Create** | Client component: confirm dialog + POST + refresh |
+| `src/app/(faculty)/faculty/exams/[examId]/preview/[attemptId]/page.tsx` | **Create** | Faculty preview (presentational components only, faculty auth) |
+| `src/app/(student)/student/exams/[attemptId]/page.tsx` | Modify | Pending Release placeholder when not published |
+| `src/app/(student)/student/exams/page.tsx` | Modify | "Pending Release" badge; no score in card |
+| `src/app/(student)/student/page.tsx` | Modify | Stats from published only; pending notice; explicit labels |
