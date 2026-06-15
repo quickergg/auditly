@@ -7,8 +7,6 @@ interface PublishResultsButtonProps {
   studentCount: number;
 }
 
-type PublishStatus = "published" | "already_published" | "no_submissions";
-
 export function PublishResultsButton({ examId, studentCount }: PublishResultsButtonProps) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -20,12 +18,13 @@ export function PublishResultsButton({ examId, studentCount }: PublishResultsBut
     setError(null);
     try {
       const res = await fetch(`/api/exams/${examId}/publish`, { method: "POST" });
-      const data = await res.json().catch(() => ({})) as { status?: PublishStatus; error?: string };
+      const data = await res.json().catch(() => ({})) as { status?: string; error?: string };
       if (!res.ok) {
         setError(data.error ?? "Failed to publish results. Please try again.");
         setLoading(false);
         return;
       }
+      setLoading(false);
       setOpen(false);
       router.refresh();
     } catch {
