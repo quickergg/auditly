@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
+import { ClickableRow } from "./ClickableRow";
 import { StatCard } from "@/components/ui/StatCard";
 import { AnimatedBar } from "@/components/AnimatedBar";
 import { PublishResultsButton } from "@/components/PublishResultsButton";
@@ -520,7 +521,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
                 </THead>
                 <TBody>
                   {submitted.map((a, i) => (
-                    <TR key={a.id}>
+                    <ClickableRow key={a.id} href={`/faculty/attempts/${a.id}`}>
                       <TD>
                         <span className="text-xs font-mono text-slate-400">{i + 1}</span>
                       </TD>
@@ -528,12 +529,9 @@ export default async function ResultsPage({ params }: { params: { examId: string
                         <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">{a.student.studentNumber}</span>
                       </TD>
                       <TD>
-                        <Link
-                          href={`/faculty/attempts/${a.id}`}
-                          className="font-medium text-slate-900 dark:text-zinc-100 hover:text-brand-700 dark:hover:text-brand-400 transition-colors"
-                        >
+                        <span className="font-medium text-slate-900 dark:text-zinc-100">
                           {a.student.lastName}, {a.student.firstName}
-                        </Link>
+                        </span>
                       </TD>
                       <TD>
                         <span className="tabular-nums">{a.score}/{exam.totalItems}</span>
@@ -555,7 +553,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
                           </Badge>
                         ) : null}
                       </TD>
-                    </TR>
+                    </ClickableRow>
                   ))}
                 </TBody>
               </Table>
