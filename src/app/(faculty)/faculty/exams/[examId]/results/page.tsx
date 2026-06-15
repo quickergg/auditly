@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import { StatCard } from "@/components/ui/StatCard";
 import { AnimatedBar } from "@/components/AnimatedBar";
+import { PublishResultsButton } from "@/components/PublishResultsButton";
 
 const BUCKETS = [
   { label: "0–49%",   min: 0,  max: 49  },
@@ -75,6 +76,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
         },
         orderBy: [{ percent: "desc" }],
       },
+      publishedBy: { select: { firstName: true, lastName: true } },
     },
   });
   if (!exam) notFound();
@@ -83,6 +85,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const submitted = exam.attempts.filter((a) => a.status === "SUBMITTED");
   const passed = submitted.filter((a) => a.passed).length;
   const total = submitted.length;
+  const firstSubmittedAttempt = submitted[0] ?? null;
   const enrollmentCount = exam.class.enrollments.length;
   const classAvg = total > 0 ? submitted.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
 
@@ -202,6 +205,48 @@ export default async function ResultsPage({ params }: { params: { examId: string
           Export CSV
         </Link>
       </div>
+
+      {/* Publication status banner */}
+      {!exam.resultsPublished ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-amber-800">Results Status: Unpublished</p>
+            <p className="text-xs text-amber-600 mt-0.5">Students cannot view results yet.</p>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {firstSubmittedAttempt && (
+              <a
+                href={`/faculty/exams/${exam.id}/preview/${firstSubmittedAttempt.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sm font-medium text-slate-600 hover:text-slate-800 border border-slate-200 bg-white px-3 py-1.5 rounded-lg transition-colors"
+              >
+                Preview Student Assessment ↗
+              </a>
+            )}
+            <PublishResultsButton examId={exam.id} studentCount={total} />
+          </div>
+        </div>
+      ) : (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3">
+          <p className="text-sm font-semibold text-emerald-800">
+            Results published on{" "}
+            {new Date(exam.resultsPublishedAt!).toLocaleDateString("en-PH", {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}{" "}
+            at{" "}
+            {new Date(exam.resultsPublishedAt!).toLocaleTimeString("en-PH", {
+              hour: "numeric",
+              minute: "2-digit",
+            })}
+            {exam.publishedBy
+              ? ` · Published by: ${exam.publishedBy.firstName} ${exam.publishedBy.lastName}`
+              : ""}
+          </p>
+        </div>
+      )}
 
       {/* Summary stats */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
