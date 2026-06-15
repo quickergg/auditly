@@ -8,6 +8,8 @@ import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import { StatCard } from "@/components/ui/StatCard";
 import { AnimatedBar } from "@/components/AnimatedBar";
 import { PublishResultsButton } from "@/components/PublishResultsButton";
+import { buildInsightBadge } from "@/lib/assessment-list";
+import type { InsightBadge } from "@/lib/assessment-list";
 
 const BUCKETS = [
   { label: "0–49%",   min: 0,  max: 49  },
@@ -18,6 +20,13 @@ const BUCKETS = [
 
 const DIFFICULTY_ORDER = ["Easy", "Medium", "Hard"] as const;
 const COGNITIVE_ORDER = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] as const;
+
+const INSIGHT_BADGE_VARIANT: Record<InsightBadge, "success" | "info" | "warning" | "danger"> = {
+  Strong: "success",
+  Satisfactory: "info",
+  "At Risk": "warning",
+  "Needs Review": "danger",
+};
 
 type DimStat = { level: string; correct: number; total: number; rate: number };
 type DimResult = { stats: DimStat[]; taggedQuestions: number; totalQuestions: number };
@@ -195,23 +204,15 @@ export default async function ResultsPage({ params }: { params: { examId: string
           <h1 className="page-title">Results</h1>
           <p className="body-text mt-1">{exam.title} · passing at {exam.passingPercent}%</p>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Link
-            href={`/faculty/exams/${exam.id}/student-assessments`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
-          >
-            View All Students →
-          </Link>
-          <Link
-            href={`/api/exams/${exam.id}/results/export`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
-          >
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            Export CSV
-          </Link>
-        </div>
+        <Link
+          href={`/api/exams/${exam.id}/results/export`}
+          className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
+        >
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          Export CSV
+        </Link>
       </div>
 
       {/* Publication status banner */}
@@ -514,6 +515,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
                     <TH>Score</TH>
                     <TH>%</TH>
                     <TH>Result</TH>
+                    <TH>Insight</TH>
                   </TR>
                 </THead>
                 <TBody>
@@ -545,6 +547,13 @@ export default async function ResultsPage({ params }: { params: { examId: string
                         <Badge variant={a.passed ? "success" : "danger"}>
                           {a.passed ? "PASS" : "FAIL"}
                         </Badge>
+                      </TD>
+                      <TD>
+                        {a.percent != null ? (
+                          <Badge variant={INSIGHT_BADGE_VARIANT[buildInsightBadge(a.percent, exam.passingPercent)]}>
+                            {buildInsightBadge(a.percent, exam.passingPercent)}
+                          </Badge>
+                        ) : null}
                       </TD>
                     </TR>
                   ))}
