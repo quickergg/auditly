@@ -61,13 +61,17 @@ The server page runs two database queries (enrolled students + exam attempts), b
 The server page performs two queries:
 
 1. **All enrolled students** for this exam's class → `[{ studentId, firstName, lastName }]`
-2. **All `ExamAttempt` records** for this `examId` → `[{ id, studentId, score, percent, passed }]`, including answers with question topic data (needed to call `buildInsight()` server-side — see below)
+2. **All `ExamAttempt` records** for this `examId` → `[{ id, studentId, score, percent, passed, insightText }]`
 
 Plus exam metadata: `{ examId, examTitle, passingPercent, resultsPublished }`
 
-### `insightText` is server-precomputed
+### `insightText` is server-precomputed — minimal data only
 
-For each attempt, the server computes `insightText` using the existing `buildInsight()` function (already used in the single-student preview page) and includes it in the attempt DTO. The client receives `insightText` as a field — it MUST NOT recompute it. This keeps insight wording consistent across the preview page and the table tooltip.
+For each attempt, the server computes `insightText` using the existing `buildInsight()` function and includes the resulting string in the attempt DTO. The client receives `insightText` as a plain string field — it MUST NOT recompute it.
+
+**Critical constraint:** The server MUST fetch only the minimal fields required for `buildInsight()` — specifically `percent`, `passed`, and pre-aggregated topic performance data. It MUST NOT fetch the full `answers → question → choices` chain. Fetching raw answer arrays for a roster query is a payload leak and couples this view to answer-level data it does not need. If `buildInsight()` currently requires raw answers, the correct fix is to pass it a pre-aggregated topic summary, not to pull full answers into the roster query.
+
+The client receives `insightText` as a field — it MUST NOT recompute it. This keeps insight wording consistent across the preview page and the table tooltip.
 
 ### What the server does NOT do
 
@@ -129,7 +133,7 @@ Three options:
 - Encoded only
 - Not Encoded only
 
-Filtering affects row visibility only within each group. It does NOT alter grouping structure or sort order. Group dividers remain visible even if one group is empty after filtering.
+Filtering affects row visibility only within each group. It does NOT alter grouping structure or sort order. Group dividers MUST remain rendered even when the filtered result leaves one group empty — the structure is preserved so the table does not jitter or collapse. The only exception is when the filter produces zero rows total (both groups empty), in which case a single "No students match this filter" message is shown.
 
 ---
 
@@ -169,8 +173,8 @@ Name | Status | Score | Insight | Action
 | `NOT_ENCODED` | Not Encoded | — | — | empty `<td>` |
 
 - "View →" links to `/faculty/exams/[examId]/preview/[attemptId]`
-- NOT_ENCODED rows render an empty `<td>` in the Action column (never omit the cell — this preserves table alignment)
-- The Status column is display-only. It is NOT a database field and must NOT be re-normalized into a backend enum.
+- Every row MUST render exactly 5 `<td>` elements regardless of state — NOT_ENCODED rows use empty `<td />` cells for Score, Insight, and Action. Omitting cells breaks column alignment and causes React hydration mismatches.
+- The Status column is display-only. It is NOT a database field, MUST NOT be re-normalized into a backend enum, MUST NOT be persisted, MUST NOT be logged as canonical state, and MUST NOT appear in any API response. Status values are derived constants only.
 
 ### Group Divider
 
@@ -187,8 +191,8 @@ A subtle visual divider (spacing only, no section heading) separates Encoded Stu
 ## Security
 
 - Faculty auth check required (same pattern as existing faculty pages)
-- Ownership check: faculty must own the exam's class before querying
-- Correctness of ownership check must precede any data query
+- Ownership check: faculty must own the exam's class before any database query
+- **Ordering invariant:** The ownership check MUST execute in the server component BEFORE any query for students or attempts. No data — not even enrollment counts — may be fetched before ownership is confirmed. This prevents data prefetch leaks in edge caching scenarios and eliminates unnecessary DB load on unauthorized requests.
 - No student-visible data is exposed — this page is faculty-only
 
 ---
