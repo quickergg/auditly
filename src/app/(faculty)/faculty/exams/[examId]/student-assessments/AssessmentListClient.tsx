@@ -16,7 +16,6 @@ type Student = {
 type Attempt = {
   id: string;
   studentId: string;
-  score: number | null;
   percent: number | null;
   passed: boolean | null;
   insightText: string;

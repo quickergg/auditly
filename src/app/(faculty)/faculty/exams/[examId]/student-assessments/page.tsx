@@ -101,7 +101,6 @@ export default async function StudentAssessmentsPage({
     select: {
       id: true,
       studentId: true,
-      score: true,
       percent: true,
       passed: true,
       answers: {
@@ -119,7 +118,6 @@ export default async function StudentAssessmentsPage({
     return {
       id: a.id,
       studentId: a.studentId,
-      score: a.score,
       percent: a.percent,
       passed: a.passed,
       insightText,
