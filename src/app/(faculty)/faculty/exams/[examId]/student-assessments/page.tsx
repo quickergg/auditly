@@ -65,8 +65,8 @@ export default async function StudentAssessmentsPage({
 }: {
   params: { examId: string };
 }) {
-  const user = await getCurrentUser();
-  if (!user || user.role !== "FACULTY") redirect("/login");
+  const user = (await getCurrentUser())!;
+  if (user.role !== "FACULTY") redirect("/login");
 
   // Ownership check BEFORE any data query
   const exam = await prisma.exam.findUnique({
