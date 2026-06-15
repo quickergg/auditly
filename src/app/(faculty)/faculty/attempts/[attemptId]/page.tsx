@@ -270,9 +270,9 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
               </div>
             </CardHeader>
             <CardBody>
-              <div className="overflow-x-auto">
+              <div className="max-h-[500px] overflow-y-auto overflow-x-auto">
                 <Table density="compact">
-                  <THead>
+                  <THead className="sticky top-0 z-10">
                     <TR>
                       <TH>Q#</TH>
                       <TH>Student Answer</TH>
@@ -407,28 +407,6 @@ export default async function AttemptPage({ params }: { params: { attemptId: str
             </CardBody>
           </Card>
 
-          {/* 7b. Re-encode (only if not published) */}
-          {!isPublished && (
-            <Card>
-              <CardHeader>
-                <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Edit Encoding</h2>
-                <p className="text-xs text-slate-500">
-                  Results have not been published. You may correct answer encoding below.
-                </p>
-              </CardHeader>
-              <CardBody>
-                <AnswerGrid
-                  attemptId={attempt.id}
-                  submitted={true}
-                  score={attempt.score}
-                  percent={attempt.percent}
-                  passed={attempt.passed}
-                  initial={grid}
-                  correctChoices={correctChoices}
-                />
-              </CardBody>
-            </Card>
-          )}
         </>
       )}
     </div>
