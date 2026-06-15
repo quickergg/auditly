@@ -52,6 +52,7 @@ export function NotificationBell({
   function label(n: Notif) {
     if (n.type === "RESULT_RELEASED") return `Result: ${n.payload.examTitle ?? "exam"}`;
     if (n.type === "FEEDBACK_ADDED") return `Feedback: ${n.payload.examTitle ?? "exam"}`;
+    if (n.type === "RESULTS_PUBLISHED") return "Results Published";
     return "Notification";
   }
 

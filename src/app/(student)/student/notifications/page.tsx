@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 function notificationLabel(type: string, payload: { examTitle?: string }): string {
   if (type === "RESULT_RELEASED") return `Result released: ${payload.examTitle ?? "exam"}`;
   if (type === "FEEDBACK_ADDED") return `Feedback added: ${payload.examTitle ?? "exam"}`;
+  if (type === "RESULTS_PUBLISHED") return `Exam results are now available: ${payload.examTitle ?? "exam"}`;
   return type;
 }
 

@@ -15,5 +15,12 @@ export default async function ExamHistoryPage() {
     orderBy: { enteredAt: "desc" },
   });
 
-  return <ExamsClient attempts={attempts} />;
+  const sanitizedAttempts = attempts.map((a) => ({
+    ...a,
+    percent: a.exam.resultsPublished ? a.percent : null,
+    passed: a.exam.resultsPublished ? a.passed : null,
+    score: a.exam.resultsPublished ? a.score : null,
+  }));
+
+  return <ExamsClient attempts={sanitizedAttempts} />;
 }

@@ -53,9 +53,13 @@ export function PublishResultsButton({ examId, studentCount }: PublishResultsBut
               Publish Results?
             </h2>
             <p className="text-sm text-slate-600 dark:text-zinc-400 mb-4">
-              This will make exam results and assessments visible to all{" "}
-              <span className="font-semibold text-slate-900 dark:text-zinc-100">{studentCount}</span>{" "}
-              students simultaneously. This action cannot be undone.
+              This will make exam results and assessments visible to all students simultaneously.
+              {studentCount > 0 && (
+                <> A notification will be sent to{" "}
+                <span className="font-semibold text-slate-900 dark:text-zinc-100">{studentCount}</span>{" "}
+                student{studentCount !== 1 ? "s" : ""} who have submitted.</>
+              )}{" "}
+              This action cannot be undone.
             </p>
             {error && (
               <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2 mb-3">{error}</p>
