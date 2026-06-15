@@ -35,6 +35,7 @@ model FacultyProfile {
   enteredAttempts ExamAttempt[]     @relation("enteredBy")
   feedbacks       AttemptFeedback[]
   omrUploads      OmrUpload[]
+  publishedExams  Exam[]  @relation("publishedExams")
 }
 
 model StudentProfile {
@@ -95,6 +96,10 @@ model Exam {
   passingPercent Int      @default(75)
   status         String   @default("DRAFT") // "DRAFT" | "PUBLISHED" | "CLOSED"
   createdAt      DateTime @default(now())
+  resultsPublished   Boolean        @default(false)
+  resultsPublishedAt DateTime?
+  publishedById      String?
+  publishedBy        FacultyProfile? @relation("publishedExams", fields: [publishedById], references: [id])
 
   questions  Question[]
   attempts   ExamAttempt[]
