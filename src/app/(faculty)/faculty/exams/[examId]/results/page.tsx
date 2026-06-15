@@ -92,14 +92,18 @@ export default async function ResultsPage({ params }: { params: { examId: string
   if (!exam) notFound();
   if (exam.class.facultyId !== user.facultyId) redirect("/faculty");
 
-  const submitted = exam.attempts.filter((a) => a.status === "SUBMITTED");
-  const passed = submitted.filter((a) => a.passed).length;
-  const total = submitted.length;
-  const firstSubmittedAttempt = submitted[0] ?? null;
-  const enrollmentCount = exam.class.enrollments.length;
-  const classAvg = total > 0 ? submitted.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
+  const allEncoded = exam.attempts.filter((a) => a.status === "SUBMITTED");
+  // resultsPublished is a global flag — either ALL are released or ALL are pending
+  const released = exam.resultsPublished ? allEncoded : [];
+  const encodedPending = exam.resultsPublished ? [] : allEncoded;
 
-  const submittedStudentIds = new Set(submitted.map((a) => a.studentId));
+  const passed = allEncoded.filter((a) => a.passed).length;
+  const total = allEncoded.length;
+  const firstSubmittedAttempt = allEncoded[0] ?? null;
+  const enrollmentCount = exam.class.enrollments.length;
+  const classAvg = total > 0 ? allEncoded.reduce((s, a) => s + (a.percent ?? 0), 0) / total : 0;
+
+  const submittedStudentIds = new Set(allEncoded.map((a) => a.studentId));
   const pendingStudents = exam.class.enrollments
     .filter((e) => !submittedStudentIds.has(e.student.id))
     .map((e) => e.student);
@@ -107,7 +111,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
 
   const distribution = BUCKETS.map((b) => ({
     label: b.label,
-    count: submitted.filter((a) => {
+    count: allEncoded.filter((a) => {
       const p = a.percent ?? 0;
       return p >= b.min && p <= b.max;
     }).length,
@@ -117,7 +121,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const maxCount = Math.max(...distribution.map((d) => d.count), 1);
 
   const topicMap = new Map<string, { correct: number; total: number }>();
-  for (const attempt of submitted) {
+  for (const attempt of allEncoded) {
     for (const ans of attempt.answers) {
       const topic = ans.question.topic ?? "Uncategorised";
       const b = topicMap.get(topic) ?? { correct: 0, total: 0 };
@@ -135,7 +139,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const hasTopics = topicBreakdown.some((t) => t.topic !== "Uncategorised");
 
   // Flatten all answers from submitted attempts for AI analytics
-  const allAnswers = submitted.flatMap((a) =>
+  const allAnswers = allEncoded.flatMap((a) =>
     a.answers.map((ans) => ({
       isCorrect: ans.isCorrect,
       questionId: ans.questionId,
@@ -470,40 +474,20 @@ export default async function ResultsPage({ params }: { params: { examId: string
         </Card>
       )}
 
-      {/* Not yet submitted */}
-      {pendingStudents.length > 0 && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-amber-700">Not Yet Submitted</h2>
-              <Badge variant="warning">{pendingStudents.length}</Badge>
-            </div>
-          </CardHeader>
-          <CardBody>
-            <div className="divide-y divide-slate-50 dark:divide-zinc-700/50">
-              {pendingStudents.map((s) => (
-                <div key={s.id} className="py-2 flex items-center gap-3 text-sm">
-                  <span className="font-mono text-xs text-slate-400 w-24 shrink-0">{s.studentNumber}</span>
-                  <span className="text-slate-700 dark:text-zinc-200">{s.lastName}, {s.firstName}</span>
-                </div>
-              ))}
-            </div>
-          </CardBody>
-        </Card>
-      )}
-
-      {/* Rank table */}
+      {/* Submissions — RELEASED leaderboard only */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Submissions</h2>
-            <span className="text-xs text-slate-400">{total} result{total !== 1 ? "s" : ""}</span>
+            <span className="text-xs text-slate-400">{released.length} result{released.length !== 1 ? "s" : ""}</span>
           </div>
         </CardHeader>
         <CardBody>
-          {submitted.length === 0 ? (
+          {released.length === 0 ? (
             <div className="text-center py-8">
-              <p className="text-sm text-slate-400">No submissions yet.</p>
+              <p className="text-sm text-slate-400">
+                {total > 0 ? "Results have not been published yet." : "No submissions yet."}
+              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -516,11 +500,10 @@ export default async function ResultsPage({ params }: { params: { examId: string
                     <TH>Score</TH>
                     <TH>%</TH>
                     <TH>Result</TH>
-                    <TH>Insight</TH>
                   </TR>
                 </THead>
                 <TBody>
-                  {submitted.map((a, i) => (
+                  {released.map((a, i) => (
                     <ClickableRow key={a.id} href={`/faculty/attempts/${a.id}`}>
                       <TD>
                         <span className="text-xs font-mono text-slate-400">{i + 1}</span>
@@ -546,6 +529,55 @@ export default async function ResultsPage({ params }: { params: { examId: string
                           {a.passed ? "PASS" : "FAIL"}
                         </Badge>
                       </TD>
+                    </ClickableRow>
+                  ))}
+                </TBody>
+              </Table>
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
+      {/* Encoded — Pending Release */}
+      {encodedPending.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Encoded — Pending Release</h2>
+              <Badge variant="warning">{encodedPending.length}</Badge>
+            </div>
+          </CardHeader>
+          <CardBody>
+            <div className="overflow-x-auto">
+              <Table>
+                <THead>
+                  <TR>
+                    <TH>Student #</TH>
+                    <TH>Name</TH>
+                    <TH>Score</TH>
+                    <TH>%</TH>
+                    <TH>Insight</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {encodedPending.map((a) => (
+                    <ClickableRow key={a.id} href={`/faculty/attempts/${a.id}`}>
+                      <TD>
+                        <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">{a.student.studentNumber}</span>
+                      </TD>
+                      <TD>
+                        <span className="font-medium text-slate-900 dark:text-zinc-100">
+                          {a.student.lastName}, {a.student.firstName}
+                        </span>
+                      </TD>
+                      <TD>
+                        <span className="tabular-nums">{a.score}/{exam.totalItems}</span>
+                      </TD>
+                      <TD>
+                        <span className={`font-semibold tabular-nums ${(a.percent ?? 0) >= exam.passingPercent ? "text-green-600" : "text-red-500"}`}>
+                          {a.percent?.toFixed(1)}%
+                        </span>
+                      </TD>
                       <TD>
                         {a.percent != null ? (
                           <Badge variant={INSIGHT_BADGE_VARIANT[buildInsightBadge(a.percent, exam.passingPercent)]}>
@@ -558,9 +590,31 @@ export default async function ResultsPage({ params }: { params: { examId: string
                 </TBody>
               </Table>
             </div>
-          )}
-        </CardBody>
-      </Card>
+          </CardBody>
+        </Card>
+      )}
+
+      {/* Not yet submitted — no attempt at all */}
+      {pendingStudents.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-amber-700">Not Yet Submitted</h2>
+              <Badge variant="warning">{pendingStudents.length}</Badge>
+            </div>
+          </CardHeader>
+          <CardBody>
+            <div className="divide-y divide-slate-50 dark:divide-zinc-700/50">
+              {pendingStudents.map((s) => (
+                <div key={s.id} className="py-2 flex items-center gap-3 text-sm">
+                  <span className="font-mono text-xs text-slate-400 w-24 shrink-0">{s.studentNumber}</span>
+                  <span className="text-slate-700 dark:text-zinc-200">{s.lastName}, {s.firstName}</span>
+                </div>
+              ))}
+            </div>
+          </CardBody>
+        </Card>
+      )}
     </div>
   );
 }
