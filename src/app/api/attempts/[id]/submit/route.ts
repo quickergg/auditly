@@ -20,6 +20,9 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
   if (!attempt) return jsonError("Attempt not found", 404);
   if (attempt.exam.class.facultyId !== auth.user.facultyId) return jsonError("Forbidden", 403);
   if (attempt.status === "SUBMITTED") return jsonError("Already submitted", 409);
+  if (attempt.exam.resultsPublished) {
+    return jsonError("Exam results have been published — regrading is not permitted.", 409);
+  }
 
   const key = new Map<string, Choice>(
     attempt.exam.questions.map((q) => [q.id, q.correctChoice as Choice])
@@ -46,20 +49,6 @@ export async function POST(_req: Request, { params }: { params: { id: string } }
         status: "SUBMITTED",
         enteredAt: new Date(),
         enteredByFacultyId: auth.user.facultyId!,
-      },
-    }),
-    prisma.notification.create({
-      data: {
-        userId: attempt.student.userId,
-        type: "RESULT_RELEASED",
-        payload: JSON.stringify({
-          examTitle: attempt.exam.title,
-          examId: attempt.examId,
-          attemptId: attempt.id,
-          score: result.rawScore,
-          percent: result.percent,
-          passed: result.passed,
-        }),
       },
     }),
   ]);
