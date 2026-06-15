@@ -106,6 +106,7 @@ model Exam {
   omrUploads OmrUpload[]
 
   @@index([classId])
+  @@index([publishedById])
 }
 
 model Question {
