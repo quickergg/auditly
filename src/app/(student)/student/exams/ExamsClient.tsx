@@ -16,6 +16,7 @@ type Attempt = {
     title: string;
     totalItems: number;
     passingPercent: number;
+    resultsPublished: boolean;
     class: {
       code: string;
       faculty: {
@@ -97,7 +98,7 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
             <Card
               key={attempt.id}
               className={
-                attempt.passed ? "border-l-4 border-l-emerald-300" : ""
+                attempt.exam.resultsPublished && attempt.passed ? "border-l-4 border-l-emerald-300" : ""
               }
             >
               <CardBody>
@@ -121,29 +122,39 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span
-                      className={[
-                        "text-2xl font-bold tabular-nums",
-                        (attempt.percent ?? 0) >= 75
-                          ? "text-emerald-600"
-                          : "text-red-500",
-                      ].join(" ")}
-                    >
-                      {attempt.percent?.toFixed(1)}%
-                    </span>
-                    <Badge variant={attempt.passed ? "success" : "danger"} dot>
-                      {attempt.passed ? "PASSED" : "FAILED"}
-                    </Badge>
+                    {attempt.exam.resultsPublished ? (
+                      <>
+                        <span
+                          className={[
+                            "text-2xl font-bold tabular-nums",
+                            (attempt.percent ?? 0) >= 75
+                              ? "text-emerald-600"
+                              : "text-red-500",
+                          ].join(" ")}
+                        >
+                          {attempt.percent?.toFixed(1)}%
+                        </span>
+                        <Badge variant={attempt.passed ? "success" : "danger"} dot>
+                          {attempt.passed ? "PASSED" : "FAILED"}
+                        </Badge>
+                      </>
+                    ) : (
+                      <Badge variant="default">Pending Release</Badge>
+                    )}
                   </div>
                 </div>
               </CardBody>
               <CardFooter>
-                <Link
-                  href={`/student/exams/${attempt.id}`}
-                  className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors"
-                >
-                  View Result →
-                </Link>
+                {attempt.exam.resultsPublished ? (
+                  <Link
+                    href={`/student/exams/${attempt.id}`}
+                    className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors"
+                  >
+                    View Result →
+                  </Link>
+                ) : (
+                  <p className="text-sm text-slate-400">Results pending faculty release</p>
+                )}
               </CardFooter>
             </Card>
           ))}

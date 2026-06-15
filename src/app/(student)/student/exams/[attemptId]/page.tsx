@@ -76,6 +76,49 @@ export default async function ExamDetailPage({ params }: { params: { attemptId: 
   if (attempt.studentId !== user.studentId) redirect("/student");
   if (attempt.status !== "SUBMITTED") redirect("/student/exams");
 
+  if (!attempt.exam.resultsPublished) {
+    return (
+      <div className="space-y-6 max-w-3xl">
+        <div className="mb-2">
+          <Link
+            href="/student/exams"
+            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-600 transition-colors mb-4"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 19l-7-7 7-7" />
+            </svg>
+            Back to My Exams
+          </Link>
+          <h1 className="page-title">{attempt.exam.title}</h1>
+          <p className="body-text mt-1">
+            {attempt.exam.class?.code ?? ""}
+            {attempt.enteredAt
+              ? ` · ${new Date(attempt.enteredAt).toLocaleDateString("en-PH", {
+                  year: "numeric",
+                  month: "long",
+                  day: "numeric",
+                })}`
+              : ""}
+          </p>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <div className="flex items-start gap-3">
+            <svg className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+              <p className="text-sm font-semibold text-amber-800">Results Pending Release</p>
+              <p className="text-sm text-amber-700 mt-1">
+                Your exam has been graded and is awaiting faculty release. Your results
+                will become available once your instructor publishes them.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const correct   = attempt.answers.filter(a => a.isCorrect).length;
   const incorrect = attempt.answers.filter(a => !a.isCorrect && a.chosen).length;
   const blank     = attempt.answers.filter(a => !a.chosen).length;
