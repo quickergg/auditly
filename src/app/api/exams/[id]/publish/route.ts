@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 async function snapshotSubmittedAttempts(examId: string) {
   return prisma.examAttempt.findMany({
     where: { examId, status: "SUBMITTED" },
-    include: { student: { include: { user: true } } },
+    include: { student: true },
   });
 }
 
@@ -65,15 +65,21 @@ export async function POST(
   if (count === 0) {
     // Race condition or client retry — idempotent response
     // sendPublishNotifications is NOT called here — no duplicate notifications
+    const existing = await prisma.exam.findUnique({
+      where: { id: params.id },
+      select: { resultsPublishedAt: true },
+    });
     return NextResponse.json({
       ok: true,
       status: "already_published",
-      publishedAt: null,
+      publishedAt: existing?.resultsPublishedAt ?? null,
       studentCount: 0,
     });
   }
 
   // Step 3: notify using pre-publish snapshot (exam is now published)
+  // No attempts were submitted at publish time — exam is published but no notifications sent.
+  // Late submissions after this point will not receive a RESULTS_PUBLISHED notification.
   if (snapshot.length === 0) {
     return NextResponse.json({
       ok: true,
