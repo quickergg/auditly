@@ -22,15 +22,18 @@ export default async function StudentDashboard() {
     orderBy: { enteredAt: "asc" },
   });
 
-  const passCount = attempts.filter((a) => a.passed).length;
-  const failCount = attempts.filter((a) => !a.passed).length;
+  const publishedAttempts = attempts.filter((a) => a.exam.resultsPublished);
+  const pendingCount = attempts.length - publishedAttempts.length;
+
+  const passCount = publishedAttempts.filter((a) => a.passed).length;
+  const failCount = publishedAttempts.filter((a) => !a.passed).length;
   const overallAvg =
-    attempts.length
-      ? attempts.reduce((s, a) => s + (a.percent ?? 0), 0) / attempts.length
+    publishedAttempts.length
+      ? publishedAttempts.reduce((s, a) => s + (a.percent ?? 0), 0) / publishedAttempts.length
       : null;
 
-  const latest = attempts.length ? attempts[attempts.length - 1] : null;
-  const scoreTrend = attempts.slice(-10).map((a) => ({
+  const latest = publishedAttempts.length ? publishedAttempts[publishedAttempts.length - 1] : null;
+  const scoreTrend = publishedAttempts.slice(-10).map((a) => ({
     label: a.exam.title,
     percent: a.percent ?? 0,
     passed: a.passed ?? false,
@@ -42,7 +45,7 @@ export default async function StudentDashboard() {
   const heroGradient = overallAvg !== null && overallAvg >= 75
     ? "bg-gradient-to-br from-emerald-500 to-emerald-700"
     : "bg-gradient-to-br from-brand-600 to-brand-800";
-  const passRatePct = attempts.length > 0 ? (passCount / attempts.length) * 100 : 0;
+  const passRatePct = publishedAttempts.length > 0 ? (passCount / publishedAttempts.length) * 100 : 0;
 
   return (
     <div className="space-y-6">
@@ -54,7 +57,7 @@ export default async function StudentDashboard() {
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             metric={overallAvg !== null ? `${overallAvg.toFixed(1)}%` : "—"}
             label="Overall Average"
-            context={attempts.length > 0 ? `Across ${attempts.length} exam${attempts.length !== 1 ? "s" : ""} · Passing mark: 75%` : "No exams yet"}
+            context={publishedAttempts.length > 0 ? `Across ${publishedAttempts.length} published exam${publishedAttempts.length !== 1 ? "s" : ""} · Passing mark: 75%` : "No published results yet"}
             className={heroGradient}
           />
         </div>
@@ -62,7 +65,7 @@ export default async function StudentDashboard() {
           <StatCard
             href="/student/exams"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>}
-            metric={attempts.length.toString()} label="Exams Taken" context="Total submitted attempts" iconColor="navy"
+            metric={attempts.length.toString()} label="Exams Taken" context="Total graded (published + pending)" iconColor="navy"
           />
         </div>
         <div className="animate-fade-up" style={{ animationDelay: "160ms" }}>
@@ -70,7 +73,11 @@ export default async function StudentDashboard() {
             href="/student/exams"
             icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             metric={passCount.toString()} label="Passed"
-            context={attempts.length > 0 ? `${Math.round(passRatePct)}% pass rate` : "No results yet"} iconColor="success"
+            context={
+                publishedAttempts.length > 0
+                  ? `${Math.round(passRatePct)}% pass rate (published results)`
+                  : "No published results yet"
+              } iconColor="success"
           />
         </div>
         <div className="animate-fade-up" style={{ animationDelay: "200ms" }}>
@@ -83,6 +90,11 @@ export default async function StudentDashboard() {
           />
         </div>
       </div>
+      {pendingCount > 0 && (
+        <p className="text-xs text-slate-400 text-center">
+          {pendingCount} result{pendingCount !== 1 ? "s" : ""} pending faculty release — check back later.
+        </p>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="animate-fade-up" style={{ animationDelay: "160ms" }}>
@@ -149,7 +161,7 @@ export default async function StudentDashboard() {
             <CardHeader>
               <div>
                 <h2 className="card-title">Score Trend</h2>
-                <p className="caption-text mt-0.5">Last {scoreTrend.length} exams · dashed line = 75% passing mark</p>
+                <p className="caption-text mt-0.5">Last {scoreTrend.length} published exams · dashed line = 75% passing mark</p>
               </div>
             </CardHeader>
             <CardBody><TrendChart data={scoreTrend} /></CardBody>
