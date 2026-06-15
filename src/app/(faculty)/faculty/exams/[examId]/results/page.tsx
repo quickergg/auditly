@@ -195,15 +195,23 @@ export default async function ResultsPage({ params }: { params: { examId: string
           <h1 className="page-title">Results</h1>
           <p className="body-text mt-1">{exam.title} · passing at {exam.passingPercent}%</p>
         </div>
-        <Link
-          href={`/api/exams/${exam.id}/results/export`}
-          className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
-        >
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          Export CSV
-        </Link>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href={`/faculty/exams/${exam.id}/student-assessments`}
+            className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
+          >
+            View All Students →
+          </Link>
+          <Link
+            href={`/api/exams/${exam.id}/results/export`}
+            className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-4 py-2 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Export CSV
+          </Link>
+        </div>
       </div>
 
       {/* Publication status banner */}
