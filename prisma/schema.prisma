@@ -223,3 +223,19 @@ model OmrSheet {
 
   @@index([uploadId])
 }
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorId     String   // User.id — raw string, no FK; records survive user deletion
+  actorEmail  String   // denormalized at time of action
+  actorRole   String   // "ADMIN" | "FACULTY"
+  action      String   // "RESULT_PUBLISHED" | "QUESTIONS_SAVED" | "EXPORT_DOWNLOADED"
+  entityType  String   // "Exam" | "Export"
+  entityId    String   // primary key of the affected entity
+  metadata    String?  // JSON-encoded context (SQLite has no native JSON type)
+  createdAt   DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
