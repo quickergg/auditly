@@ -20,7 +20,8 @@ model User {
 
   faculty       FacultyProfile?
   student       StudentProfile?
-  notifications Notification[]
+  notifications    Notification[]
+  scheduledReports ScheduledReport[]
 }
 
 model FacultyProfile {
@@ -172,6 +173,7 @@ model Notification {
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   type      String
   payload   String // JSON-encoded; SQLite has no native JSON
+  dedupeKey String?   @unique  // set by scheduler; null for all other notification types
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
@@ -238,4 +240,30 @@ model AuditLog {
   @@index([actorId])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+model ScheduledReport {
+  id           String    @id @default(cuid())
+  entityType   String    // "exam" | "class" | "student" — TS const + Zod enforced
+  entityId     String
+  format       String    // "pdf" | "excel" — TS const + Zod enforced
+  academicYear String?
+  frequency    String    // "ONCE" | "DAILY" | "WEEKLY" | "MONTHLY" — TS const + Zod enforced
+  nextRunAt    DateTime? // null after a ONCE schedule completes
+  lastRunAt    DateTime?
+  lastError    String?   // cleared to null on success; set (≤ 500 chars) on failure
+  isActive     Boolean   @default(true)
+  createdById  String
+  createdBy    User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([isActive, nextRunAt])
+  @@index([createdById])
+  @@index([entityType, entityId])
+}
+
+model SchedulerLock {
+  id       String   @id  // always "scheduled-reports"
+  lockedAt DateTime
 }
