@@ -5,6 +5,7 @@ import { exportStudents } from "@/lib/admin/exports/exportStudents";
 import { exportFaculty } from "@/lib/admin/exports/exportFaculty";
 import { exportExams } from "@/lib/admin/exports/exportExams";
 import { exportAttempts } from "@/lib/admin/exports/exportAttempts";
+import { logAudit, AuditAction } from "@/lib/audit";
 
 // Disable all caching — each request is a fresh database read of sensitive data.
 export const dynamic = "force-dynamic";
@@ -38,6 +39,16 @@ export async function GET(
   };
 
   const { csv, filename } = await exporters[type]();
+
+  logAudit({
+    actorId:    user.id,
+    actorEmail: user.email,
+    actorRole:  user.role,
+    action:     AuditAction.EXPORT_DOWNLOADED,
+    entityType: "Export",
+    entityId:   type,
+    metadata:   { filename },
+  }).catch((err) => console.error("[audit] EXPORT_DOWNLOADED log failed:", err));
 
   return new Response(csv, {
     headers: {
