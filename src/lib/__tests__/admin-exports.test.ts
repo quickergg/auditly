@@ -167,3 +167,72 @@ describe("exportFaculty()", () => {
     expect(csv.split("\n")).toHaveLength(1);
   });
 });
+
+import { exportExams } from "@/lib/admin/exports/exportExams";
+
+function makeMockPrismaExams(rows: object[]) {
+  return {
+    exam: { findMany: vi.fn().mockResolvedValue(rows) },
+  } as unknown as PrismaClient;
+}
+
+const examRow = {
+  title: "Midterm Exam",
+  totalItems: 50,
+  passingPercent: 75,
+  resultsPublished: true,
+  createdAt: new Date("2025-03-10"),
+  class: {
+    code: "CS101",
+    faculty: { firstName: "Ana", lastName: "Santos" },
+  },
+  attempts: [
+    { percent: 80 },
+    { percent: 60 },
+    { percent: 90 },
+  ],
+};
+
+describe("exportExams()", () => {
+  it("returns a filename starting with exams_", async () => {
+    const prisma = makeMockPrismaExams([examRow]);
+    const { filename } = await exportExams(prisma);
+    expect(filename).toMatch(/^exams_\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+
+  it("CSV first line is the header", async () => {
+    const prisma = makeMockPrismaExams([examRow]);
+    const { csv } = await exportExams(prisma);
+    expect(csv.split("\n")[0]).toContain("Title");
+    expect(csv.split("\n")[0]).toContain("Results Published");
+  });
+
+  it("computes average score across attempts", async () => {
+    const prisma = makeMockPrismaExams([examRow]);
+    const { csv } = await exportExams(prisma);
+    // (80 + 60 + 90) / 3 = 76.7
+    expect(csv.split("\n")[1]).toContain("76.7");
+  });
+
+  it("leaves average score blank for exams with zero attempts", async () => {
+    const noAttempts = { ...examRow, attempts: [] };
+    const prisma = makeMockPrismaExams([noAttempts]);
+    const { csv } = await exportExams(prisma);
+    const fields = csv.split("\n")[1].split(",");
+    // Average Score (%) is column index 7
+    expect(fields[7]).toBe("");
+  });
+
+  it("formats resultsPublished as Yes / No", async () => {
+    const unpublished = { ...examRow, resultsPublished: false };
+    const prisma = makeMockPrismaExams([unpublished]);
+    const { csv } = await exportExams(prisma);
+    expect(csv.split("\n")[1]).toContain("No");
+  });
+
+  it("returns header-only CSV when no exams exist", async () => {
+    const prisma = makeMockPrismaExams([]);
+    const { csv } = await exportExams(prisma);
+    expect(csv.split("\n")).toHaveLength(1);
+  });
+});
