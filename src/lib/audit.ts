@@ -10,7 +10,7 @@ export interface AuditEntry {
   actorId:    string;
   actorEmail: string;
   actorRole:  string;
-  action:     string;
+  action:     typeof AuditAction[keyof typeof AuditAction];
   entityType: string;
   entityId:   string;
   metadata?:  Record<string, unknown>;
