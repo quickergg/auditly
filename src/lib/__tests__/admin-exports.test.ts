@@ -236,3 +236,75 @@ describe("exportExams()", () => {
     expect(csv.split("\n")).toHaveLength(1);
   });
 });
+
+import { exportAttempts } from "@/lib/admin/exports/exportAttempts";
+
+function makeMockPrismaAttempts(rows: object[]) {
+  return {
+    examAttempt: { findMany: vi.fn().mockResolvedValue(rows) },
+  } as unknown as PrismaClient;
+}
+
+const attemptRow = {
+  score: 38,
+  percent: 76.0,
+  passed: true,
+  enteredAt: new Date("2025-04-01"),
+  student: { studentNumber: "S001", firstName: "Ana", lastName: "Reyes" },
+  exam: {
+    title: "Midterm",
+    resultsPublished: true,
+    class: { code: "CS101" },
+  },
+  enteredBy: { firstName: "Jose", lastName: "Cruz" },
+};
+
+describe("exportAttempts()", () => {
+  it("returns a filename starting with attempts_", async () => {
+    const prisma = makeMockPrismaAttempts([attemptRow]);
+    const { filename } = await exportAttempts(prisma);
+    expect(filename).toMatch(/^attempts_\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+
+  it("CSV first line is the header", async () => {
+    const prisma = makeMockPrismaAttempts([attemptRow]);
+    const { csv } = await exportAttempts(prisma);
+    expect(csv.split("\n")[0]).toContain("Student Number");
+    expect(csv.split("\n")[0]).toContain("Encoded By");
+  });
+
+  it("formats passed=true as 'Pass'", async () => {
+    const prisma = makeMockPrismaAttempts([attemptRow]);
+    const { csv } = await exportAttempts(prisma);
+    expect(csv.split("\n")[1]).toContain("Pass");
+  });
+
+  it("formats passed=false as 'Fail'", async () => {
+    const failRow = { ...attemptRow, passed: false };
+    const prisma = makeMockPrismaAttempts([failRow]);
+    const { csv } = await exportAttempts(prisma);
+    expect(csv.split("\n")[1]).toContain("Fail");
+  });
+
+  it("formats passed=null as '—'", async () => {
+    const nullRow = { ...attemptRow, passed: null };
+    const prisma = makeMockPrismaAttempts([nullRow]);
+    const { csv } = await exportAttempts(prisma);
+    expect(csv.split("\n")[1]).toContain("—");
+  });
+
+  it("formats null enteredBy as '—'", async () => {
+    const noEncoder = { ...attemptRow, enteredBy: null };
+    const prisma = makeMockPrismaAttempts([noEncoder]);
+    const { csv } = await exportAttempts(prisma);
+    // Column index 9 = Encoded By
+    const fields = csv.split("\n")[1].split(",");
+    expect(fields[9]).toBe("—");
+  });
+
+  it("returns header-only CSV when no attempts exist", async () => {
+    const prisma = makeMockPrismaAttempts([]);
+    const { csv } = await exportAttempts(prisma);
+    expect(csv.split("\n")).toHaveLength(1);
+  });
+});
