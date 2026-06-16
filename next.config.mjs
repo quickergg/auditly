@@ -4,5 +4,6 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["pdf-parse", "@google/generative-ai"],
   },
+  transpilePackages: ["@react-pdf/renderer"],
 };
 export default nextConfig;
