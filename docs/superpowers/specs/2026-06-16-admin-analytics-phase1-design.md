@@ -49,19 +49,27 @@ Existing admin layout, AppShell, Users page, Academic Years page, and all non-ad
 
 Two cards are appended to the existing row of five:
 
-**Released Attempts Count**
+**Published Attempts Count** (internal: `publishedAttemptsCount`)
+
+UI label: "Published Results"
+
 ```ts
 count = ExamAttempt WHERE status = "SUBMITTED" AND exam.resultsPublished = true
 ```
-Counts student-facing published results currently visible to students.
 
-**Average Passing Rate**
+Counts attempt records whose results are currently visible to students. The naming separates the encoding lifecycle (`status = SUBMITTED` = final) from the visibility gate (`resultsPublished` = student-facing).
+
+**Average Passing Rate** (internal: `publishedPassingRate`)
+
 ```ts
-const passingRate = (totalPassed / totalSubmitted) * 100;
+const passingRate =
+  totalSubmitted === 0 ? null : (totalPassed / totalSubmitted) * 100;
 ```
+
 Where:
 - `totalSubmitted` = count of `ExamAttempt` with `status = "SUBMITTED"` and `percent != null`
 - `totalPassed` = count within that set where `passed = true`
+- Returns `null` (not `NaN`) when no attempts exist; UI renders "—" instead of "0%"
 
 Each student attempt has equal weight (no per-exam averaging that would bias small exams).
 
@@ -100,6 +108,8 @@ Five bands:
 Bands computed server-side by bucketing `percent` values from `submittedAttempts`. Rendered as a vertical list of labelled `AnimatedBar` rows.
 
 Empty state: if `submittedAttempts.length === 0`, both histogram sections render "No results recorded yet." instead of bars.
+
+**Phase 1 scaling note:** Loading all submitted attempts into memory is acceptable for Phase 1 class sizes. At 10k–100k+ attempts, this becomes a memory bottleneck; the Phase 2 migration path is Prisma `groupBy` or SQL aggregation views. No action needed now.
 
 ### Data Fetching
 
@@ -170,7 +180,15 @@ Valid values for `[type]`: `students`, `faculty`, `exams`, `attempts`
 
 ### Route Handler (`route.ts`)
 
-Thin — approximately 30 lines:
+Thin — approximately 35 lines:
+
+```ts
+export const dynamic = "force-dynamic";
+```
+
+This directive is required. Without it, Next.js edge/runtime optimizations may cache the response, leaking stale or another user's CSV data. Since every export is a fresh database read, caching must be disabled at the route level.
+
+Handler steps:
 
 1. `getCurrentUser()` — return `401` if not authenticated or not `ADMIN`
 2. Validate `type` against strict allowlist — return `400` for unknown values
@@ -235,6 +253,10 @@ Filename: `students_YYYY-MM-DD.csv`
 
 One row per `StudentProfile`. Students with zero attempts are included (counts = 0, avg = blank).
 
+**N+1 guard:** Student-level stats must NOT use per-student `prisma.examAttempt.findMany()` calls in a loop. Implementation must use one of:
+- A single `prisma.studentProfile.findMany({ include: { user: { include: { attempts: ... } } } })` with JS aggregation per student, or
+- `prisma.examAttempt.groupBy({ by: ["studentId"], ... })` with a map join
+
 ### Faculty CSV
 
 Filename: `faculty_YYYY-MM-DD.csv`
@@ -287,7 +309,7 @@ Filename: `attempts_YYYY-MM-DD.csv`
 | Encoded Date | `ExamAttempt.enteredAt` |
 | Encoded By | `FacultyProfile.firstName + lastName` (enteredBy) |
 
-Only `status = "SUBMITTED"` attempts. In-progress encoding rows are excluded.
+All attempts considered final — currently defined as `status = "SUBMITTED"`. In-progress encoding rows are excluded. This phrasing is intentional: if Phase 2 introduces `GRADED`, `REVISED`, or `RE_ENCODED` states, the exporter contract should export all final states, not hard-code `SUBMITTED` as the only filter.
 
 ---
 
