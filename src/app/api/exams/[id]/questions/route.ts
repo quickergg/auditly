@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole, jsonError } from "@/lib/rbac";
 import { bulkQuestionsSchema } from "@/lib/validation/exam";
+import { logAudit, AuditAction } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -66,6 +67,16 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     console.error("[questions POST] transaction failed:", err);
     return jsonError("Database error while saving questions.", 500);
   }
+
+  logAudit({
+    actorId:    auth.user.id,
+    actorEmail: auth.user.email,
+    actorRole:  auth.user.role,
+    action:     AuditAction.QUESTIONS_SAVED,
+    entityType: "Exam",
+    entityId:   params.id,
+    metadata:   { count: parsed.data.questions.length, examTitle: exam.title },
+  }).catch((err) => console.error("[audit] QUESTIONS_SAVED log failed:", err));
 
   return NextResponse.json({ ok: true, count: parsed.data.questions.length });
 }
