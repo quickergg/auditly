@@ -7,8 +7,8 @@ describe("nav-config", () => {
     expect(facultyNav.length).toBe(3);
   });
 
-  it("adminNav has 3 groups", () => {
-    expect(adminNav.length).toBe(3);
+  it("adminNav has 4 groups", () => {
+    expect(adminNav.length).toBe(4);
   });
 
   it("studentNav has 3 groups", () => {
