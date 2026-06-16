@@ -9,7 +9,7 @@ export async function exportStudents(
   const students = await prisma.studentProfile.findMany({
     include: {
       user: {
-        select: { id: true, email: true, createdAt: true },
+        select: { email: true, createdAt: true },
       },
       attempts: {
         where: { status: "SUBMITTED", percent: { not: null } },
