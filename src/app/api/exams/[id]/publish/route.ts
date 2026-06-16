@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRole, jsonError } from "@/lib/rbac";
+import { logAudit, AuditAction } from "@/lib/audit";
 
 export const runtime = "nodejs";
 
@@ -76,6 +77,17 @@ export async function POST(
       studentCount: 0,
     });
   }
+
+  // Audit: exam was just published
+  logAudit({
+    actorId:    auth.user.id,
+    actorEmail: auth.user.email,
+    actorRole:  auth.user.role,
+    action:     AuditAction.RESULT_PUBLISHED,
+    entityType: "Exam",
+    entityId:   params.id,
+    metadata:   { examTitle: exam.title },
+  }).catch((err) => console.error("[audit] RESULT_PUBLISHED log failed:", err));
 
   // Step 3: notify using pre-publish snapshot (exam is now published)
   // No attempts were submitted at publish time — exam is published but no notifications sent.
