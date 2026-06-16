@@ -7,6 +7,7 @@ const links = [
   { href: "/admin",                label: "Dashboard",      exact: true },
   { href: "/admin/users",          label: "Users",          exact: false },
   { href: "/admin/academic-years", label: "Academic Years", exact: false },
+  { href: "/admin/reports",        label: "Reports",        exact: false },
 ];
 
 export function AdminNav() {
