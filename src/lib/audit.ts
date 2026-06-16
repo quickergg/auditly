@@ -4,6 +4,7 @@ export const AuditAction = {
   RESULT_PUBLISHED:  "RESULT_PUBLISHED",
   QUESTIONS_SAVED:   "QUESTIONS_SAVED",
   EXPORT_DOWNLOADED: "EXPORT_DOWNLOADED",
+  REPORT_GENERATED:  "REPORT_GENERATED",
 } as const;
 
 export interface AuditEntry {
