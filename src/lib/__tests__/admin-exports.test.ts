@@ -105,3 +105,65 @@ describe("exportStudents()", () => {
     expect(csv.split("\n")).toHaveLength(1);
   });
 });
+
+import { exportFaculty } from "@/lib/admin/exports/exportFaculty";
+
+function makeMockPrismaFaculty(rows: object[]) {
+  return {
+    facultyProfile: { findMany: vi.fn().mockResolvedValue(rows) },
+  } as unknown as PrismaClient;
+}
+
+const facultyRow = {
+  employeeId: "F001",
+  firstName: "Jose",
+  lastName: "Cruz",
+  user: { email: "jose@school.edu", createdAt: new Date("2023-08-01") },
+  classes: [
+    {
+      exams: [{ id: "e1" }, { id: "e2" }],
+      enrollments: [{ studentId: "s1" }, { studentId: "s2" }],
+    },
+    {
+      exams: [{ id: "e3" }],
+      enrollments: [{ studentId: "s2" }, { studentId: "s3" }],
+    },
+  ],
+};
+
+describe("exportFaculty()", () => {
+  it("returns a filename starting with faculty_", async () => {
+    const prisma = makeMockPrismaFaculty([facultyRow]);
+    const { filename } = await exportFaculty(prisma);
+    expect(filename).toMatch(/^faculty_\d{4}-\d{2}-\d{2}\.csv$/);
+  });
+
+  it("CSV first line is the header", async () => {
+    const prisma = makeMockPrismaFaculty([facultyRow]);
+    const { csv } = await exportFaculty(prisma);
+    expect(csv.split("\n")[0]).toContain("Employee ID");
+    expect(csv.split("\n")[0]).toContain("Students Handled");
+  });
+
+  it("counts exams across all classes", async () => {
+    const prisma = makeMockPrismaFaculty([facultyRow]);
+    const { csv } = await exportFaculty(prisma);
+    // facultyRow has 2 + 1 = 3 exams
+    expect(csv.split("\n")[1]).toContain("3");
+  });
+
+  it("deduplicates students across classes", async () => {
+    const prisma = makeMockPrismaFaculty([facultyRow]);
+    const { csv } = await exportFaculty(prisma);
+    // s1, s2, s3 — s2 appears in both classes but counted once
+    const fields = csv.split("\n")[1].split(",");
+    // Students Handled is column index 6
+    expect(fields[6]).toBe("3");
+  });
+
+  it("returns header-only CSV when no faculty exist", async () => {
+    const prisma = makeMockPrismaFaculty([]);
+    const { csv } = await exportFaculty(prisma);
+    expect(csv.split("\n")).toHaveLength(1);
+  });
+});
