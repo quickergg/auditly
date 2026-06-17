@@ -51,6 +51,8 @@ export type PredictionBundle = {
 
 **`ForecastPoint | null`:** `null` means the metric's active series has fewer than 3 data points — no forecast is produced. `activeYears` provides the count the UI needs to render the "N of 3 required" message.
 
+**`activeYears` definition:** Count of `dataPoints` where `activeExamCount > 0` — i.e., years contributing to at least one forecastable metric series. This is the upper bound across all metrics; individual metrics may have a lower `basis` count if some active years have null values for that metric (e.g., years where all attempts had null percent). `activeYears` and per-metric `basis` are independent and both visible in the UI.
+
 **Scope:** Predictions are institution scope only. `PredictionBundle` is always institution-level because `InstitutionTrendsResult` — its only input — is institution-level. There is no faculty, class, or exam variant.
 
 ### Confidence tiers
@@ -65,6 +67,8 @@ Confidence is derived from `basis` (series length) only. It does not account for
 | ≥ 6 | `"high"` |
 
 **Spec note:** *Confidence reflects data depth (sample size) only, not volatility. Two series with the same basis count receive the same confidence tier regardless of variance. This is an intentional simplification for Phase 3.5 — variance-adjusted confidence is deferred to a future phase.*
+
+**Hard constraint:** Confidence MUST NOT be interpreted as statistical accuracy or prediction error margin. It is a data depth indicator only. It must not be used for automated thresholds, risk scoring, or decisions downstream of the UI.
 
 ### Explicitly excluded from Phase 3.5
 
@@ -132,7 +136,7 @@ function basisToConfidence(basis: number): ForecastConfidence {
 
 ### Algorithm notes
 
-**Slope indexing:** `computeSlope` is called over implicit index values `[0..n-1]`, representing chronological ordering of active academic years. Callers must not pass non-uniformly spaced values — the builder filters to active years and passes them in `startsOn`-ascending order (which `buildInstitutionTrends` already guarantees).
+**Slope indexing:** `computeSlope` is called over implicit index values `[0..n-1]`, representing chronological ordering of active academic years. Callers must not pass non-uniformly spaced values — the builder filters to active years and passes them in `startsOn`-ascending order (which `buildInstitutionTrends` already guarantees). **Hard rule: ordering must always derive from `startsOn`, never from insertion order, Prisma default ordering, or array index. Using a different ordering produces a numerically plausible but semantically wrong slope.**
 
 **One step ahead only:** The projection is `lastObserved + slope` — exactly one term forward. Multi-step projection compounds error without communicating that to users.
 
@@ -198,10 +202,12 @@ Projected Pass Rate
 Based on 6 years of data
 ```
 
-**Change direction** — derived from `value` vs `lastObserved`:
-- `value > lastObserved` → "↑ from X% last observed"
-- `value < lastObserved` → "↓ from X% last observed"
-- equal (after rounding) → "→ stable at X% last observed"
+**Change direction** — derived from raw (pre-rounding) `value` vs raw `lastObserved`. Comparison uses the unrounded computed values; only the display strings are rounded to 1 decimal:
+- raw `value > lastObserved` → "↑ from X% last observed"
+- raw `value < lastObserved` → "↓ from X% last observed"
+- raw `value === lastObserved` (exactly equal, e.g. slope is 0) → "→ stable at X% last observed"
+
+Comparing rounded values is prohibited — it produces false "stable" arrows when a real directional change exists (e.g., `69.94 → 69.9` and `70.04 → 70.0` look equal when rounded but the raw values differ).
 
 **Confidence badge colors:**
 | Confidence | Color |
@@ -218,12 +224,12 @@ The card is always rendered. Absence of a forecast is itself meaningful informat
 Projected Pass Rate
 ────────────────────────────
 Insufficient data
-1 of 3 required years available
+Pass rate requires 3 years — 1 available
 ```
 
 **Strict null rule:** When `ForecastPoint` is `null`, the card renders text only. No `0%`, no `--`, no `NaN`, no numeric placeholder. This is a hard constraint — numeric fallbacks silently corrupt interpretation.
 
-The "N of 3 required" count uses `predictions.activeYears` as the available count (upper bound across all metrics).
+The null message format is `"[Metric name] requires 3 years — N available"` where N is `predictions.activeYears`. Each card includes its metric name in the message so users understand which metric is insufficient when multiple cards exist.
 
 ### Per-metric independence in UI
 
