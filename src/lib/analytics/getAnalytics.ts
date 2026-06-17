@@ -153,9 +153,7 @@ export async function getExamQuality(scope: AnalyticsScope): Promise<ExamQuality
   return buildExamQuality(examRaws);
 }
 
-export async function getInstitutionTrends(
-  _scope: AnalyticsScope,
-): Promise<InstitutionTrendsResult> {
+export async function getInstitutionTrends(): Promise<InstitutionTrendsResult> {
   const [years, exams] = await Promise.all([
     prisma.academicYear.findMany({
       orderBy: { startsOn: "asc" },
@@ -186,6 +184,7 @@ export async function getInstitutionTrends(
     startsOn: y.startsOn,
   }));
 
+  // class and academicYear are non-nullable FKs in the schema
   const examRaws: TrendExamRaw[] = exams.map((e) => ({
     academicYearId:    e.class.academicYear.id,
     resultsPublished:  e.resultsPublished,
