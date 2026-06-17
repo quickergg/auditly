@@ -32,7 +32,9 @@ export type Insight = {
   data:     Record<string, unknown>;
 };
 
-export type RuleScope = "institution" | "faculty" | "class" | "exam";
+// Derived from AnalyticsScope["type"] to prevent silent drift when new scope types are added.
+// If AnalyticsScope gains "department" or "section", TypeScript will require updating supportedScopes.
+export type RuleScope = AnalyticsScope["type"];
 
 export interface InsightRule {
   id:              string;
@@ -134,10 +136,10 @@ Rules are filtered by `supportedScopes` before `evaluate()` is called — incomp
 #### `passRateDrop.ts` — priority 100
 
 - **supportedScopes:** `["institution"]`
-- **Requires:** `bundle.trends` (non-null, ≥ 2 data points with `activeExamCount > 0`)
-- **Logic:** Compare most recent active year to previous active year. Compute drop in `passRate`.
+- **Explicit data guard:** First line of `evaluate`: `if (!ctx.bundle.trends) return null`. `supportedScopes` restricts where the rule runs; this guard makes the `trends` dependency explicit so the rule is safe if called outside normal flow (e.g., tests with partial bundles).
+- **Logic:** Find the two most recent data points where `activeExamCount > 0`. Compare `passRate`. Compute drop.
 - **Severity:** `warning` if drop ≥ `PASS_RATE_DROP_WARNING`, `critical` if ≥ `PASS_RATE_DROP_CRITICAL`
-- **Returns null** if fewer than 2 active years, or either year has `passRate === null`
+- **Returns null** if `bundle.trends` absent, fewer than 2 active years, or either year has `passRate === null`
 - **data shape:**
   ```ts
   {
@@ -184,9 +186,15 @@ Rules are filtered by `supportedScopes` before `evaluate()` is called — incomp
 #### `examQuality.ts` — priority 70
 
 - **supportedScopes:** `["institution", "faculty", "class", "exam"]`
-- **Logic:** Count exams in `bundle.quality` where `flaggedCount > 0`. Fire if any exist.
-- **Severity:** `warning` if minority flagged, `critical` if majority flagged (> 50% of exams)
-- **Returns null** if no exams with flagged questions
+- **Definition:** A "flagged exam" is any `ExamQualityResult` where `flaggedCount > 0`. Severity-weighted question flags are not used — the rule operates at exam granularity only.
+- **Logic:**
+  ```ts
+  const flagged = bundle.quality.filter(q => q.flaggedCount > 0);
+  const ratio = flagged.length / bundle.quality.length;
+  ```
+  Fire if `flagged.length > 0`.
+- **Severity:** `warning` if `ratio ≤ 0.5`, `critical` if `ratio > 0.5`
+- **Returns null** if `bundle.quality` is empty or no exam has `flaggedCount > 0`
 - **data shape:**
   ```ts
   {
@@ -199,9 +207,15 @@ Rules are filtered by `supportedScopes` before `evaluate()` is called — incomp
 #### `topicWeakness.ts` — priority 60
 
 - **supportedScopes:** `["institution", "faculty", "class", "exam"]`
-- **Logic:** Find topics in `bundle.mastery.topicMastery` where `accuracy < LOW_TOPIC_ACCURACY_WARNING` and `smallSample === false`.
-- **Severity:** `warning` if accuracy ∈ [LOW_TOPIC_ACCURACY_CRITICAL, LOW_TOPIC_ACCURACY_WARNING), `critical` if < `LOW_TOPIC_ACCURACY_CRITICAL`
-- **Returns null** if no qualifying weak topics
+- **`smallSample` suppression:** Topics where `smallSample === true` are explicitly skipped — not filtered as "not weak", but suppressed as statistically unreliable. This is a data-quality gate, not a threshold check.
+- **Logic:**
+  ```ts
+  const eligible = topics.filter(t => !t.smallSample);
+  const weak = eligible.filter(t => t.accuracy < LOW_TOPIC_ACCURACY_WARNING);
+  ```
+  Fire if `weak.length > 0`.
+- **Severity per topic:** `warning` if `accuracy ∈ [LOW_TOPIC_ACCURACY_CRITICAL, LOW_TOPIC_ACCURACY_WARNING)`, `critical` if `< LOW_TOPIC_ACCURACY_CRITICAL`. The insight takes the highest severity across all weak topics.
+- **Returns null** if `bundle.mastery.topicMastery` is null, or no eligible topic is below the warning threshold
 - **data shape:**
   ```ts
   {
@@ -297,11 +311,7 @@ ExamQuality
 
 ### `exam` scope added to `RuleScope`
 
-```ts
-export type RuleScope = "institution" | "faculty" | "class" | "exam";
-```
-
-`exam` scope is already present in `AnalyticsScope` and handled by `examWhere()` — no schema changes required.
+`RuleScope` is derived as `AnalyticsScope["type"]`, so adding `exam` to `AnalyticsScope` (which is already there) automatically includes it in `RuleScope`. No separate change to the type definition is needed — `exam` scope is already present in `AnalyticsScope` and handled by `examWhere()`.
 
 Updated `supportedScopes`:
 
