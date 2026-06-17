@@ -6,7 +6,10 @@ export type IconKey =
   | "notifications"
   | "users"
   | "academic-years"
-  | "exams";
+  | "exams"
+  | "reports"
+  | "intelligence"
+  | "scheduled-reports";
 
 export type NavRole = "faculty" | "admin" | "student";
 
@@ -89,6 +92,29 @@ export const adminNav: NavGroupConfig[] = [
         label: "Academic Years",
         iconKey: "academic-years",
         isActive: (p) => p.startsWith("/admin/academic-years"),
+      },
+    ],
+  },
+  {
+    label: "ANALYTICS",
+    items: [
+      {
+        href: "/admin/reports",
+        label: "Reports",
+        iconKey: "reports",
+        isActive: (p) => p.startsWith("/admin/reports"),
+      },
+      {
+        href: "/admin/intelligence",
+        label: "Intelligence",
+        iconKey: "intelligence",
+        isActive: (p) => p.startsWith("/admin/intelligence"),
+      },
+      {
+        href: "/admin/scheduled-reports",
+        label: "Scheduled Reports",
+        iconKey: "scheduled-reports",
+        isActive: (p) => p.startsWith("/admin/scheduled-reports"),
       },
     ],
   },

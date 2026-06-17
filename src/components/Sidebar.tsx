@@ -62,6 +62,32 @@ function IconExams() {
   );
 }
 
+function IconReports() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><polyline points="14 2 14 8 20 8" />
+      <line x1="8" y1="13" x2="16" y2="13" /><line x1="8" y1="17" x2="12" y2="17" />
+    </svg>
+  );
+}
+
+function IconClock() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" />
+    </svg>
+  );
+}
+
+function IconBrain() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M9.5 2A2.5 2.5 0 007 4.5v.5H6a4 4 0 00-4 4v1a4 4 0 004 4h.5v.5A2.5 2.5 0 009.5 17h1a2.5 2.5 0 002.5-2.5V14h.5a4 4 0 004-4v-1a4 4 0 00-4-4H13v-.5A2.5 2.5 0 0010.5 2h-1z" />
+      <line x1="9" y1="9" x2="9" y2="12" /><line x1="12" y1="9" x2="12" y2="12" />
+    </svg>
+  );
+}
+
 function IconLogout() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -97,6 +123,9 @@ const ICON_MAP: Record<string, React.ReactNode> = {
   users: <IconUsers />,
   "academic-years": <IconCalendar />,
   exams: <IconExams />,
+  reports: <IconReports />,
+  intelligence: <IconBrain />,
+  "scheduled-reports": <IconClock />,
 };
 
 // ── Component ────────────────────────────────────────────────
