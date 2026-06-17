@@ -42,19 +42,6 @@ export function buildInstitutionTrends(
 
     const allAttempts = activeExams.flatMap((e) => e.submittedAttempts);
 
-    // Defensive guard: active exam must have attempts; shouldn't be reachable
-    if (allAttempts.length === 0) {
-      return {
-        yearLabel:       year.label,
-        startsOn:        year.startsOn,
-        examVolume,
-        activeExamCount,
-        passRate:        null,
-        avgScore:        null,
-        publicationRate: null,
-      };
-    }
-
     const passRate =
       (allAttempts.filter((a) => a.passed === true).length / allAttempts.length) * 100;
 

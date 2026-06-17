@@ -171,4 +171,18 @@ describe("buildInstitutionTrends", () => {
     expect(result.dataPoints[0].examVolume).toBe(0);
     expect(result.dataPoints[0].activeExamCount).toBe(0);
   });
+
+  it("treats passed: null as not-passed in passRate computation", () => {
+    const years = [makeYear("y1", "2024-2025", 2024)];
+    const exams = [
+      makeExam("y1", false, [
+        { passed: true,  percent: 90 },
+        { passed: null,  percent: 70 },  // null treated as not-passed
+        { passed: false, percent: 50 },
+      ]),
+    ];
+    const result = buildInstitutionTrends(years, exams);
+    // Only 1 out of 3 attempts has passed === true
+    expect(result.dataPoints[0].passRate).toBeCloseTo(33.33, 1);
+  });
 });
