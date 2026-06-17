@@ -27,10 +27,6 @@ function TrendArrow({ dir }: { dir: TrendDir }) {
   return <span className="text-slate-400 font-semibold ml-1">→</span>;
 }
 
-function fmtPct(v: number | null): string {
-  return v === null ? "—" : `${v.toFixed(1)}%`;
-}
-
 function cellPct(v: number | null): string {
   if (v === null) return "—";
   if (v === 0)    return "0%";
@@ -66,7 +62,9 @@ export default async function TrendsPage() {
     );
   }
 
-  const currentPoint = [...dataPoints].reverse().find((d) => d.activeExamCount > 0)!;
+  const reversedPoints = [...dataPoints].reverse();
+  const currentPoint = reversedPoints.find((d) => d.activeExamCount > 0);
+  if (!currentPoint) redirect("/admin");
 
   const passRateDir = trendDir(dataPoints.map((d) => d.passRate));
   const avgScoreDir = trendDir(dataPoints.map((d) => d.avgScore));
@@ -84,7 +82,7 @@ export default async function TrendsPage() {
           <CardBody>
             <p className="caption-text mb-1">Pass Rate</p>
             <p className="metric-value tabular-nums">
-              {fmtPct(currentPoint.passRate)}
+              {cellPct(currentPoint.passRate)}
               <TrendArrow dir={passRateDir} />
             </p>
             <p className="caption-text mt-1">{currentPoint.yearLabel} · passing</p>
@@ -96,7 +94,7 @@ export default async function TrendsPage() {
           <CardBody>
             <p className="caption-text mb-1">Avg Score</p>
             <p className="metric-value tabular-nums">
-              {fmtPct(currentPoint.avgScore)}
+              {cellPct(currentPoint.avgScore)}
               <TrendArrow dir={avgScoreDir} />
             </p>
             <p className="caption-text mt-1">{currentPoint.yearLabel} · average</p>
@@ -108,7 +106,7 @@ export default async function TrendsPage() {
           <CardBody>
             <p className="caption-text mb-1">Publication Rate</p>
             <p className="metric-value tabular-nums">
-              {fmtPct(currentPoint.publicationRate)}
+              {cellPct(currentPoint.publicationRate)}
               <TrendArrow dir={pubRateDir} />
             </p>
             <p className="caption-text mt-1">{currentPoint.yearLabel} · published</p>
@@ -122,7 +120,7 @@ export default async function TrendsPage() {
             <p className="metric-value tabular-nums">
               {currentPoint.activeExamCount}
             </p>
-            <p className="caption-text mt-1">{currentPoint.yearLabel} · descriptive</p>
+            <p className="caption-text mt-1">{currentPoint.yearLabel} · total</p>
           </CardBody>
         </Card>
 
@@ -147,7 +145,7 @@ export default async function TrendsPage() {
                 </TR>
               </THead>
               <TBody>
-                {[...dataPoints].reverse().map((d) => (
+                {reversedPoints.map((d) => (
                   <TR key={d.yearLabel}>
                     <TD>
                       <span className="font-medium text-slate-800 dark:text-zinc-100">
