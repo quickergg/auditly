@@ -10,6 +10,14 @@ import { ImportQuestionsModal } from "./ImportQuestionsModal";
 type Choice = "A" | "B" | "C" | "D" | "E";
 const CHOICES: Choice[] = ["A", "B", "C", "D", "E"];
 
+const CHOICE_BADGE: Record<Choice, string> = {
+  A: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  B: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
+  C: "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+  D: "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300",
+  E: "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
+};
+
 const DIFFICULTY_CHIP: Record<string, string> = {
   Easy: "bg-emerald-100 text-emerald-700",
   Medium: "bg-amber-100 text-amber-700",
@@ -34,7 +42,7 @@ type Q = {
   choiceC: string;
   choiceD: string;
   choiceE: string;
-  correctChoice: Choice;
+  correctChoice: Choice | null;
   topic: string;
   choicesMeta?: string;
   aiDifficulty?: string;
@@ -45,7 +53,8 @@ function blankQuestion(n: number): Q {
   return {
     number: n, prompt: "",
     choiceA: "", choiceB: "", choiceC: "", choiceD: "", choiceE: "",
-    correctChoice: "A", topic: "",
+    correctChoice: null,
+    topic: "",
   };
 }
 
@@ -53,7 +62,7 @@ function isComplete(q: Q): boolean {
   if (!q.prompt.trim()) return false;
   const nonEmpty = CHOICES.filter((c) => q[`choice${c}` as `choice${Choice}`].trim().length > 0);
   if (nonEmpty.length < 2) return false;
-  return nonEmpty.includes(q.correctChoice as Choice);
+  return q.correctChoice !== null && nonEmpty.includes(q.correctChoice);
 }
 
 export function QuestionsEditor({
@@ -169,8 +178,9 @@ export function QuestionsEditor({
     setRows((rs) => rs.map((r, i) => (i === globalIdx ? { ...r, ...patch } : r)));
   }
 
-  function cycleAnswer(globalIdx: number, current: Choice) {
-    const next = CHOICES[(CHOICES.indexOf(current) + 1) % CHOICES.length];
+  function cycleAnswer(globalIdx: number, current: Choice | null) {
+    const idx = current === null ? -1 : CHOICES.indexOf(current);
+    const next = idx === CHOICES.length - 1 ? null : CHOICES[idx + 1];
     update(globalIdx, { correctChoice: next });
   }
 
@@ -591,6 +601,7 @@ export function QuestionsEditor({
                     <input
                       type="text"
                       value={q.prompt}
+                      title={q.prompt || undefined}
                       disabled={readOnly}
                       onChange={(e) => update(globalIdx, { prompt: e.target.value })}
                       onClick={(e) => e.stopPropagation()}
@@ -618,16 +629,18 @@ export function QuestionsEditor({
                   <td className="p-0" onClick={(e) => e.stopPropagation()}>
                     <button
                       type="button"
-                      disabled={readOnly}
+                      disabled={readOnly || !hasContent}
                       onClick={() => cycleAnswer(globalIdx, q.correctChoice)}
-                      title={readOnly ? undefined : "Click to cycle answer"}
-                      className={`inline-flex items-center justify-center w-8 h-6 rounded text-[11px] font-bold transition-colors disabled:cursor-default ${
-                        hasContent
-                          ? "bg-brand-600 text-white hover:bg-brand-700 cursor-pointer"
-                          : "bg-slate-100 text-slate-300 cursor-default"
+                      title={readOnly || !hasContent ? undefined : "Click to cycle A → B → C → D → E → [-]"}
+                      className={`inline-flex items-center justify-center w-8 h-6 rounded text-[11px] font-bold transition-all disabled:cursor-default ${
+                        !hasContent
+                          ? "text-slate-300 dark:text-zinc-700"
+                          : q.correctChoice !== null
+                          ? `${CHOICE_BADGE[q.correctChoice]} cursor-pointer hover:opacity-75`
+                          : "text-slate-400 dark:text-zinc-500 cursor-pointer"
                       }`}
                     >
-                      {hasContent ? q.correctChoice : "—"}
+                      {!hasContent ? "—" : q.correctChoice ?? "[-]"}
                     </button>
                   </td>
 
@@ -742,7 +755,7 @@ export function QuestionsEditor({
                       }`}
                     >
                       <span className={`flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold shrink-0 ${
-                        isCorrect ? "bg-green-500 text-white" : "bg-slate-100 text-slate-400"
+                        isCorrect ? "bg-green-500 text-white" : CHOICE_BADGE[c]
                       }`}>
                         {c}
                       </span>

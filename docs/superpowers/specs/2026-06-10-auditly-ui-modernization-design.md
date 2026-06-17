@@ -594,7 +594,7 @@ Upgraded table with inline expand panel for add/edit. Columns: # | Question | To
 
 ### 5.7 Faculty: OMR Roster
 
-Status summary bar (4 compact chips): Matched / Unmatched / Flagged / Blank. Table with dot badges per status, amber-50 row background for flagged/unmatched rows. OmrFixPanel: token swap only (indigo→brand-600).
+Status summary bar (4 compact chips): Matched / Unmatched / Flagged / Blank. Table with dot badges per status, amber-50 row background for flagged/unmatched rows. OmrFixPanel: token swap only (indigo→brand-600). Existing OMR answer grid column-order fix (Q1–25 / Q26–50 / Q51–75) is already implemented and must be preserved as-is.
 
 ### 5.8 Faculty: Exam Results
 

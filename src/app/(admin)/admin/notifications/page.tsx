@@ -4,11 +4,25 @@ import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody } from "@/components/ui/Card";
 import { EmptyState } from "@/components/EmptyState";
 
-function notificationLabel(type: string, payload: { examTitle?: string; className?: string; userName?: string }): string {
+type NotificationPayload = {
+  examTitle?: string;
+  className?: string;
+  userName?: string;
+  entityType?: string;
+  format?: string;
+  downloadUrl?: string;
+};
+
+function notificationLabel(type: string, payload: NotificationPayload): string {
   if (type === "EXAM_SUBMITTED") return `Exam submitted: ${payload.examTitle ?? "exam"}${payload.className ? ` (${payload.className})` : ""}`;
   if (type === "RESULT_RELEASED") return `Result released: ${payload.examTitle ?? "exam"}`;
   if (type === "FEEDBACK_ADDED") return `Feedback added: ${payload.examTitle ?? "exam"}`;
   if (type === "USER_REGISTERED") return `New user registered${payload.userName ? `: ${payload.userName}` : ""}`;
+  if (type === "SCHEDULED_REPORT_READY") {
+    const entity = payload.entityType ?? "report";
+    const fmt = payload.format ? ` (${payload.format.toUpperCase()})` : "";
+    return `Scheduled ${entity} report ready${fmt}`;
+  }
   return type;
 }
 
@@ -42,12 +56,9 @@ export default async function AdminNotificationsPage() {
         <Card>
           <div className="divide-y divide-slate-100 dark:divide-zinc-700">
             {notifications.map((n) => {
-              const payload = JSON.parse(n.payload) as {
-                examTitle?: string;
-                className?: string;
-                userName?: string;
-              };
+              const payload = JSON.parse(n.payload) as NotificationPayload;
               const title = notificationLabel(n.type, payload);
+              const downloadUrl = n.type === "SCHEDULED_REPORT_READY" ? payload.downloadUrl : null;
               return (
                 <div
                   key={n.id}
@@ -61,6 +72,18 @@ export default async function AdminNotificationsPage() {
                     <p className={`text-sm${n.readAt ? " text-slate-600 dark:text-zinc-400 font-normal" : " text-slate-900 dark:text-zinc-100 font-medium"}`}>
                       {title}
                     </p>
+                    {downloadUrl && (
+                      <a
+                        href={downloadUrl}
+                        className="inline-flex items-center gap-1 mt-1 text-xs font-medium text-brand-600 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-200 underline underline-offset-2"
+                        download
+                      >
+                        <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        Download report
+                      </a>
+                    )}
                   </div>
                   <span className="caption-text shrink-0 text-xs text-slate-400">
                     {new Date(n.createdAt).toLocaleDateString("en-PH", { month: "short", day: "numeric" })}
