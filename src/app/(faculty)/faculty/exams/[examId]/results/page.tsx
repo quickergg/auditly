@@ -11,6 +11,9 @@ import { AnimatedBar } from "@/components/AnimatedBar";
 import { PublishResultsButton } from "@/components/PublishResultsButton";
 import { buildInsightBadge } from "@/lib/assessment-list";
 import type { InsightBadge } from "@/lib/assessment-list";
+import { getExamQuality, getTopicMastery } from "@/lib/analytics/getAnalytics";
+import { ExamQualityPanel } from "./ExamQualityPanel";
+import { TopicMasteryPanel } from "./TopicMasteryPanel";
 
 const BUCKETS = [
   { label: "0–49%",   min: 0,  max: 49  },
@@ -91,6 +94,12 @@ export default async function ResultsPage({ params }: { params: { examId: string
   });
   if (!exam) notFound();
   if (exam.class.facultyId !== user.facultyId) redirect("/faculty");
+
+  const [examQualityResults, topicMastery] = await Promise.all([
+    getExamQuality({ type: "exam", examId: params.examId }),
+    getTopicMastery({ type: "exam", examId: params.examId }),
+  ]);
+  const examQuality = examQualityResults[0] ?? null;
 
   const allEncoded = exam.attempts.filter((a) => a.status === "SUBMITTED");
   // resultsPublished is a global flag — either ALL are released or ALL are pending
@@ -615,6 +624,9 @@ export default async function ResultsPage({ params }: { params: { examId: string
           </CardBody>
         </Card>
       )}
+
+      {examQuality && <ExamQualityPanel result={examQuality} />}
+      <TopicMasteryPanel result={topicMastery} />
     </div>
   );
 }
