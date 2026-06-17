@@ -19,7 +19,7 @@ function directionText(forecast: ForecastPoint): string {
   return `→ stable at ${forecast.lastObserved}% last observed`;
 }
 
-const CARDS: Array<{ label: string; metricName: string; key: keyof PredictionBundle }> = [
+const CARDS: Array<{ label: string; metricName: string; key: Exclude<keyof PredictionBundle, "activeYears"> }> = [
   { label: "Projected Pass Rate",        metricName: "Pass rate",        key: "passRateForecast" },
   { label: "Projected Average Score",    metricName: "Average score",    key: "avgScoreForecast" },
   { label: "Projected Publication Rate", metricName: "Publication rate", key: "publicationRateForecast" },
@@ -31,7 +31,7 @@ export function PredictionsPanel({ predictions }: Props) {
       <p className="text-sm font-semibold text-gray-700 mb-3">Predictions</p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {CARDS.map(({ label, metricName, key }) => {
-          const forecast = predictions[key] as ForecastPoint | null;
+          const forecast = predictions[key];
           return (
             <div key={label} className="rounded-md border bg-gray-50 p-3">
               <p className="text-xs font-medium text-gray-500 mb-2">{label}</p>
