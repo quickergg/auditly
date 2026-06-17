@@ -3,11 +3,13 @@ import { prisma } from "@/lib/db";
 import { buildStudentRisk } from "./buildStudentRisk";
 import { buildTopicMastery } from "./buildTopicMastery";
 import { buildExamQuality }  from "./buildExamQuality";
+import { buildInstitutionTrends } from "./buildInstitutionTrends";
 import type {
   AnalyticsScope,
   DifficultyLevel, CognitiveLevel,
   AnswerRaw, ExamRaw, StudentRaw,
   StudentRiskReport, TopicMasteryResult, ExamQualityResult,
+  AcademicYearRaw, TrendExamRaw, InstitutionTrendsResult,
 } from "./types";
 
 // ── Normalisation helpers ────────────────────────────────────────────────────
@@ -149,4 +151,49 @@ export async function getExamQuality(scope: AnalyticsScope): Promise<ExamQuality
   }));
 
   return buildExamQuality(examRaws);
+}
+
+export async function getInstitutionTrends(
+  _scope: AnalyticsScope,
+): Promise<InstitutionTrendsResult> {
+  const [years, exams] = await Promise.all([
+    prisma.academicYear.findMany({
+      orderBy: { startsOn: "asc" },
+      select:  { id: true, label: true, startsOn: true },
+    }),
+    prisma.exam.findMany({
+      where: { status: { in: ["PUBLISHED", "CLOSED"] } },
+      select: {
+        resultsPublished: true,
+        class: {
+          select: {
+            academicYear: {
+              select: { id: true, label: true, startsOn: true },
+            },
+          },
+        },
+        attempts: {
+          where:  { status: "SUBMITTED" },
+          select: { passed: true, percent: true },
+        },
+      },
+    }),
+  ]);
+
+  const yearRaws: AcademicYearRaw[] = years.map((y) => ({
+    id:       y.id,
+    label:    y.label,
+    startsOn: y.startsOn,
+  }));
+
+  const examRaws: TrendExamRaw[] = exams.map((e) => ({
+    academicYearId:    e.class.academicYear.id,
+    resultsPublished:  e.resultsPublished,
+    submittedAttempts: e.attempts.map((a) => ({
+      passed:  a.passed,
+      percent: a.percent,
+    })),
+  }));
+
+  return buildInstitutionTrends(yearRaws, examRaws);
 }
