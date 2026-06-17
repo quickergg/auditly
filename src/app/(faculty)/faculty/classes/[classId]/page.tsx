@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/EmptyState";
 import { AddStudentModal } from "./AddStudentModal";
 import { ArchiveButton } from "./ArchiveButton";
+import { getStudentRisk } from "@/lib/analytics/getAnalytics";
+import type { StudentRiskEntry } from "@/lib/analytics/types";
 
 type ExamStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
 const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
@@ -16,6 +18,20 @@ const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
   PUBLISHED: "published",
   CLOSED: "closed",
 };
+
+const RISK_VARIANT = {
+  high_risk:   "danger",
+  at_risk:     "warning",
+  declining:   "warning",
+  no_activity: "default",
+} as const;
+
+const RISK_LABEL = {
+  high_risk:   "High Risk",
+  at_risk:     "At Risk",
+  declining:   "Declining",
+  no_activity: "No Activity",
+} as const;
 
 export default async function ClassDetail({ params }: { params: { classId: string } }) {
   const user = (await getCurrentUser())!;
@@ -39,6 +55,18 @@ export default async function ClassDetail({ params }: { params: { classId: strin
   });
   if (!klass) notFound();
   if (klass.facultyId !== user.facultyId) redirect("/faculty");
+
+  const riskReport = await getStudentRisk({ type: "class", classId: params.classId });
+
+  const riskMap = new Map<string, StudentRiskEntry>();
+  for (const entry of [
+    ...riskReport.highRisk,
+    ...riskReport.atRisk,
+    ...riskReport.declining,
+    ...riskReport.noActivity,
+  ]) {
+    riskMap.set(entry.studentId, entry);
+  }
 
   const enrollments = klass.enrollments;
   const exams = klass.exams;
@@ -180,6 +208,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                   <TH>Name</TH>
                   <TH>Year</TH>
                   <TH>Email</TH>
+                  <TH>Risk</TH>
                 </TR>
               </THead>
               <TBody>
@@ -196,6 +225,17 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                     </TD>
                     <TD>
                       <span className="text-slate-500 dark:text-zinc-400">{e.student.user.email}</span>
+                    </TD>
+                    <TD>
+                      {(() => {
+                        const entry = riskMap.get(e.studentId);
+                        if (!entry) return null;
+                        return (
+                          <Badge variant={RISK_VARIANT[entry.riskLevel]}>
+                            {RISK_LABEL[entry.riskLevel]}
+                          </Badge>
+                        );
+                      })()}
                     </TD>
                   </TR>
                 ))}
