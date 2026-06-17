@@ -11,6 +11,7 @@ import type {
   StudentRiskReport, TopicMasteryResult, ExamQualityResult,
   AcademicYearRaw, TrendExamRaw, InstitutionTrendsResult,
 } from "./types";
+import type { PublicationStats } from "@/lib/insights/types";
 
 // ── Normalisation helpers ────────────────────────────────────────────────────
 
@@ -197,4 +198,23 @@ export async function getInstitutionTrends(): Promise<InstitutionTrendsResult> {
     }));
 
   return buildInstitutionTrends(yearRaws, examRaws);
+}
+
+export async function getPublicationStats(
+  scope: AnalyticsScope,
+): Promise<PublicationStats> {
+  const where = {
+    status: { in: ["PUBLISHED", "CLOSED"] as const },
+    ...examWhere(scope),
+  };
+  const [totalActive, published] = await Promise.all([
+    prisma.exam.count({ where }),
+    prisma.exam.count({ where: { ...where, resultsPublished: true } }),
+  ]);
+  return {
+    totalActive,
+    published,
+    unpublished: totalActive - published,
+    publicationRate: totalActive > 0 ? (published / totalActive) * 100 : null,
+  };
 }
