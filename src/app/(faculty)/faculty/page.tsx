@@ -9,6 +9,10 @@ import { AnimatedBar } from "@/components/AnimatedBar";
 import { EmptyState } from "@/components/EmptyState";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import Link from "next/link";
+import { getStudentRisk, getTopicMastery, getExamQuality, getPublicationStats } from "@/lib/analytics/getAnalytics";
+import { buildInsights } from "@/lib/insights/buildInsights";
+import type { AnalyticsBundle } from "@/lib/insights/types";
+import { InsightsPanel } from "@/components/InsightsPanel";
 
 function relativeTime(date: Date): string {
   const diff = Date.now() - date.getTime();
@@ -40,6 +44,10 @@ export default async function FacultyDashboard() {
     needsAttentionExams,
     rawAnswers,
     recentSubmissions,
+    riskReport,
+    mastery,
+    qualityResults,
+    publication,
   ] = await Promise.all([
     prisma.class.count({ where: { facultyId } }),
     prisma.exam.count({ where: { class: { facultyId } } }),
@@ -100,6 +108,11 @@ export default async function FacultyDashboard() {
         },
       },
     }),
+    // Analytics for InsightsPanel
+    getStudentRisk({ type: "faculty", facultyId }),
+    getTopicMastery({ type: "faculty", facultyId }),
+    getExamQuality({ type: "faculty", facultyId }),
+    getPublicationStats({ type: "faculty", facultyId }),
   ]);
 
   // Avg score and pass rate
@@ -134,6 +147,16 @@ export default async function FacultyDashboard() {
     .sort((a, b) => a.percent - b.percent)
     .slice(0, 5);
 
+  // Build InsightsPanel data
+  const facultyScope = { type: "faculty" as const, facultyId: user.facultyId };
+  const bundle: AnalyticsBundle = {
+    risk:        riskReport,
+    mastery,
+    quality:     qualityResults,
+    publication,
+  };
+  const insights = buildInsights({ scope: facultyScope, bundle });
+
   const firstName = user.firstName ?? user.email.split("@")[0];
   const now = new Date();
   const dateLabel = now.toLocaleDateString("en-PH", {
@@ -142,6 +165,8 @@ export default async function FacultyDashboard() {
 
   return (
     <div className="space-y-6">
+
+      <InsightsPanel insights={insights} scope={facultyScope} />
 
       {/* Header */}
       <DashboardHeader
