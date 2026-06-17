@@ -112,3 +112,41 @@ export type ExamQualityResult = {
   uncheckedCount: number;
   questions:      QuestionQuality[];
 };
+
+// ── Institution Trends raw input types ───────────────────────────────────────
+
+export type TrendAttemptRaw = {
+  passed:  boolean | null;
+  percent: number  | null;
+};
+
+export type TrendExamRaw = {
+  academicYearId:       string;
+  academicYearLabel:    string;
+  academicYearStartsOn: Date;
+  resultsPublished:     boolean;
+  submittedAttempts:    TrendAttemptRaw[];
+};
+
+export type AcademicYearRaw = {
+  id:       string;
+  label:    string;
+  startsOn: Date;
+};
+
+// ── Institution Trends result types ──────────────────────────────────────────
+
+export type TrendDataPoint = {
+  yearLabel:       string;
+  startsOn:        Date;
+  examVolume:      number;         // count of PUBLISHED + CLOSED exams in this year
+  activeExamCount: number;         // exams with ≥ 1 SUBMITTED attempt
+  passRate:        number | null;  // null when activeExamCount === 0; 0–100
+  avgScore:        number | null;  // null when activeExamCount === 0 or all percents null; 0–100
+  publicationRate: number | null;  // null when activeExamCount === 0; 0–100
+};
+
+export type InstitutionTrendsResult = {
+  dataPoints:    TrendDataPoint[];  // sorted by startsOn ascending
+  yearsWithData: number;            // count of points where activeExamCount > 0
+};
