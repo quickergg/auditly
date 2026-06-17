@@ -184,15 +184,17 @@ export async function getInstitutionTrends(): Promise<InstitutionTrendsResult> {
     startsOn: y.startsOn,
   }));
 
-  // class and academicYear are non-nullable FKs in the schema
-  const examRaws: TrendExamRaw[] = exams.map((e) => ({
-    academicYearId:    e.class.academicYear.id,
-    resultsPublished:  e.resultsPublished,
-    submittedAttempts: e.attempts.map((a) => ({
-      passed:  a.passed,
-      percent: a.percent,
-    })),
-  }));
+  // class and academicYear are non-nullable FKs in the schema; filter guards against orphaned records
+  const examRaws: TrendExamRaw[] = exams
+    .filter((e) => e.class?.academicYear != null)
+    .map((e) => ({
+      academicYearId:    e.class.academicYear.id,
+      resultsPublished:  e.resultsPublished,
+      submittedAttempts: e.attempts.map((a) => ({
+        passed:  a.passed,
+        percent: a.percent,
+      })),
+    }));
 
   return buildInstitutionTrends(yearRaws, examRaws);
 }
