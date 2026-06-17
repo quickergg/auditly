@@ -2,26 +2,41 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { getStudentRisk, getTopicMastery, getExamQuality } from "@/lib/analytics/getAnalytics";
+import { getStudentRisk, getTopicMastery, getExamQuality, getInstitutionTrends, getPublicationStats } from "@/lib/analytics/getAnalytics";
+import { buildInsights } from "@/lib/insights/buildInsights";
+import type { AnalyticsBundle } from "@/lib/insights/types";
+import { InsightsPanel } from "@/components/InsightsPanel";
 import { IntelligenceShell } from "./IntelligenceShell";
 
 export default async function IntelligencePage() {
   const user = await getCurrentUser();
   if (!user || user.role !== "ADMIN") redirect("/login");
 
-  const [riskReport, mastery, qualityResults, allStudents] = await Promise.all([
+  const [riskReport, mastery, qualityResults, trends, publication, allStudents] = await Promise.all([
     getStudentRisk({ type: "institution" }),
     getTopicMastery({ type: "institution" }),
     getExamQuality({ type: "institution" }),
+    getInstitutionTrends(),
+    getPublicationStats({ type: "institution" }),
     prisma.studentProfile.findMany({
       select: { id: true, firstName: true, lastName: true, studentNumber: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
   ]);
 
+  const bundle: AnalyticsBundle = {
+    risk:        riskReport,
+    mastery,
+    quality:     qualityResults,
+    trends,
+    publication,
+  };
+  const insights = buildInsights({ scope: { type: "institution" }, bundle });
+
   return (
     <div className="space-y-6">
       <h1 className="page-title">Intelligence</h1>
+      <InsightsPanel insights={insights} scope={{ type: "institution" }} showEmptyState={true} />
       <IntelligenceShell
         riskReport={riskReport}
         mastery={mastery}
