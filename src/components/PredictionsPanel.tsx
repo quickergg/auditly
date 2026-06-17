@@ -39,7 +39,7 @@ export function PredictionsPanel({ predictions }: Props) {
                 <>
                   <div className="flex items-baseline gap-2">
                     <span className="text-2xl font-semibold text-gray-900">
-                      {forecast.value}%
+                      {forecast.value.toFixed(1)}%
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${CONFIDENCE_BADGE[forecast.confidence]}`}
