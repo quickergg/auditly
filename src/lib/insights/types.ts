@@ -37,7 +37,7 @@ export type PublicationStats = {
   totalActive:     number;
   published:       number;
   unpublished:     number;
-  publicationRate: number | null;
+  publicationRate: number | null;  // null when totalActive === 0
 };
 
 export type AnalyticsBundle = {
