@@ -9,6 +9,7 @@ export type IconKey =
   | "exams"
   | "reports"
   | "intelligence"
+  | "trends"
   | "scheduled-reports";
 
 export type NavRole = "faculty" | "admin" | "student";
@@ -109,6 +110,12 @@ export const adminNav: NavGroupConfig[] = [
         label: "Intelligence",
         iconKey: "intelligence",
         isActive: (p) => p.startsWith("/admin/intelligence"),
+      },
+      {
+        href: "/admin/trends",
+        label: "Trends",
+        iconKey: "trends",
+        isActive: (p) => p.startsWith("/admin/trends"),
       },
       {
         href: "/admin/scheduled-reports",
