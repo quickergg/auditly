@@ -1,0 +1,114 @@
+// src/lib/analytics/types.ts
+
+export type AnalyticsScope =
+  | { type: "exam";        examId: string }
+  | { type: "class";       classId: string }
+  | { type: "faculty";     facultyId: string }
+  | { type: "institution" };
+
+export type DifficultyLevel = "Easy" | "Medium" | "Hard";
+export type CognitiveLevel  =
+  | "Remember" | "Understand" | "Apply"
+  | "Analyze"  | "Evaluate"   | "Create";
+
+export const MIN_MASTERY_ANSWERS = 3;
+export const MIN_QUALITY_ANSWERS = 5;
+
+// ── Raw input types (consumed by builders) ─────────────────────────────────
+
+export type StudentAnswerRaw = {
+  isCorrect:      boolean;
+  cognitiveLevel: CognitiveLevel | null;
+  topic:          string | null;
+};
+
+export type StudentRaw = {
+  id:            string;
+  name:          string;
+  studentNumber: string;
+  attempts: Array<{
+    percent:        number | null;
+    passed:         boolean | null;
+    passingPercent: number;
+  }>;
+  answers: StudentAnswerRaw[];
+};
+
+export type AnswerRaw = {
+  isCorrect:    boolean;
+  topic:        string | null;
+  aiDifficulty: DifficultyLevel | null;
+  aiCognitive:  CognitiveLevel  | null;
+};
+
+export type QuestionRaw = {
+  number:       number;
+  correctCount: number;
+  totalAnswers: number;
+};
+
+export type ExamRaw = {
+  id:        string;
+  title:     string;
+  questions: QuestionRaw[];
+};
+
+// ── Result types (returned by builders) ────────────────────────────────────
+
+export type StudentRiskEntry = {
+  studentId:     string;
+  studentName:   string;
+  studentNumber: string;
+  riskLevel:     "high_risk" | "at_risk" | "declining" | "no_activity";
+  reasons:       string[];
+  stats: {
+    totalAttempts:       number;
+    failCount:           number;
+    avgPercent:          number | null;
+    avgPassingThreshold: number;
+    trend:               "improving" | "declining" | "stable" | "insufficient_data";
+  };
+};
+
+export type StudentRiskReport = {
+  highRisk:   StudentRiskEntry[];
+  atRisk:     StudentRiskEntry[];
+  declining:  StudentRiskEntry[];
+  noActivity: StudentRiskEntry[];
+};
+
+export type MasteryEntry = {
+  label:       string;
+  accuracy:    number;
+  answerCount: number;
+  smallSample: boolean;
+};
+
+export type TopicMasteryResult = {
+  topicMastery:      MasteryEntry[] | null;
+  difficultyMastery: MasteryEntry[] | null;
+  cognitiveMastery:  MasteryEntry[] | null;
+  coverage: {
+    taggedAnswers: number;
+    totalAnswers:  number;
+  };
+};
+
+export type QuestionQualityFlag = "too_easy" | "too_difficult" | "healthy" | "unchecked";
+
+export type QuestionQuality = {
+  number:          number;
+  difficultyIndex: number;
+  flag:            QuestionQualityFlag;
+  explanation:     string;
+};
+
+export type ExamQualityResult = {
+  examId:         string;
+  examTitle:      string;
+  totalQuestions: number;
+  flaggedCount:   number;
+  healthyCount:   number;
+  uncheckedCount: number;
+  questions:      QuestionQuality[];
+};
