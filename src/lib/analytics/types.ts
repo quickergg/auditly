@@ -121,11 +121,9 @@ export type TrendAttemptRaw = {
 };
 
 export type TrendExamRaw = {
-  academicYearId:       string;
-  academicYearLabel:    string;
-  academicYearStartsOn: Date;
-  resultsPublished:     boolean;
-  submittedAttempts:    TrendAttemptRaw[];
+  academicYearId:    string;
+  resultsPublished:  boolean;
+  submittedAttempts: TrendAttemptRaw[];
 };
 
 export type AcademicYearRaw = {
@@ -143,7 +141,7 @@ export type TrendDataPoint = {
   activeExamCount: number;         // exams with ≥ 1 SUBMITTED attempt
   passRate:        number | null;  // null when activeExamCount === 0; 0–100
   avgScore:        number | null;  // null when activeExamCount === 0 or all percents null; 0–100
-  publicationRate: number | null;  // null when activeExamCount === 0; 0–100
+  publicationRate: number | null;  // null when activeExamCount === 0; denominator is active exams only; 0–100
 };
 
 export type InstitutionTrendsResult = {
