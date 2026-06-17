@@ -11,7 +11,10 @@ import { AnimatedBar } from "@/components/AnimatedBar";
 import { PublishResultsButton } from "@/components/PublishResultsButton";
 import { buildInsightBadge } from "@/lib/assessment-list";
 import type { InsightBadge } from "@/lib/assessment-list";
-import { getExamQuality, getTopicMastery } from "@/lib/analytics/getAnalytics";
+import { getExamQuality, getTopicMastery, getStudentRisk, getPublicationStats } from "@/lib/analytics/getAnalytics";
+import { buildInsights } from "@/lib/insights/buildInsights";
+import type { AnalyticsBundle } from "@/lib/insights/types";
+import { InsightsPanel } from "@/components/InsightsPanel";
 import { ExamQualityPanel } from "./ExamQualityPanel";
 import { TopicMasteryPanel } from "./TopicMasteryPanel";
 
@@ -95,11 +98,22 @@ export default async function ResultsPage({ params }: { params: { examId: string
   if (!exam) notFound();
   if (exam.class.facultyId !== user.facultyId) redirect("/faculty");
 
-  const [examQualityResults, topicMastery] = await Promise.all([
+  const [examQualityResults, topicMastery, riskReport, publication] = await Promise.all([
     getExamQuality({ type: "exam", examId: params.examId }),
     getTopicMastery({ type: "exam", examId: params.examId }),
+    getStudentRisk({ type: "exam", examId: params.examId }),
+    getPublicationStats({ type: "exam", examId: params.examId }),
   ]);
   const examQuality = examQualityResults[0] ?? null;
+
+  const examScope = { type: "exam" as const, examId: params.examId };
+  const bundle: AnalyticsBundle = {
+    risk:        riskReport,
+    mastery:     topicMastery,
+    quality:     examQualityResults,
+    publication,
+  };
+  const insights = buildInsights({ scope: examScope, bundle });
 
   const allEncoded = exam.attempts.filter((a) => a.status === "SUBMITTED");
   // resultsPublished is a global flag — either ALL are released or ALL are pending
@@ -624,6 +638,8 @@ export default async function ResultsPage({ params }: { params: { examId: string
           </CardBody>
         </Card>
       )}
+
+      <InsightsPanel insights={insights} scope={examScope} />
 
       {examQuality && <ExamQualityPanel result={examQuality} />}
       <TopicMasteryPanel result={topicMastery} />
