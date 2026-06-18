@@ -7,6 +7,13 @@ import { DashboardHeader } from "@/components/DashboardHeader";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/EmptyState";
 import { YearSwitcher } from "./YearSwitcher";
+import { getStudentRisk, getTopicMastery, getExamQuality, getInstitutionTrends, getPublicationStats } from "@/lib/analytics/getAnalytics";
+import { buildInsights } from "@/lib/insights/buildInsights";
+import { buildPredictions } from "@/lib/predictions/buildPredictions";
+import type { AnalyticsBundle } from "@/lib/insights/types";
+import type { InstitutionTrendsResult } from "@/lib/analytics/types";
+import { InsightsPanel } from "@/components/InsightsPanel";
+import { PredictionsPanel } from "@/components/PredictionsPanel";
 
 // ── Helpers ───────────────────────────────────────────────────
 
@@ -55,6 +62,11 @@ export default async function AdminDashboard({
     publishedPassingTotal,
     publishedPassingPassed,
     recentSubmissions,
+    riskReport,
+    mastery,
+    qualityResults,
+    trends,
+    publication,
   ] = await Promise.all([
     prisma.facultyProfile.count({
       where: isFiltered ? { classes: { some: clyw } } : {},
@@ -85,6 +97,11 @@ export default async function AdminDashboard({
         exam: { select: { title: true, class: { select: { code: true } } } },
       },
     }),
+    getStudentRisk({ type: "institution" }),
+    getTopicMastery({ type: "institution" }),
+    getExamQuality({ type: "institution" }),
+    getInstitutionTrends(),
+    getPublicationStats({ type: "institution" }),
   ]);
 
   // ── Derived values ───────────────────────────────────────────
@@ -100,6 +117,16 @@ export default async function AdminDashboard({
   const subLine = isFiltered
     ? `${dateLabel} · Viewing ${ay}`
     : `${dateLabel}${activeYear ? ` · ${activeYear.label} Active` : ""}`;
+
+  const bundle: AnalyticsBundle = {
+    risk:        riskReport,
+    mastery,
+    quality:     qualityResults,
+    trends,
+    publication,
+  };
+  const insights    = buildInsights({ scope: { type: "institution" }, bundle });
+  const predictions = buildPredictions(trends);
 
   // ── JSX ─────────────────────────────────────────────────────
 
