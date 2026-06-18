@@ -279,7 +279,7 @@ export default async function AdminDashboard({
       </div>
 
       {/* Intelligence Feed */}
-      <div className="animate-fade-up" style={{ animationDelay: "320ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "360ms" }}>
         <InsightsPanel
           insights={insights.slice(0, 5)}
           scope={{ type: "institution" }}
@@ -296,17 +296,17 @@ export default async function AdminDashboard({
       </div>
 
       {/* Trend Snapshot */}
-      <div className="animate-fade-up" style={{ animationDelay: "360ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "400ms" }}>
         <TrendSnapshot trends={trends} />
       </div>
 
       {/* Prediction Snapshot */}
-      <div className="animate-fade-up" style={{ animationDelay: "400ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "440ms" }}>
         <PredictionsPanel predictions={predictions} />
       </div>
 
       {/* Recent Submissions */}
-      <div className="animate-fade-up" style={{ animationDelay: "440ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "480ms" }}>
         <Card>
           <CardHeader><h2 className="card-title">Recent Submissions</h2></CardHeader>
           <CardBody className="p-0">
