@@ -183,7 +183,7 @@ export default async function AdminDashboard({
       </div>
 
       {/* Recent Submissions */}
-      <div className="animate-fade-up" style={{ animationDelay: "280ms" }}>
+      <div className="animate-fade-up" style={{ animationDelay: "360ms" }}>
         <Card>
           <CardHeader><h2 className="card-title">Recent Submissions</h2></CardHeader>
           <CardBody className="p-0">
