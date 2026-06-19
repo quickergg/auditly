@@ -218,3 +218,51 @@ export async function getPublicationStats(
     publicationRate: totalActive > 0 ? (published / totalActive) * 100 : null,
   };
 }
+
+export async function getFacultyTrends(facultyId: string): Promise<InstitutionTrendsResult> {
+  const [years, exams] = await Promise.all([
+    prisma.academicYear.findMany({
+      orderBy: { startsOn: "asc" },
+      select:  { id: true, label: true, startsOn: true },
+    }),
+    prisma.exam.findMany({
+      where: {
+        status: { in: ["PUBLISHED", "CLOSED"] },
+        class: { facultyId },
+      },
+      select: {
+        resultsPublished: true,
+        class: {
+          select: {
+            academicYear: {
+              select: { id: true, label: true, startsOn: true },
+            },
+          },
+        },
+        attempts: {
+          where:  { status: "SUBMITTED" },
+          select: { passed: true, percent: true },
+        },
+      },
+    }),
+  ]);
+
+  const yearRaws: AcademicYearRaw[] = years.map((y) => ({
+    id:       y.id,
+    label:    y.label,
+    startsOn: y.startsOn,
+  }));
+
+  const examRaws: TrendExamRaw[] = exams
+    .filter((e) => e.class?.academicYear != null)
+    .map((e) => ({
+      academicYearId:    e.class.academicYear.id,
+      resultsPublished:  e.resultsPublished,
+      submittedAttempts: e.attempts.map((a) => ({
+        passed:  a.passed,
+        percent: a.percent,
+      })),
+    }));
+
+  return buildInstitutionTrends(yearRaws, examRaws);
+}

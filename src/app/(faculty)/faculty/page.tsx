@@ -9,10 +9,11 @@ import { AnimatedBar } from "@/components/AnimatedBar";
 import { EmptyState } from "@/components/EmptyState";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import Link from "next/link";
-import { getStudentRisk, getTopicMastery, getExamQuality, getPublicationStats } from "@/lib/analytics/getAnalytics";
+import { getStudentRisk, getTopicMastery, getExamQuality, getPublicationStats, getFacultyTrends } from "@/lib/analytics/getAnalytics";
 import { buildInsights } from "@/lib/insights/buildInsights";
 import type { AnalyticsBundle } from "@/lib/insights/types";
 import { InsightsPanel } from "@/components/InsightsPanel";
+import { TrendSnapshot } from "@/components/TrendSnapshot";
 
 function relativeTime(date: Date): string {
   const diff = Date.now() - date.getTime();
@@ -50,6 +51,7 @@ export default async function FacultyDashboard() {
     publication,
     resultsAwaitingPublication,
     recentExamPerformance,
+    facultyTrends,
   ] = await Promise.all([
     prisma.class.count({ where: { facultyId } }),
     prisma.exam.count({ where: { class: { facultyId } } }),
@@ -149,6 +151,7 @@ export default async function FacultyDashboard() {
         },
       },
     }),
+    getFacultyTrends(facultyId),
   ]);
 
   // Avg score and pass rate
@@ -532,6 +535,11 @@ export default async function FacultyDashboard() {
             )}
           </CardBody>
         </Card>
+      </div>
+
+      {/* Trend Snapshot */}
+      <div className="animate-fade-up" style={{ animationDelay: "360ms" }}>
+        <TrendSnapshot trends={facultyTrends} viewHref="/faculty/analytics" />
       </div>
 
       {/* Insights — after KPIs + operational cards, before activity feed */}
