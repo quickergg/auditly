@@ -3,8 +3,8 @@ import { describe, it, expect } from "vitest";
 import { facultyNav, adminNav, studentNav, getNavForRole } from "../nav-config";
 
 describe("nav-config", () => {
-  it("facultyNav has 3 groups", () => {
-    expect(facultyNav.length).toBe(3);
+  it("facultyNav has 4 groups", () => {
+    expect(facultyNav.length).toBe(4);
   });
 
   it("adminNav has 4 groups", () => {

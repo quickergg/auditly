@@ -53,6 +53,17 @@ export const facultyNav: NavGroupConfig[] = [
     ],
   },
   {
+    label: "ANALYTICS",
+    items: [
+      {
+        href: "/faculty/analytics",
+        label: "Analytics",
+        iconKey: "intelligence",
+        isActive: (p) => p.startsWith("/faculty/analytics"),
+      },
+    ],
+  },
+  {
     label: "COMMUNICATION",
     items: [
       {

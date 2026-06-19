@@ -8,7 +8,7 @@ import { buildPredictions } from "@/lib/predictions/buildPredictions";
 import type { AnalyticsBundle } from "@/lib/insights/types";
 import { InsightsPanel } from "@/components/InsightsPanel";
 import { PredictionsPanel } from "@/components/PredictionsPanel";
-import { IntelligenceShell } from "./IntelligenceShell";
+import { IntelligenceShell } from "@/components/IntelligenceShell";
 
 export default async function IntelligencePage() {
   const user = await getCurrentUser();
