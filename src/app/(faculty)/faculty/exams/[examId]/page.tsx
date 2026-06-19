@@ -62,7 +62,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
           <div className="flex items-center gap-2.5 mb-1">
             <h1 className="page-title">{exam.title}</h1>
             <Badge variant={statusVariant[exam.status as Status]}>
-              {exam.status}
+              {exam.status === "PUBLISHED" ? "Active" : exam.status === "DRAFT" ? "Draft" : "Closed"}
             </Badge>
           </div>
           <p className="body-text">
@@ -196,6 +196,67 @@ export default async function ExamPage({ params }: { params: { examId: string } 
         </Link>
       </div>
 
+      {/* Workflow stepper */}
+      {(() => {
+        const questionsComplete = questionCount >= exam.totalItems && exam.totalItems > 0;
+        const examActivated = exam.status !== "DRAFT";
+        const allSubmitted = submittedCount >= enrollmentCount && enrollmentCount > 0;
+        const resultsReleased = exam.resultsPublished ?? false;
+
+        const steps = [
+          { label: "Questions", done: questionsComplete, sub: `${questionCount}/${exam.totalItems}`, href: `/faculty/exams/${exam.id}/questions` },
+          { label: "Activate", done: examActivated, sub: examActivated ? (exam.status === "PUBLISHED" ? "Active" : "Closed") : "Pending" },
+          { label: "Answer Entry", done: allSubmitted, sub: `${submittedCount}/${enrollmentCount}`, href: `/faculty/exams/${exam.id}/roster` },
+          { label: "Release Results", done: resultsReleased, sub: resultsReleased ? "Released" : "Pending", href: `/faculty/exams/${exam.id}/results` },
+        ];
+        const currentIdx = steps.findIndex((s) => !s.done);
+
+        return (
+          <div className="flex items-center gap-0 overflow-x-auto pb-1">
+            {steps.map((step, i) => {
+              const isDone = step.done;
+              const isCurrent = i === currentIdx;
+              return (
+                <div key={step.label} className="flex items-center min-w-0">
+                  <div className={`flex flex-col items-center px-4 py-2.5 rounded-xl min-w-[90px] border ${
+                    isDone
+                      ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800"
+                      : isCurrent
+                      ? "bg-brand-50 dark:bg-brand-950/20 border-brand-200 dark:border-brand-700"
+                      : "bg-slate-50 dark:bg-zinc-800 border-slate-200 dark:border-zinc-700"
+                  }`}>
+                    <div className="flex items-center gap-1.5 mb-0.5">
+                      {isDone ? (
+                        <svg className="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <polyline points="20 6 9 17 4 12" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      ) : (
+                        <span className={`w-3.5 h-3.5 rounded-full border-2 shrink-0 ${isCurrent ? "border-brand-600" : "border-slate-300 dark:border-zinc-600"}`} />
+                      )}
+                      {step.href ? (
+                        <Link href={step.href} className={`text-xs font-semibold truncate hover:underline ${isDone ? "text-emerald-700 dark:text-emerald-400" : isCurrent ? "text-brand-700 dark:text-brand-400" : "text-slate-400"}`}>
+                          {step.label}
+                        </Link>
+                      ) : (
+                        <span className={`text-xs font-semibold truncate ${isDone ? "text-emerald-700 dark:text-emerald-400" : isCurrent ? "text-brand-700 dark:text-brand-400" : "text-slate-400"}`}>
+                          {step.label}
+                        </span>
+                      )}
+                    </div>
+                    <span className={`text-[10px] tabular-nums ${isDone ? "text-emerald-600" : isCurrent ? "text-brand-600" : "text-slate-400"}`}>{step.sub}</span>
+                  </div>
+                  {i < steps.length - 1 && (
+                    <svg className="w-4 h-4 text-slate-300 dark:text-zinc-600 shrink-0 mx-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <polyline points="9 18 15 12 9 6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
+
       {/* Guidance */}
       {exam.status === "DRAFT" && questionCount < exam.totalItems && (
         <div className="flex items-start gap-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 px-5 py-4">
@@ -203,7 +264,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
           <p className="text-sm text-amber-800">
-            <strong>Before publishing:</strong> complete all {exam.totalItems} questions in the editor above.
+            <strong>Before activating:</strong> complete all {exam.totalItems} questions in the editor above.
           </p>
         </div>
       )}
@@ -213,7 +274,7 @@ export default async function ExamPage({ params }: { params: { examId: string } 
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           <p className="text-sm text-brand-800">
-            Questions complete. Use the <strong>Publish</strong> button above to open this exam for answer encoding.
+            Questions complete. Use the <strong>Activate</strong> button above to open this exam for answer encoding.
           </p>
         </div>
       )}

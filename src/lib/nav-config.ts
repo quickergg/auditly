@@ -111,13 +111,13 @@ export const adminNav: NavGroupConfig[] = [
     items: [
       {
         href: "/admin/reports",
-        label: "Reports",
+        label: "Exports",
         iconKey: "reports",
         isActive: (p) => p.startsWith("/admin/reports"),
       },
       {
         href: "/admin/intelligence",
-        label: "Intelligence",
+        label: "Analytics",
         iconKey: "intelligence",
         isActive: (p) => p.startsWith("/admin/intelligence"),
       },

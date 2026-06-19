@@ -325,7 +325,7 @@ export function OmrUploadModal({ examId, examStatus, onComplete, onClose }: Prop
             <>
               {examStatus === "DRAFT" && (
                 <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                  Publish the exam first before uploading scan results.
+                  Activate the exam first before uploading scan results.
                 </p>
               )}
 

@@ -18,6 +18,11 @@ const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
   PUBLISHED: "published",
   CLOSED: "closed",
 };
+const STATUS_LABEL: Record<ExamStatus, string> = {
+  DRAFT:     "Draft",
+  PUBLISHED: "Active",
+  CLOSED:    "Closed",
+};
 
 const RISK_VARIANT = {
   high_risk:   "danger",
@@ -128,7 +133,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                   <TH>Title</TH>
                   <TH>Status</TH>
                   <TH>Questions</TH>
-                  <TH>Scored</TH>
+                  <TH>Submissions</TH>
                   <TH></TH>
                 </TR>
               </THead>
@@ -151,14 +156,14 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                           variant={statusVariant[ex.status as ExamStatus] ?? "draft"}
                           dot
                         >
-                          {ex.status}
+                          {STATUS_LABEL[ex.status as ExamStatus] ?? ex.status}
                         </Badge>
                       </TD>
                       <TD>
                         <span className="tabular-nums">{qCount}/{ex.totalItems}</span>
                       </TD>
                       <TD>
-                        <span className="tabular-nums text-slate-500 dark:text-zinc-400">{scoredCount}/{enrollments.length}</span>
+                        <span className="tabular-nums text-slate-500 dark:text-zinc-400">{scoredCount} of {enrollments.length}</span>
                       </TD>
                       <TD>
                         <Link
@@ -229,7 +234,11 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                     <TD>
                       {(() => {
                         const entry = riskMap.get(e.studentId);
-                        if (!entry) return null;
+                        if (!entry) {
+                          return (
+                            <Badge variant="success">Good Standing</Badge>
+                          );
+                        }
                         return (
                           <Badge variant={RISK_VARIANT[entry.riskLevel]}>
                             {RISK_LABEL[entry.riskLevel]}

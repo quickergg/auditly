@@ -251,7 +251,7 @@ export function RosterTable({
                   {/* Right: action button */}
                   <div className="shrink-0">
                     {!canEncode && !r.attempt ? (
-                      <span className="text-xs text-slate-400">Publish first</span>
+                      <span className="text-xs text-slate-400">Activate first</span>
                     ) : scored ? (
                       <Button
                         size="sm"

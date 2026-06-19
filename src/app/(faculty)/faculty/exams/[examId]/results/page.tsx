@@ -9,8 +9,6 @@ import { ClickableRow } from "./ClickableRow";
 import { StatCard } from "@/components/ui/StatCard";
 import { AnimatedBar } from "@/components/AnimatedBar";
 import { PublishResultsButton } from "@/components/PublishResultsButton";
-import { buildInsightBadge } from "@/lib/assessment-list";
-import type { InsightBadge } from "@/lib/assessment-list";
 import { getExamQuality, getTopicMastery, getStudentRisk, getPublicationStats } from "@/lib/analytics/getAnalytics";
 import { buildInsights } from "@/lib/insights/buildInsights";
 import type { AnalyticsBundle } from "@/lib/insights/types";
@@ -27,13 +25,6 @@ const BUCKETS = [
 
 const DIFFICULTY_ORDER = ["Easy", "Medium", "Hard"] as const;
 const COGNITIVE_ORDER = ["Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"] as const;
-
-const INSIGHT_BADGE_VARIANT: Record<InsightBadge, "success" | "info" | "warning" | "danger"> = {
-  Strong: "success",
-  Satisfactory: "info",
-  "At Risk": "warning",
-  "Needs Review": "danger",
-};
 
 type DimStat = { level: string; correct: number; total: number; rate: number };
 type DimResult = { stats: DimStat[]; taggedQuestions: number; totalQuestions: number };
@@ -116,9 +107,6 @@ export default async function ResultsPage({ params }: { params: { examId: string
   const insights = buildInsights({ scope: examScope, bundle });
 
   const allEncoded = exam.attempts.filter((a) => a.status === "SUBMITTED");
-  // resultsPublished is a global flag — either ALL are released or ALL are pending
-  const released = exam.resultsPublished ? allEncoded : [];
-  const encodedPending = exam.resultsPublished ? [] : allEncoded;
 
   const passed = allEncoded.filter((a) => a.passed).length;
   const total = allEncoded.length;
@@ -349,7 +337,7 @@ export default async function ResultsPage({ params }: { params: { examId: string
               })}
             </div>
             <p className="text-xs text-slate-400 mt-3">
-              Brand bars = passing bracket (≥ {exam.passingPercent}%)
+              Highlighted bars = passing range (≥ {exam.passingPercent}%)
             </p>
           </CardBody>
         </Card>
@@ -497,27 +485,29 @@ export default async function ResultsPage({ params }: { params: { examId: string
         </Card>
       )}
 
-      {/* Submissions — RELEASED leaderboard only */}
+      {/* Submissions — unified table (faculty always sees scores; published state controls student visibility) */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Submissions</h2>
-            <span className="text-xs text-slate-400">{released.length} result{released.length !== 1 ? "s" : ""}</span>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Submissions</h2>
+              {!exam.resultsPublished && total > 0 && (
+                <p className="text-xs text-slate-400 mt-0.5">Scores are internal — not yet visible to students.</p>
+              )}
+            </div>
+            <span className="text-xs text-slate-400">{total} result{total !== 1 ? "s" : ""}</span>
           </div>
         </CardHeader>
         <CardBody>
-          {released.length === 0 ? (
+          {total === 0 ? (
             <div className="text-center py-8">
-              <p className="text-sm text-slate-400">
-                {total > 0 ? "Results have not been published yet." : "No submissions yet."}
-              </p>
+              <p className="text-sm text-slate-400">No submissions yet.</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <THead>
                   <TR>
-                    <TH>Rank</TH>
                     <TH>Student #</TH>
                     <TH>Name</TH>
                     <TH>Score</TH>
@@ -526,11 +516,8 @@ export default async function ResultsPage({ params }: { params: { examId: string
                   </TR>
                 </THead>
                 <TBody>
-                  {released.map((a, i) => (
+                  {allEncoded.map((a) => (
                     <ClickableRow key={a.id} href={`/faculty/attempts/${a.id}`}>
-                      <TD>
-                        <span className="text-xs font-mono text-slate-400">{i + 1}</span>
-                      </TD>
                       <TD>
                         <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">{a.student.studentNumber}</span>
                       </TD>
@@ -560,62 +547,6 @@ export default async function ResultsPage({ params }: { params: { examId: string
           )}
         </CardBody>
       </Card>
-
-      {/* Encoded — Pending Release */}
-      {encodedPending.length > 0 && (
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">Encoded — Pending Release</h2>
-              <Badge variant="warning">{encodedPending.length}</Badge>
-            </div>
-          </CardHeader>
-          <CardBody>
-            <div className="overflow-x-auto">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Student #</TH>
-                    <TH>Name</TH>
-                    <TH>Score</TH>
-                    <TH>%</TH>
-                    <TH>Insight</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {encodedPending.map((a) => (
-                    <ClickableRow key={a.id} href={`/faculty/attempts/${a.id}`}>
-                      <TD>
-                        <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">{a.student.studentNumber}</span>
-                      </TD>
-                      <TD>
-                        <span className="font-medium text-slate-900 dark:text-zinc-100">
-                          {a.student.lastName}, {a.student.firstName}
-                        </span>
-                      </TD>
-                      <TD>
-                        <span className="tabular-nums">{a.score}/{exam.totalItems}</span>
-                      </TD>
-                      <TD>
-                        <span className={`font-semibold tabular-nums ${(a.percent ?? 0) >= exam.passingPercent ? "text-green-600" : "text-red-500"}`}>
-                          {a.percent?.toFixed(1)}%
-                        </span>
-                      </TD>
-                      <TD>
-                        {a.percent != null ? (
-                          <Badge variant={INSIGHT_BADGE_VARIANT[buildInsightBadge(a.percent, exam.passingPercent)]}>
-                            {buildInsightBadge(a.percent, exam.passingPercent)}
-                          </Badge>
-                        ) : null}
-                      </TD>
-                    </ClickableRow>
-                  ))}
-                </TBody>
-              </Table>
-            </div>
-          </CardBody>
-        </Card>
-      )}
 
       {/* Not yet submitted — no attempt at all */}
       {pendingStudents.length > 0 && (

@@ -36,10 +36,9 @@ export default async function AdminReportsPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="page-title">Admin Reports</h1>
+        <h1 className="page-title">Data Exports</h1>
         <p className="body-text mt-1">
-          Download full-dataset CSVs for institutional records. All exports
-          reflect current database state.
+          Download raw institutional data as CSV files. All exports reflect the current database state.
         </p>
       </div>
 

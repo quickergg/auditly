@@ -2,11 +2,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import { DashboardHeader } from "@/components/DashboardHeader";
 import { StatCard } from "@/components/ui/StatCard";
-import { EmptyState } from "@/components/EmptyState";
 import { YearSwitcher } from "./YearSwitcher";
 import { getStudentRisk, getTopicMastery, getExamQuality, getInstitutionTrends, getPublicationStats } from "@/lib/analytics/getAnalytics";
 import { buildInsights } from "@/lib/insights/buildInsights";
@@ -15,18 +12,6 @@ import type { AnalyticsBundle } from "@/lib/insights/types";
 import { InsightsPanel } from "@/components/InsightsPanel";
 import { PredictionsPanel } from "@/components/PredictionsPanel";
 import { TrendSnapshot } from "@/components/TrendSnapshot";
-
-// ── Helpers ───────────────────────────────────────────────────
-
-function relativeTime(date: Date): string {
-  const diff = Date.now() - date.getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
 
 // ── Page ─────────────────────────────────────────────────────
 
@@ -62,7 +47,6 @@ export default async function AdminDashboard({
     submittedCount,
     publishedPassingTotal,
     publishedPassingPassed,
-    recentSubmissions,
     riskReport,
     mastery,
     qualityResults,
@@ -85,18 +69,6 @@ export default async function AdminDashboard({
     }),
     prisma.examAttempt.count({
       where: { status: "SUBMITTED", percent: { not: null }, passed: true, ...atyw },
-    }),
-    prisma.examAttempt.findMany({
-      where: { status: "SUBMITTED", ...atyw },
-      orderBy: { enteredAt: "desc" },
-      take: 3,
-      select: {
-        id: true,
-        percent: true,
-        enteredAt: true,
-        student: { select: { firstName: true, lastName: true } },
-        exam: { select: { title: true, class: { select: { code: true } } } },
-      },
     }),
     getStudentRisk({ type: "institution" }),
     getTopicMastery({ type: "institution" }),
@@ -237,39 +209,6 @@ export default async function AdminDashboard({
         <PredictionsPanel predictions={predictions} />
       </div>
 
-      {/* Recent Submissions */}
-      <div className="animate-fade-up" style={{ animationDelay: "480ms" }}>
-        <Card>
-          <CardHeader><h2 className="card-title">Recent Submissions</h2></CardHeader>
-          <CardBody className="p-0">
-            {recentSubmissions.length === 0 ? (
-              <div className="p-5">
-                <EmptyState
-                  icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>}
-                  title="No submissions yet"
-                  message="Submissions will appear here once students complete exams."
-                />
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <THead><TR><TH>Student</TH><TH>Exam</TH><TH>Score</TH><TH>When</TH></TR></THead>
-                  <TBody>
-                    {recentSubmissions.map((a) => (
-                      <TR key={a.id}>
-                        <TD><span className="font-medium">{a.student.lastName}, {a.student.firstName}</span></TD>
-                        <TD><span className="text-slate-500 dark:text-zinc-400">{a.exam.class.code} · {a.exam.title}</span></TD>
-                        <TD><span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-100">{a.percent != null ? `${Math.round(a.percent)}%` : "—"}</span></TD>
-                        <TD><span className="caption-text">{a.enteredAt ? relativeTime(a.enteredAt) : "—"}</span></TD>
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
-              </div>
-            )}
-          </CardBody>
-        </Card>
-      </div>
 
     </div>
   );

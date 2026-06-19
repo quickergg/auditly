@@ -48,7 +48,7 @@ export function ExamHeader({ examId, status, questionCount, totalItems }: Props)
               : "bg-slate-300 text-slate-700"
           }`}
         >
-          {status}
+          {status === "PUBLISHED" ? "Active" : status === "DRAFT" ? "Draft" : "Closed"}
         </span>
 
         {status === "DRAFT" && confirming !== "publish" && (
@@ -58,20 +58,20 @@ export function ExamHeader({ examId, status, questionCount, totalItems }: Props)
             onClick={() => {
               if (!questionsReady) {
                 setErr(
-                  `Complete all ${totalItems} questions before publishing (${questionCount} entered).`
+                  `Complete all ${totalItems} questions before activating (${questionCount} entered).`
                 );
                 return;
               }
               setConfirming("publish");
             }}
           >
-            Publish
+            Activate
           </Button>
         )}
 
         {status === "DRAFT" && confirming === "publish" && (
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-600">Publish? This locks questions.</span>
+            <span className="text-xs text-slate-600">Activate exam? This locks questions.</span>
             <Button size="sm" onClick={() => setStatus("PUBLISHED")} disabled={pending}>
               Confirm
             </Button>

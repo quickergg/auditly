@@ -18,9 +18,16 @@ export default async function AcademicYearsPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
-      <div className="flex items-center justify-between">
-        <h1 className="page-title">Academic Years</h1>
-        <CreateAcademicYearModal />
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="page-title">Academic Years</h1>
+          <p className="body-text mt-1">
+            The active year is the default context for new classes and dashboard statistics. Only one year can be active at a time — activating a new year deactivates the previous one.
+          </p>
+        </div>
+        <div className="shrink-0 pt-1">
+          <CreateAcademicYearModal />
+        </div>
       </div>
 
       {years.length === 0 ? (

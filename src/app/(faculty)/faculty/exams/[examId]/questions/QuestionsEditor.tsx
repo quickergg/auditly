@@ -368,6 +368,17 @@ export function QuestionsEditor({
   return (
     <div className="space-y-3">
 
+      {readOnly && (
+        <div className="flex items-start gap-3 rounded-lg bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 px-4 py-3">
+          <svg className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+          <p className="text-sm text-slate-600 dark:text-zinc-300">
+            <strong>Read-only.</strong> Questions are locked once an exam is activated. To prevent errors, answers can only be encoded — not edited — at this stage.
+          </p>
+        </div>
+      )}
+
       {/* ── Toolbar ─────────────────────────────────────────────── */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-3 flex-wrap text-sm">
@@ -418,18 +429,19 @@ export function QuestionsEditor({
               <button
                 type="button"
                 onClick={() => { setBulkOpen((v) => !v); setBulkError(null); }}
+                title="Set the same topic for a range of questions at once"
                 className="inline-flex items-center gap-1.5 text-sm font-medium border border-slate-200 bg-white px-3 py-1.5 rounded-lg hover:bg-slate-50 text-slate-600 shadow-sm transition-colors"
               >
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8}
                     d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                 </svg>
-                Assign Topic Range
+                Bulk Assign Topic
               </button>
 
               {bulkOpen && (
                 <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-zinc-800 rounded-xl shadow-dropdown border border-slate-100 dark:border-zinc-700 z-30 p-4 space-y-3">
-                  <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100">Assign Topic Range</p>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100">Bulk Assign Topic</p>
                   {bulkError && (
                     <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{bulkError}</p>
                   )}
@@ -481,6 +493,7 @@ export function QuestionsEditor({
               type="button"
               onClick={handleEditorTag}
               disabled={editorTagState === "loading" || pending}
+              title="Use AI to automatically classify each question by difficulty (Easy/Medium/Hard) and Bloom's cognitive level. Topics you've manually entered are preserved."
               className="inline-flex items-center gap-1.5 text-sm font-medium border border-teal-200 bg-teal-50 text-teal-700 px-3 py-1.5 rounded-lg hover:bg-teal-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition-colors"
             >
               {editorTagState === "loading" ? (

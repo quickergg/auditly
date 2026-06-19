@@ -5,9 +5,15 @@ type Props = {
 };
 
 const CONFIDENCE_BADGE: Record<ForecastConfidence, string> = {
-  high:     "bg-green-100 text-green-700",
-  moderate: "bg-blue-100 text-blue-700",
-  low:      "bg-amber-100 text-amber-700",
+  high:     "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300",
+  moderate: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  low:      "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
+};
+
+const CONFIDENCE_LABEL: Record<ForecastConfidence, string> = {
+  high:     "High confidence",
+  moderate: "Moderate confidence",
+  low:      "Low confidence",
 };
 
 // Compare 1-decimal stored values directly — do NOT round to integers before comparing.
@@ -27,36 +33,39 @@ const CARDS: Array<{ label: string; metricName: string; key: Exclude<keyof Predi
 
 export function PredictionsPanel({ predictions }: Props) {
   return (
-    <div className="rounded-lg border bg-white p-4">
-      <p className="text-sm font-semibold text-gray-700 mb-3">Predictions</p>
+    <div className="rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 p-4">
+      <h2 className="card-title mb-1">Predictions</h2>
+      <p className="text-xs text-slate-500 dark:text-zinc-400 mb-3">
+        Forecasts are based on historical pass rate, score, and publication data across academic years. Confidence reflects how many years of data were used.
+      </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {CARDS.map(({ label, metricName, key }) => {
           const forecast = predictions[key];
           return (
-            <div key={label} className="rounded-md border bg-gray-50 p-3">
-              <p className="text-xs font-medium text-gray-500 mb-2">{label}</p>
+            <div key={label} className="rounded-md border border-slate-100 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-700/50 p-3">
+              <p className="text-xs font-medium text-slate-500 dark:text-zinc-400 mb-2">{label}</p>
               {forecast ? (
                 <>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-semibold text-gray-900">
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span className="text-2xl font-semibold text-slate-900 dark:text-zinc-100">
                       {forecast.value.toFixed(1)}%
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${CONFIDENCE_BADGE[forecast.confidence]}`}
+                      className={`rounded-full px-2 py-0.5 text-xs font-medium ${CONFIDENCE_BADGE[forecast.confidence]}`}
                     >
-                      {forecast.confidence}
+                      {CONFIDENCE_LABEL[forecast.confidence]}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-gray-500">{directionText(forecast)}</p>
-                  <p className="mt-0.5 text-xs text-gray-400">
-                    Based on {forecast.basis} years of data
+                  <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">{directionText(forecast)}</p>
+                  <p className="mt-0.5 text-xs text-slate-400 dark:text-zinc-500">
+                    Based on {forecast.basis} year{forecast.basis !== 1 ? "s" : ""} of data
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="text-sm font-medium text-gray-500">Insufficient data</p>
-                  <p className="mt-1 text-xs text-gray-400">
-                    {metricName} requires 3 years — {predictions.activeYears} available
+                  <p className="text-sm font-medium text-slate-500 dark:text-zinc-400">Not enough history yet</p>
+                  <p className="mt-1 text-xs text-slate-400 dark:text-zinc-500">
+                    {metricName} forecast requires at least 3 academic years — {predictions.activeYears} available.
                   </p>
                 </>
               )}

@@ -37,16 +37,28 @@ export default async function IntelligencePage() {
   const predictions = buildPredictions(trends);
 
   return (
-    <div className="space-y-6">
-      <h1 className="page-title">Intelligence</h1>
-      <InsightsPanel insights={insights} scope={{ type: "institution" }} showEmptyState={true} />
-      <PredictionsPanel predictions={predictions} />
-      <IntelligenceShell
-        riskReport={riskReport}
-        mastery={mastery}
-        qualityResults={qualityResults}
-        allStudents={allStudents}
-      />
+    <div className="space-y-8">
+      <h1 className="page-title">Analytics</h1>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Active Alerts</h2>
+        <InsightsPanel insights={insights} scope={{ type: "institution" }} showEmptyState={true} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Predictions</h2>
+        <PredictionsPanel predictions={predictions} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-wide">Detailed Analysis</h2>
+        <IntelligenceShell
+          riskReport={riskReport}
+          mastery={mastery}
+          qualityResults={qualityResults}
+          allStudents={allStudents}
+        />
+      </section>
     </div>
   );
 }

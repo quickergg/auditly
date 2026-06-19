@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardBody } from "@/components/ui/Card";
 import { EmptyState } from "@/components/EmptyState";
+import { MarkAllReadButton } from "./MarkAllReadButton";
 
 type NotificationPayload = {
   examTitle?: string;
@@ -18,11 +19,6 @@ function notificationLabel(type: string, payload: NotificationPayload): string {
   if (type === "RESULT_RELEASED") return `Result released: ${payload.examTitle ?? "exam"}`;
   if (type === "FEEDBACK_ADDED") return `Feedback added: ${payload.examTitle ?? "exam"}`;
   if (type === "USER_REGISTERED") return `New user registered${payload.userName ? `: ${payload.userName}` : ""}`;
-  if (type === "SCHEDULED_REPORT_READY") {
-    const entity = payload.entityType ?? "report";
-    const fmt = payload.format ? ` (${payload.format.toUpperCase()})` : "";
-    return `Scheduled ${entity} report ready${fmt}`;
-  }
   return type;
 }
 
@@ -40,6 +36,7 @@ export default async function AdminNotificationsPage() {
     <div className="space-y-6 max-w-2xl">
       <div className="flex items-center justify-between">
         <h1 className="page-title">Notifications</h1>
+        <MarkAllReadButton unreadCount={notifications.filter((n) => !n.readAt).length} />
       </div>
 
       {notifications.length === 0 ? (

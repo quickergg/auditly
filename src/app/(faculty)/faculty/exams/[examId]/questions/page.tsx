@@ -30,7 +30,7 @@ export default async function QuestionsPage({ params }: { params: { examId: stri
         <h1 className="page-title">Questions</h1>
         <p className="body-text mt-1">
           {exam.title} · {exam.totalItems} items ·{" "}
-          {exam.status === "DRAFT" ? "editable" : "read-only — exam is not in DRAFT"}
+          {exam.status === "DRAFT" ? "Draft — editable" : exam.status === "PUBLISHED" ? "Active — read-only" : "Closed — read-only"}
         </p>
       </div>
       <QuestionsEditor
