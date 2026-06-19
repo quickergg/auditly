@@ -166,8 +166,6 @@ export default async function FacultyDashboard() {
   return (
     <div className="space-y-6">
 
-      <InsightsPanel insights={insights} scope={facultyScope} />
-
       {/* Header */}
       <DashboardHeader
         firstName={firstName}
@@ -241,6 +239,41 @@ export default async function FacultyDashboard() {
             context={scoredAttempts.length > 0 ? `From ${scoredAttempts.length} submission${scoredAttempts.length !== 1 ? "s" : ""}` : "No submissions yet"}
             iconColor={avgPercent != null && avgPercent >= 75 ? "success" : avgPercent != null ? "brand" : "neutral"}
           />
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="animate-fade-up" style={{ animationDelay: "280ms" }}>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/faculty/classes"
+            className="inline-flex items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100 transition-colors dark:border-brand-800 dark:bg-brand-950 dark:text-brand-300 dark:hover:bg-brand-900"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 4v16m8-8H4" />
+            </svg>
+            Create Exam
+          </Link>
+          <Link
+            href="/faculty/classes"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
+          >
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            View Classes
+          </Link>
+          {publication.unpublished > 0 && (
+            <Link
+              href="/faculty/classes"
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-700 hover:bg-amber-100 transition-colors dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300 dark:hover:bg-amber-900"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+              </svg>
+              Publish Results ({publication.unpublished} pending)
+            </Link>
+          )}
         </div>
       </div>
 
@@ -322,6 +355,47 @@ export default async function FacultyDashboard() {
           </Card>
         </div>
       </div>
+
+      {/* At-Risk Students */}
+      {(riskReport.highRisk.length > 0 || riskReport.atRisk.length > 0 || riskReport.declining.length > 0) && (
+        <div className="animate-fade-up" style={{ animationDelay: "240ms" }}>
+          <Card>
+            <CardHeader>
+              <h2 className="card-title">At-Risk Students</h2>
+              <Badge variant="danger">
+                {riskReport.highRisk.length + riskReport.atRisk.length + riskReport.declining.length}
+              </Badge>
+            </CardHeader>
+            <CardBody>
+              <div className="space-y-1">
+                {riskReport.highRisk.slice(0, 5).map((entry) => (
+                  <div key={entry.studentId} className="flex items-center justify-between py-1.5 px-1">
+                    <span className="text-sm text-slate-700 dark:text-zinc-200">{entry.studentName}</span>
+                    <Badge variant="danger">High Risk</Badge>
+                  </div>
+                ))}
+                {riskReport.atRisk.slice(0, riskReport.highRisk.length >= 5 ? 0 : 5 - riskReport.highRisk.length).map((entry) => (
+                  <div key={entry.studentId} className="flex items-center justify-between py-1.5 px-1">
+                    <span className="text-sm text-slate-700 dark:text-zinc-200">{entry.studentName}</span>
+                    <Badge variant="warning">At Risk</Badge>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+                <span className="text-xs text-slate-500 dark:text-zinc-400">
+                  {riskReport.highRisk.length} high risk · {riskReport.atRisk.length} at risk · {riskReport.declining.length} declining
+                </span>
+                <Link href="/faculty/analytics" className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400">
+                  View Analytics →
+                </Link>
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+      )}
+
+      {/* Insights — after KPIs + operational cards, before activity feed */}
+      <InsightsPanel insights={insights} scope={facultyScope} />
 
       {/* Row 3: Recent Submissions */}
       <div className="animate-fade-up" style={{ animationDelay: "240ms" }}>
