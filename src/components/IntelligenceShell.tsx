@@ -1,4 +1,4 @@
-// src/app/(admin)/admin/intelligence/IntelligenceShell.tsx
+// src/components/IntelligenceShell.tsx
 "use client";
 
 import { useState } from "react";

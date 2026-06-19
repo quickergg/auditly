@@ -155,13 +155,12 @@ export default async function FacultyDashboard() {
   ]);
 
   // Avg score and pass rate
-  const submittedAttemptsAll = submittedAttempts;
-  const scoredAttempts = submittedAttemptsAll.filter((a) => a.percent != null);
+  const scoredAttempts = submittedAttempts.filter((a) => a.percent != null);
   const avgPercent =
     scoredAttempts.length > 0
       ? scoredAttempts.reduce((s, a) => s + a.percent!, 0) / scoredAttempts.length
       : null;
-  const gradedAttempts = submittedAttemptsAll.filter((a) => a.passed !== null);
+  const gradedAttempts = submittedAttempts.filter((a) => a.passed !== null);
   const passRate =
     gradedAttempts.length > 0
       ? (gradedAttempts.filter((a) => a.passed === true).length / gradedAttempts.length) * 100
@@ -413,10 +412,16 @@ export default async function FacultyDashboard() {
                     <Badge variant="danger">High Risk</Badge>
                   </div>
                 ))}
-                {riskReport.atRisk.slice(0, riskReport.highRisk.length >= 5 ? 0 : 5 - riskReport.highRisk.length).map((entry) => (
+                {riskReport.atRisk.slice(0, Math.max(0, 5 - riskReport.highRisk.length)).map((entry) => (
                   <div key={entry.studentId} className="flex items-center justify-between py-1.5 px-1">
                     <span className="text-sm text-slate-700 dark:text-zinc-200">{entry.studentName}</span>
                     <Badge variant="warning">At Risk</Badge>
+                  </div>
+                ))}
+                {riskReport.declining.slice(0, Math.max(0, 5 - riskReport.highRisk.length - riskReport.atRisk.length)).map((entry) => (
+                  <div key={entry.studentId} className="flex items-center justify-between py-1.5 px-1">
+                    <span className="text-sm text-slate-700 dark:text-zinc-200">{entry.studentName}</span>
+                    <Badge variant="warning">Declining</Badge>
                   </div>
                 ))}
               </div>
