@@ -48,6 +48,8 @@ export default async function FacultyDashboard() {
     mastery,
     qualityResults,
     publication,
+    resultsAwaitingPublication,
+    recentExamPerformance,
   ] = await Promise.all([
     prisma.class.count({ where: { facultyId } }),
     prisma.exam.count({ where: { class: { facultyId } } }),
@@ -113,6 +115,40 @@ export default async function FacultyDashboard() {
     getTopicMastery({ type: "faculty", facultyId }),
     getExamQuality({ type: "faculty", facultyId }),
     getPublicationStats({ type: "faculty", facultyId }),
+    prisma.exam.findMany({
+      where: {
+        class: { facultyId },
+        resultsPublished: false,
+        status: { in: ["PUBLISHED", "CLOSED"] as const },
+        attempts: { some: { status: "SUBMITTED" } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        title: true,
+        class: { select: { code: true } },
+        _count: { select: { attempts: { where: { status: "SUBMITTED" } } } },
+      },
+    }),
+    prisma.exam.findMany({
+      where: {
+        class: { facultyId },
+        status: { in: ["PUBLISHED", "CLOSED"] as const },
+        attempts: { some: { status: "SUBMITTED" } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 5,
+      select: {
+        id: true,
+        title: true,
+        class: { select: { code: true } },
+        attempts: {
+          where: { status: "SUBMITTED" },
+          select: { percent: true, passed: true },
+        },
+      },
+    }),
   ]);
 
   // Avg score and pass rate
@@ -393,6 +429,110 @@ export default async function FacultyDashboard() {
           </Card>
         </div>
       )}
+
+      {/* Results Awaiting Publication */}
+      {resultsAwaitingPublication.length > 0 && (
+        <div className="animate-fade-up" style={{ animationDelay: "280ms" }}>
+          <Card className="border-l-4 border-l-brand-400">
+            <CardHeader>
+              <h2 className="card-title">Results Awaiting Publication</h2>
+              <Badge variant="info">{resultsAwaitingPublication.length}</Badge>
+            </CardHeader>
+            <CardBody className="p-0">
+              <div className="divide-y divide-slate-50 dark:divide-zinc-800">
+                {resultsAwaitingPublication.map((exam) => (
+                  <Link
+                    key={exam.id}
+                    href={`/faculty/exams/${exam.id}/results`}
+                    className="flex items-center justify-between px-4 py-3 hover:bg-slate-50 dark:hover:bg-zinc-700/30 transition-colors group"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-slate-800 dark:text-zinc-100 truncate group-hover:text-brand-700">
+                        {exam.title}
+                      </p>
+                      <p className="mono-label text-slate-400">{exam.class.code}</p>
+                    </div>
+                    <span className="shrink-0 ml-4 text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+                      {exam._count.attempts} submission{exam._count.attempts !== 1 ? "s" : ""}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </CardBody>
+          </Card>
+        </div>
+      )}
+
+      {/* Recent Exam Performance */}
+      <div className="animate-fade-up" style={{ animationDelay: "320ms" }}>
+        <Card>
+          <CardHeader>
+            <h2 className="card-title">Recent Exam Performance</h2>
+            <span className="caption-text">Last {recentExamPerformance.length} exams</span>
+          </CardHeader>
+          <CardBody className="p-0">
+            {recentExamPerformance.length === 0 ? (
+              <div className="p-5">
+                <EmptyState
+                  icon={<svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" /></svg>}
+                  title="No exam data yet"
+                  message="Published exams with submissions will appear here."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <Table>
+                  <THead>
+                    <TR>
+                      <TH>Exam</TH>
+                      <TH>Pass Rate</TH>
+                      <TH>Avg Score</TH>
+                      <TH>Submissions</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {recentExamPerformance.map((exam) => {
+                      const graded = exam.attempts.filter((a) => a.passed !== null);
+                      const examPassRate = graded.length > 0
+                        ? Math.round((graded.filter((a) => a.passed === true).length / graded.length) * 100)
+                        : null;
+                      const scored = exam.attempts.filter((a) => a.percent != null);
+                      const examAvgScore = scored.length > 0
+                        ? Math.round(scored.reduce((s, a) => s + a.percent!, 0) / scored.length)
+                        : null;
+                      return (
+                        <TR key={exam.id}>
+                          <TD>
+                            <Link href={`/faculty/exams/${exam.id}/results`} className="hover:text-brand-700 transition-colors">
+                              <p className="font-medium text-slate-800 dark:text-zinc-100">{exam.title}</p>
+                              <p className="mono-label text-slate-400">{exam.class.code}</p>
+                            </Link>
+                          </TD>
+                          <TD>
+                            <span className={`font-semibold tabular-nums ${examPassRate != null && examPassRate >= 75 ? "text-emerald-600" : examPassRate != null ? "text-red-500" : "text-slate-400"}`}>
+                              {examPassRate != null ? `${examPassRate}%` : "—"}
+                            </span>
+                          </TD>
+                          <TD>
+                            <span className="font-semibold tabular-nums text-slate-700 dark:text-zinc-200">
+                              {examAvgScore != null ? `${examAvgScore}%` : "—"}
+                            </span>
+                          </TD>
+                          <TD>
+                            <span className="tabular-nums text-slate-500 dark:text-zinc-400">
+                              {exam.attempts.length}
+                            </span>
+                          </TD>
+                        </TR>
+                      );
+                    })}
+                  </TBody>
+                </Table>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </div>
 
       {/* Insights — after KPIs + operational cards, before activity feed */}
       <InsightsPanel insights={insights} scope={facultyScope} />
