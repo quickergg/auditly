@@ -273,15 +273,15 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
             tag, "ok" if column_centers else "FAILED",
         )
 
-        # ── Stage 6b: Bubble sampling (fills read from raw gray) ──────────
+        # ── Stage 6b: Bubble sampling (fills read from flat-fielded image) ──
         matrix = None
         if column_centers is not None:
             grid = build_bubble_grid(det.anchors, column_centers)
             _use_cnn = os.environ.get("OMR_USE_CNN", "false").lower() == "true"
             matrix = (
-                sample_all_bubbles_hybrid(gray, grid)
+                sample_all_bubbles_hybrid(flat, grid)
                 if _use_cnn
-                else sample_all_bubbles(gray, grid)
+                else sample_all_bubbles(flat, grid)
             )
             logger.info(
                 "[%s] bubbles — max_fill=%.3f  above_thresh(%.2f)=%d",

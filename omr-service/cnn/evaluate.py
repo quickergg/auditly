@@ -137,8 +137,8 @@ def evaluate(
               f"  p95={p95e:.3f}")
         print()
         print("Paste into constants.py after training:")
-        print(f"  GRAY_ZONE_LOW  = {p95e:.2f}   # 95th-pct of empty")
-        print(f"  GRAY_ZONE_HIGH = {p5f:.2f}   # 5th-pct of filled")
+        print(f"  GRAY_ZONE_LOW  = {p95e:.2f}   # p95 of empty  (lower ambiguity bound)")
+        print(f"  GRAY_ZONE_HIGH = {p5f:.2f}   # p5 of filled  (upper ambiguity bound)")
     print("=" * 65)
 
 
