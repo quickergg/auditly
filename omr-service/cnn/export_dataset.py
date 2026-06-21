@@ -45,17 +45,19 @@ def _pipeline_to_grid(img_path: Path):
 
     warped = warp_to_canonical(img_for_fid, fiducials.corners)
     # flat_field returns a single-channel uint8 grayscale image
-    gray = flat_field(warped)
+    flat = flat_field(warped)
+    # raw_gray for ROI extraction (matches processor.py inference pipeline)
+    raw_gray = cv2.cvtColor(warped, cv2.COLOR_BGR2GRAY)
 
-    det = detect_row_anchors(gray)
+    det = detect_row_anchors(flat)
     if det.anchors is None:
         return None
 
-    col_centers = detect_column_centers(gray, det.anchors)
+    col_centers = detect_column_centers(flat, det.anchors)
     if col_centers is None:
         return None
 
-    return gray, build_bubble_grid(det.anchors, col_centers)
+    return raw_gray, build_bubble_grid(det.anchors, col_centers)
 
 
 def _write_roi(roi: np.ndarray, out_path: Path) -> None:
