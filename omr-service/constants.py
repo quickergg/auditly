@@ -214,6 +214,14 @@ FILL_THRESHOLD = 0.30
 REL_FILL_FLOOR = 0.15   # minimum fill for a relative-recovered answer
 REL_DOMINANCE  = 2.0    # winner must be ≥ this × the runner-up
 
+# ── CNN gray-zone thresholds ──────────────────────────────────────────
+# Conservative priors; recompute from evaluate.py output before
+# enabling OMR_USE_CNN=true in production. Bubbles whose fill_ratio
+# falls in [GRAY_ZONE_LOW, GRAY_ZONE_HIGH] are passed to the CNN;
+# all others are classified by the heuristic only.
+GRAY_ZONE_LOW  = 0.10   # recompute from evaluate.py before production
+GRAY_ZONE_HIGH = 0.50   # recompute from evaluate.py before production
+
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50
 
