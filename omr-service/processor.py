@@ -17,7 +17,7 @@ from fiducial import detect_fiducials_with_fallback, warp_to_canonical
 from page_detect import detect_page, crop_to_page_bbox, render_page_overlay
 from normalize import flat_field
 from grid import detect_row_anchors, detect_column_centers, build_bubble_grid
-from bubbles import sample_all_bubbles
+from bubbles import sample_all_bubbles, sample_all_bubbles_hybrid
 from answers import extract_answers, BubbleIssue
 from confidence import assess_confidence
 from ocr import extract_student_number, extract_name
@@ -277,7 +277,12 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
         matrix = None
         if column_centers is not None:
             grid = build_bubble_grid(det.anchors, column_centers)
-            matrix = sample_all_bubbles(gray, grid)
+            _use_cnn = os.environ.get("OMR_USE_CNN", "false").lower() == "true"
+            matrix = (
+                sample_all_bubbles_hybrid(gray, grid)
+                if _use_cnn
+                else sample_all_bubbles(gray, grid)
+            )
             logger.info(
                 "[%s] bubbles — max_fill=%.3f  above_thresh(%.2f)=%d",
                 tag, float(matrix.max()), FILL_THRESHOLD,
