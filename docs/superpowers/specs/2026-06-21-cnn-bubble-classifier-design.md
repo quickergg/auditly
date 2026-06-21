@@ -89,10 +89,12 @@ Scans with `should_accept=0` are **included** — bad-lighting, rotated, and sha
 Only bubbles outside a conservative exclusion window contribute pseudo-labels:
 
 ```
-fill_ratio < 0.06  →  pseudo-label "empty"   (heuristic very confident)
-fill_ratio > 0.60  →  pseudo-label "filled"   (heuristic very confident)
-0.06 ≤ fill_ratio ≤ 0.60  →  excluded         (gray zone: CNN's job, not a training source)
+fill_ratio < 0.08  →  pseudo-label "empty"   (heuristic very confident)
+fill_ratio > 0.55  →  pseudo-label "filled"   (heuristic very confident)
+0.08 ≤ fill_ratio ≤ 0.55  →  excluded         (gray zone: CNN's job, not a training source)
 ```
+
+The exclusion window aligns with `GRAY_ZONE_LOW` / `GRAY_ZONE_HIGH` (0.10 / 0.50) while maintaining a ~0.02 safety margin on each side — conservative enough to guarantee label quality while reducing the "wasted data band" between pseudo-label confidence and gray-zone boundary.
 
 Additionally, a **neighbor-consistency filter** rejects bubbles whose pseudo-label is inconsistent with row-level context (e.g., a single "filled" pseudo-label in a row where all other four choices are near-zero). This avoids ink-bleed artifacts and partial-occlusion misalignment.
 
@@ -204,20 +206,21 @@ def sample_all_bubbles_hybrid(img: np.ndarray, grid: np.ndarray) -> np.ndarray:
 
             if use_cnn and GRAY_ZONE_LOW <= fill_ratio <= GRAY_ZONE_HIGH:
                 roi = gray[max(0, cy - 18):min(gray.shape[0], cy + 18),
-                          max(0, cx - 18):min(gray.shape[1], cx + 18)]
-                cnn_prob   = classify_gray_zone(roi)
+                           max(0, cx - 18):min(gray.shape[1], cx + 18)]
+                # Center-pad to 36×36 preserves spatial alignment for edge-clamped bubbles
+                if roi.shape != (36, 36):
+                    padded = np.zeros((36, 36), dtype=np.uint8)
+                    y_off = (36 - roi.shape[0]) // 2
+                    x_off = (36 - roi.shape[1]) // 2
+                    padded[y_off:y_off + roi.shape[0], x_off:x_off + roi.shape[1]] = roi
+                    roi = padded
+                cnn_prob    = classify_gray_zone(roi)
                 final_score = cnn_prob
                 zone = "gray"
             else:
                 cnn_prob    = None
                 final_score = fill_ratio
                 zone = "low" if fill_ratio < GRAY_ZONE_LOW else "high"
-
-            # Pad to exactly 36×36 if edge-clamped (rare; bubbles near warp boundary)
-            if roi.shape != (36, 36):
-                padded = np.zeros((36, 36), dtype=np.uint8)
-                padded[:roi.shape[0], :roi.shape[1]] = roi
-                roi = padded
 
             if debug:
                 logger.debug(
@@ -270,6 +273,16 @@ This provides the per-bubble decision trace needed for the capstone results chap
 
 The **oracle** row evaluates CNN performance only on the subset of bubbles that fall in the gray zone, establishing whether the CNN is genuinely learning ambiguous cases vs. averaging across the easy ones.
 
+### 7.1.1 Gray-zone reduction rate
+
+`evaluate.py` also reports the **percentage of bubbles that required CNN inference** across the validation set:
+
+```
+gray-zone reduction rate = (bubbles in gray zone) / (total bubbles) × 100
+```
+
+Expected outcome on well-calibrated thresholds: **5–15%** of bubbles invoke the CNN. A well-performing hybrid system is one where the heuristic resolves the vast majority of cases and the CNN is a targeted corrective layer — not a dominant path. This metric appears in the evaluation chapter as evidence that the system is efficient and that the heuristic is doing most of the work.
+
 ### 7.2 Condition breakdown
 
 Each method is also evaluated per condition from `meta.csv`:
@@ -288,7 +301,7 @@ Each method is also evaluated per condition from `meta.csv`:
 - Plots fill-ratio histograms for filled vs. empty bubbles
 - Identifies the overlap region where both classes coexist
 - Prints recommended constant values for `constants.py`
-- Initial estimates: `GRAY_ZONE_LOW ≈ 0.10`, `GRAY_ZONE_HIGH ≈ 0.50`
+- Initial values are conservative priors derived from heuristic behavior; final thresholds are recomputed from empirical fill-ratio distribution separation in `evaluate.py` and are expected to shift inward after calibration.
 
 ---
 
@@ -315,8 +328,8 @@ The CNN work is scoped exclusively to bubble classification.
 # in [GRAY_ZONE_LOW, GRAY_ZONE_HIGH] are passed to the CNN.
 # Initial values are estimates; update from evaluate.py output before
 # enabling OMR_USE_CNN=true in production.
-GRAY_ZONE_LOW  = 0.10   # update from evaluate.py
-GRAY_ZONE_HIGH = 0.50   # update from evaluate.py
+GRAY_ZONE_LOW  = 0.10   # conservative prior; recompute from evaluate.py before production
+GRAY_ZONE_HIGH = 0.50   # conservative prior; recompute from evaluate.py before production
 ```
 
 ---
