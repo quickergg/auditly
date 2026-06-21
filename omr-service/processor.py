@@ -273,15 +273,22 @@ def process_image(image_bytes: bytes, sheet_id: str = "") -> SheetResult:
             tag, "ok" if column_centers else "FAILED",
         )
 
-        # ── Stage 6b: Bubble sampling (fills read from flat-fielded image) ──
+        # ── Stage 6b: Bubble sampling (fills read from raw gray) ──────────
+        # Bubble fill ratios are measured on the raw grayscale image, NOT the
+        # flat-fielded image. Flat-field normalization divides each pixel by
+        # the local background brightness; for lightly-filled bubbles (pencil,
+        # ~140 gray) on a bright page background (~200), this lifts the pixel
+        # value above BUBBLE_DARK_THRESHOLD (170), making filled bubbles appear
+        # empty. The flat image is only used for grid detection (row anchors +
+        # column centers), where its contrast-enhancement benefits are needed.
         matrix = None
         if column_centers is not None:
             grid = build_bubble_grid(det.anchors, column_centers)
             _use_cnn = os.environ.get("OMR_USE_CNN", "false").lower() == "true"
             matrix = (
-                sample_all_bubbles_hybrid(flat, grid)
+                sample_all_bubbles_hybrid(gray, grid)
                 if _use_cnn
-                else sample_all_bubbles(flat, grid)
+                else sample_all_bubbles(gray, grid)
             )
             logger.info(
                 "[%s] bubbles — max_fill=%.3f  above_thresh(%.2f)=%d",
