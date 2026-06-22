@@ -9,7 +9,8 @@ export type IconKey =
   | "exams"
   | "reports"
   | "intelligence"
-  | "trends";
+  | "trends"
+  | "students";
 
 export type NavRole = "faculty" | "admin" | "student";
 
@@ -60,6 +61,18 @@ export const facultyNav: NavGroupConfig[] = [
         label: "Analytics",
         iconKey: "intelligence",
         isActive: (p) => p.startsWith("/faculty/analytics"),
+      },
+      {
+        href: "/faculty/students",
+        label: "Students",
+        iconKey: "students",
+        isActive: (p) => p.startsWith("/faculty/students"),
+      },
+      {
+        href: "/faculty/trends",
+        label: "Trends",
+        iconKey: "trends",
+        isActive: (p) => p.startsWith("/faculty/trends"),
       },
     ],
   },

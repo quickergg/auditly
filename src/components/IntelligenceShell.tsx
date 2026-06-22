@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody } from "@/components/ui/Card";
 import type {
@@ -11,7 +12,7 @@ import type {
 } from "@/lib/analytics/types";
 
 type AllStudent = { id: string; firstName: string; lastName: string; studentNumber: string };
-type Tab = "risk" | "mastery" | "quality";
+type Tab = "students" | "topics" | "difficulty" | "cognitive" | "quality";
 
 type Props = {
   riskReport:     StudentRiskReport;
@@ -35,24 +36,26 @@ const RISK_LABEL: Record<StudentRiskEntry["riskLevel"], string> = {
 };
 
 export function IntelligenceShell({ riskReport, mastery, qualityResults, allStudents }: Props) {
-  const [activeTab, setActiveTab] = useState<Tab>("risk");
+  const [activeTab, setActiveTab] = useState<Tab>("students");
   const [showAll, setShowAll] = useState(false);
 
   const tabs: [Tab, string][] = [
-    ["risk",    "Student Risk"],
-    ["mastery", "Topic Mastery"],
-    ["quality", "Exam Quality"],
+    ["students",   "Students"],
+    ["topics",     "Topics"],
+    ["difficulty", "Difficulty"],
+    ["cognitive",  "Cognitive"],
+    ["quality",    "Exam Quality"],
   ];
 
   return (
     <div className="space-y-4">
       {/* Tab bar */}
-      <div className="flex gap-0 border-b border-slate-200 dark:border-zinc-700">
+      <div className="flex gap-0 border-b border-slate-200 dark:border-zinc-700 overflow-x-auto">
         {tabs.map(([tab, label]) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${
               activeTab === tab
                 ? "border-brand-600 text-brand-700 dark:text-brand-400"
                 : "border-transparent text-slate-500 hover:text-slate-700 dark:text-zinc-400 hover:border-slate-300"
@@ -63,10 +66,18 @@ export function IntelligenceShell({ riskReport, mastery, qualityResults, allStud
         ))}
       </div>
 
-      {activeTab === "risk" && (
+      {activeTab === "students" && (
         <RiskTab report={riskReport} showAll={showAll} onToggle={setShowAll} allStudents={allStudents} />
       )}
-      {activeTab === "mastery" && <MasteryTab mastery={mastery} />}
+      {activeTab === "topics" && (
+        <SingleMasteryTab entries={mastery.topicMastery} label="Topics" emptyMessage="No topic tags found. Add topics to questions to see this breakdown." />
+      )}
+      {activeTab === "difficulty" && (
+        <SingleMasteryTab entries={mastery.difficultyMastery} label="Difficulty" emptyMessage="No difficulty tags found. Tag questions with Easy / Medium / Hard to see this breakdown." />
+      )}
+      {activeTab === "cognitive" && (
+        <SingleMasteryTab entries={mastery.cognitiveMastery} label="Cognitive Level" emptyMessage="No cognitive level tags found. Tag questions with Bloom's levels to see this breakdown." />
+      )}
       {activeTab === "quality" && <QualityTab results={qualityResults} />}
     </div>
   );
@@ -155,6 +166,15 @@ function RiskTab({
           </Card>
         </div>
       )}
+
+      <div className="pt-1">
+        <Link
+          href="/faculty/students"
+          className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400"
+        >
+          View Student Monitoring →
+        </Link>
+      </div>
     </div>
   );
 }
@@ -182,49 +202,32 @@ function RiskRow({ entry }: { entry: StudentRiskEntry }) {
   );
 }
 
-// ── Mastery Tab ───────────────────────────────────────────────────────────────
+// ── Single-dimension Mastery Tab ─────────────────────────────────────────────
 
-function MasteryTab({ mastery }: { mastery: TopicMasteryResult }) {
-  const allNull = !mastery.topicMastery && !mastery.difficultyMastery && !mastery.cognitiveMastery;
-
-  if (allNull) {
+function SingleMasteryTab({
+  entries,
+  label,
+  emptyMessage,
+}: {
+  entries: MasteryEntry[] | null;
+  label: string;
+  emptyMessage: string;
+}) {
+  if (!entries) {
     return (
       <Card>
         <CardBody>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 text-center py-4">
-            No tagged question data available for this view yet.
-          </p>
+          <p className="text-sm text-slate-500 dark:text-zinc-400 text-center py-4">{emptyMessage}</p>
         </CardBody>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-500 dark:text-zinc-400">
-        <span className="font-semibold text-slate-700 dark:text-zinc-200">{mastery.coverage.taggedAnswers}</span>
-        {" of "}
-        <span className="font-semibold text-slate-700 dark:text-zinc-200">{mastery.coverage.totalAnswers}</span>
-        {" answers tagged"}
-      </p>
-
-      {mastery.topicMastery && (
-        <MasterySection title="Topics" entries={mastery.topicMastery} />
-      )}
-      {mastery.difficultyMastery && (
-        <MasterySection title="Difficulty" entries={mastery.difficultyMastery} />
-      )}
-      {mastery.cognitiveMastery && (
-        <MasterySection title="Cognitive Level" entries={mastery.cognitiveMastery} />
-      )}
-    </div>
-  );
-}
-
-function MasterySection({ title, entries }: { title: string; entries: MasteryEntry[] }) {
-  return (
     <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-slate-700 dark:text-zinc-200">{title}</h3>
+      <p className="text-xs text-slate-500 dark:text-zinc-400">
+        {label} accuracy across all submitted attempts · lowest first
+      </p>
       <Card>
         <div className="divide-y divide-slate-50 dark:divide-zinc-800">
           {entries.map((e) => (
@@ -233,12 +236,16 @@ function MasterySection({ title, entries }: { title: string; entries: MasteryEnt
                 {e.smallSample && <span className="text-slate-400 mr-1">~</span>}
                 {e.label}
               </span>
-              <span className="font-mono text-xs text-slate-500 dark:text-zinc-400">
+              <span className={`font-mono text-xs tabular-nums font-semibold ${
+                e.accuracy < 0.6 ? "text-red-600 dark:text-red-400" :
+                e.accuracy < 0.75 ? "text-amber-600 dark:text-amber-400" :
+                "text-green-600 dark:text-green-400"
+              }`}>
                 {Math.round(e.accuracy * 100)}%
               </span>
-              <span className="text-xs text-slate-400">({e.answerCount} ans)</span>
+              <span className="text-xs text-slate-400">({e.answerCount})</span>
               {e.smallSample && (
-                <span className="text-xs text-amber-600 dark:text-amber-400">(small sample)</span>
+                <span className="text-xs text-amber-600 dark:text-amber-400">small sample</span>
               )}
             </div>
           ))}
