@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { InlineAnswerPanel } from "./InlineAnswerPanel";
 import { OmrUploadModal } from "./OmrUploadModal";
 import { OmrReviewTable, type EnrolledStudent } from "./OmrReviewTable";
+import { SingleScanUploadButton } from "./SingleScanUploadButton";
 
 type AttemptStatus = "IN_PROGRESS" | "SUBMITTED";
 
@@ -44,6 +45,7 @@ export function RosterTable({
   enrolledStudents,
 }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [prefillMap, setPrefillMap] = useState<Record<string, Record<string, string | null>>>({});
   const [search, setSearch] = useState("");
   const [unscoredOnly, setUnscoredOnly] = useState(false);
   // Optimistic results after inline submission (until page refresh)
@@ -278,22 +280,34 @@ export function RosterTable({
 
                 {/* Accordion: inline answer panel */}
                 {isExpanded && (
-                  <InlineAnswerPanel
-                    examId={examId}
-                    studentId={r.studentId}
-                    questions={questions}
-                    existingAttemptId={r.attempt?.id}
-                    existingAnswers={r.attempt?.answers ?? []}
-                    existingStatus={r.attempt?.status}
-                    existingScore={r.attempt?.score}
-                    existingPercent={r.attempt?.percent}
-                    existingPassed={r.attempt?.passed}
-                    passingPercent={passingPercent}
-                    totalItems={totalItems}
-                    onSubmitted={(attemptId, score, percent, passed) =>
-                      handleSubmitted(r.studentId, attemptId, score, percent, passed)
-                    }
-                  />
+                  <>
+                    <div className="px-4 pt-2 pb-1">
+                      <SingleScanUploadButton
+                        examId={examId}
+                        studentId={r.studentId}
+                        onPrefill={(rawAnswers) => {
+                          setPrefillMap((prev) => ({ ...prev, [r.studentId]: rawAnswers }));
+                        }}
+                      />
+                    </div>
+                    <InlineAnswerPanel
+                      examId={examId}
+                      studentId={r.studentId}
+                      questions={questions}
+                      existingAttemptId={r.attempt?.id}
+                      existingAnswers={r.attempt?.answers ?? []}
+                      existingStatus={r.attempt?.status}
+                      existingScore={r.attempt?.score}
+                      existingPercent={r.attempt?.percent}
+                      existingPassed={r.attempt?.passed}
+                      passingPercent={passingPercent}
+                      totalItems={totalItems}
+                      onSubmitted={(attemptId, score, percent, passed) =>
+                        handleSubmitted(r.studentId, attemptId, score, percent, passed)
+                      }
+                      prefillAnswers={prefillMap[r.studentId] ?? undefined}
+                    />
+                  </>
                 )}
               </div>
             );

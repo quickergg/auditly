@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import type { BubbleIssue, EnrolledStudent, ReviewSheet } from "./OmrReviewTable";
+import { OmrReuploadModal } from "./OmrReuploadModal";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 
@@ -37,6 +38,9 @@ export function OmrFixPanel({
   );
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
+
+  // Re-upload modal
+  const [showReupload, setShowReupload] = useState(false);
 
   // Answer save
   const [savingAnswers, setSavingAnswers] = useState(false);
@@ -170,6 +174,21 @@ export function OmrFixPanel({
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-6">
+          {/* ── Re-upload banner for ERROR sheets ── */}
+          {sheet.matchStatus === "ERROR" && (
+            <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3 flex items-center justify-between gap-3">
+              <p className="text-sm text-amber-800 dark:text-amber-300">
+                This sheet could not be processed. Upload a clearer scan to continue.
+              </p>
+              <button
+                onClick={() => setShowReupload(true)}
+                className="text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 underline whitespace-nowrap transition-colors"
+              >
+                Re-upload image
+              </button>
+            </div>
+          )}
+
           {/* ── Student assignment ── */}
           <section>
             <h4 className="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">
@@ -360,6 +379,18 @@ export function OmrFixPanel({
           </section>
         </div>
       </div>
+
+      {showReupload && (
+        <OmrReuploadModal
+          sheetId={sheet.id}
+          processingError={sheet.processingError ?? null}
+          onSuccess={(updatedSheet) => {
+            setShowReupload(false);
+            onSheetUpdated(updatedSheet as ReviewSheet);
+          }}
+          onClose={() => setShowReupload(false)}
+        />
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/EmptyState";
 import { AddStudentModal } from "./AddStudentModal";
 import { ArchiveButton } from "./ArchiveButton";
+import { RestoreExamInlineButton } from "./RestoreExamInlineButton";
 import { getStudentRisk } from "@/lib/analytics/getAnalytics";
 import type { StudentRiskEntry } from "@/lib/analytics/types";
 
@@ -38,30 +39,49 @@ const RISK_LABEL = {
   no_activity: "No Activity",
 } as const;
 
-export default async function ClassDetail({ params }: { params: { classId: string } }) {
-  const user = (await getCurrentUser())!;
-  const klass = await prisma.class.findUnique({
-    where: { id: params.classId },
-    include: {
-      academicYear: true,
-      enrollments: { include: { student: { include: { user: true } } } },
-      exams: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          _count: {
-            select: {
-              questions: true,
-              attempts: { where: { status: "SUBMITTED" } },
-            },
-          },
-        },
-      },
+const examInclude = {
+  _count: {
+    select: {
+      questions: true,
+      attempts: { where: { status: "SUBMITTED" } },
     },
-  });
+  },
+} as const;
+
+export default async function ClassDetail({
+  params,
+  searchParams,
+}: {
+  params: { classId: string };
+  searchParams?: { tab?: string };
+}) {
+  const user = (await getCurrentUser())!;
+  const classId = params.classId;
+
+  const [klass, activeExams, archivedExams] = await Promise.all([
+    prisma.class.findUnique({
+      where: { id: classId },
+      include: {
+        academicYear: true,
+        enrollments: { include: { student: { include: { user: true } } } },
+      },
+    }),
+    prisma.exam.findMany({
+      where: { classId, archivedAt: null },
+      orderBy: { createdAt: "desc" },
+      include: examInclude,
+    }),
+    prisma.exam.findMany({
+      where: { classId, archivedAt: { not: null } },
+      orderBy: { archivedAt: "desc" },
+      include: examInclude,
+    }),
+  ]);
+
   if (!klass) notFound();
   if (klass.facultyId !== user.facultyId) redirect("/faculty");
 
-  const riskReport = await getStudentRisk({ type: "class", classId: params.classId });
+  const riskReport = await getStudentRisk({ type: "class", classId });
 
   const riskMap = new Map<string, StudentRiskEntry>();
   for (const entry of [
@@ -74,7 +94,9 @@ export default async function ClassDetail({ params }: { params: { classId: strin
   }
 
   const enrollments = klass.enrollments;
-  const exams = klass.exams;
+
+  const activeTab = searchParams?.tab === "archived" ? "archived" : "active";
+  const exams = activeTab === "archived" ? archivedExams : activeExams;
 
   return (
     <div className="space-y-6">
@@ -90,7 +112,7 @@ export default async function ClassDetail({ params }: { params: { classId: strin
         <div>
           <h1 className="page-title">{klass.name}</h1>
           <p className="body-text mt-1">
-            {enrollments.length} student{enrollments.length !== 1 ? "s" : ""} · {exams.length} exam{exams.length !== 1 ? "s" : ""}
+            {enrollments.length} student{enrollments.length !== 1 ? "s" : ""} · {activeExams.length} exam{activeExams.length !== 1 ? "s" : ""}
             {klass.academicYear ? ` · ${klass.academicYear.label}` : ""}
           </p>
         </div>
@@ -106,25 +128,53 @@ export default async function ClassDetail({ params }: { params: { classId: strin
       <Card className="mb-4">
         <CardHeader>
           <h2 className="card-title">Exams</h2>
-          <Badge variant="info">{exams.length}</Badge>
+          <Badge variant="info">{activeExams.length}</Badge>
         </CardHeader>
         <CardBody className="p-0">
+          {/* Tab strip */}
+          <div className="flex gap-1 border-b border-slate-200 dark:border-zinc-700 px-4">
+            <a
+              href="?tab=active"
+              className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "active"
+                  ? "border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400"
+                  : "border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-700"
+              }`}
+            >
+              Active ({activeExams.length})
+            </a>
+            <a
+              href="?tab=archived"
+              className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
+                activeTab === "archived"
+                  ? "border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400"
+                  : "border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-700"
+              }`}
+            >
+              Archived ({archivedExams.length})
+            </a>
+          </div>
+
           {exams.length === 0 ? (
             <div className="p-5">
-              <EmptyState
-                icon={
-                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
-                  </svg>
-                }
-                title="No exams yet"
-                message="Create the first exam for this class."
-                action={
-                  <Link href={`/faculty/classes/${klass.id}/new-exam`}>
-                    <Button size="sm">New Exam</Button>
-                  </Link>
-                }
-              />
+              {activeTab === "active" ? (
+                <EmptyState
+                  icon={
+                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
+                    </svg>
+                  }
+                  title="No exams yet"
+                  message="Create the first exam for this class."
+                  action={
+                    <Link href={`/faculty/classes/${klass.id}/new-exam`}>
+                      <Button size="sm">New Exam</Button>
+                    </Link>
+                  }
+                />
+              ) : (
+                <p className="text-sm text-slate-500 dark:text-zinc-400">No archived exams.</p>
+              )}
             </div>
           ) : (
             <Table density="comfortable">
@@ -166,12 +216,16 @@ export default async function ClassDetail({ params }: { params: { classId: strin
                         <span className="tabular-nums text-slate-500 dark:text-zinc-400">{scoredCount} of {enrollments.length}</span>
                       </TD>
                       <TD>
-                        <Link
-                          href={`/faculty/exams/${ex.id}`}
-                          className="text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
-                        >
-                          View →
-                        </Link>
+                        {activeTab === "archived" ? (
+                          <RestoreExamInlineButton examId={ex.id} />
+                        ) : (
+                          <Link
+                            href={`/faculty/exams/${ex.id}`}
+                            className="text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
+                          >
+                            View →
+                          </Link>
+                        )}
                       </TD>
                     </TR>
                   );
