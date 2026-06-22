@@ -9,6 +9,7 @@ import type {
   StudentRiskReport, StudentRiskEntry,
   TopicMasteryResult, MasteryEntry,
   ExamQualityResult,
+  TagTrendResult, TagTrendsResult,
 } from "@/lib/analytics/types";
 
 type AllStudent = { id: string; firstName: string; lastName: string; studentNumber: string };
@@ -19,6 +20,7 @@ type Props = {
   mastery:        TopicMasteryResult;
   qualityResults: ExamQualityResult[];
   allStudents:    AllStudent[];
+  tagTrends?:     TagTrendsResult;
 };
 
 const RISK_VARIANT: Record<StudentRiskEntry["riskLevel"], "danger" | "warning" | "default"> = {
@@ -35,7 +37,7 @@ const RISK_LABEL: Record<StudentRiskEntry["riskLevel"], string> = {
   no_activity: "No Activity",
 };
 
-export function IntelligenceShell({ riskReport, mastery, qualityResults, allStudents }: Props) {
+export function IntelligenceShell({ riskReport, mastery, qualityResults, allStudents, tagTrends }: Props) {
   const [activeTab, setActiveTab] = useState<Tab>("students");
   const [showAll, setShowAll] = useState(false);
 
@@ -70,13 +72,28 @@ export function IntelligenceShell({ riskReport, mastery, qualityResults, allStud
         <RiskTab report={riskReport} showAll={showAll} onToggle={setShowAll} allStudents={allStudents} />
       )}
       {activeTab === "topics" && (
-        <SingleMasteryTab entries={mastery.topicMastery} label="Topics" emptyMessage="No topic tags found. Add topics to questions to see this breakdown." />
+        <SingleMasteryTab
+          entries={mastery.topicMastery}
+          label="Topics"
+          emptyMessage="No topic tags found. Add topics to questions to see this breakdown."
+          tagTrend={tagTrends?.topicTrend}
+        />
       )}
       {activeTab === "difficulty" && (
-        <SingleMasteryTab entries={mastery.difficultyMastery} label="Difficulty" emptyMessage="No difficulty tags found. Tag questions with Easy / Medium / Hard to see this breakdown." />
+        <SingleMasteryTab
+          entries={mastery.difficultyMastery}
+          label="Difficulty"
+          emptyMessage="No difficulty tags found. Tag questions with Easy / Medium / Hard to see this breakdown."
+          tagTrend={tagTrends?.difficultyTrend}
+        />
       )}
       {activeTab === "cognitive" && (
-        <SingleMasteryTab entries={mastery.cognitiveMastery} label="Cognitive Level" emptyMessage="No cognitive level tags found. Tag questions with Bloom's levels to see this breakdown." />
+        <SingleMasteryTab
+          entries={mastery.cognitiveMastery}
+          label="Cognitive Level"
+          emptyMessage="No cognitive level tags found. Tag questions with Bloom's levels to see this breakdown."
+          tagTrend={tagTrends?.cognitiveTrend}
+        />
       )}
       {activeTab === "quality" && <QualityTab results={qualityResults} />}
     </div>
@@ -204,14 +221,108 @@ function RiskRow({ entry }: { entry: StudentRiskEntry }) {
 
 // ── Single-dimension Mastery Tab ─────────────────────────────────────────────
 
+function accColor(accuracy: number): string {
+  if (accuracy < 0.6)  return "text-red-600 dark:text-red-400";
+  if (accuracy < 0.75) return "text-amber-600 dark:text-amber-400";
+  return "text-green-600 dark:text-green-400";
+}
+
+function AccCell({ entry }: { entry: MasteryEntry | undefined }) {
+  if (!entry) return <span className="text-slate-400">—</span>;
+  return (
+    <span className={`tabular-nums font-semibold ${accColor(entry.accuracy)}`}>
+      {entry.smallSample && <span className="text-slate-400 mr-0.5">~</span>}
+      {Math.round(entry.accuracy * 100)}%
+    </span>
+  );
+}
+
+function YearOnYearSection({ tagTrend }: { tagTrend: TagTrendResult }) {
+  if (tagTrend.years.length < 2) return null;
+
+  const recentYears = tagTrend.years.slice(-2);
+  const [prevYear, lastYear] = recentYears;
+
+  const prevMap = new Map(prevYear.entries.map((e) => [e.label, e]));
+  const lastMap = new Map(lastYear.entries.map((e) => [e.label, e]));
+
+  const allLabels = [
+    ...new Set([
+      ...prevYear.entries.map((e) => e.label),
+      ...lastYear.entries.map((e) => e.label),
+    ]),
+  ].sort();
+
+  const rows = allLabels
+    .map((label) => {
+      const prev  = prevMap.get(label);
+      const last  = lastMap.get(label);
+      const delta =
+        prev !== undefined && last !== undefined
+          ? (last.accuracy - prev.accuracy) * 100
+          : null;
+      return { label, prev, last, delta };
+    })
+    .sort((a, b) => {
+      const aAcc = a.last?.accuracy ?? null;
+      const bAcc = b.last?.accuracy ?? null;
+      if (aAcc === null && bAcc === null) return a.label.localeCompare(b.label);
+      if (aAcc === null) return 1;
+      if (bAcc === null) return -1;
+      return aAcc - bAcc;
+    });
+
+  return (
+    <div className="mt-4 pt-3 border-t border-slate-100 dark:border-zinc-700">
+      <p className="text-xs font-medium text-slate-500 dark:text-zinc-400 mb-2">
+        Year-over-Year · {prevYear.yearLabel} → {lastYear.yearLabel}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-slate-500 dark:text-zinc-400">
+              <th className="pb-1.5 font-medium pr-4">Label</th>
+              <th className="pb-1.5 font-medium tabular-nums pr-4">{prevYear.yearLabel}</th>
+              <th className="pb-1.5 font-medium tabular-nums pr-4">{lastYear.yearLabel}</th>
+              <th className="pb-1.5 font-medium">Change</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50 dark:divide-zinc-800">
+            {rows.map((row) => (
+              <tr key={row.label}>
+                <td className="py-1 pr-4 text-slate-700 dark:text-zinc-200">{row.label}</td>
+                <td className="py-1 pr-4"><AccCell entry={row.prev} /></td>
+                <td className="py-1 pr-4"><AccCell entry={row.last} /></td>
+                <td className={`py-1 tabular-nums font-semibold ${
+                  row.delta === null ? "text-slate-400" :
+                  row.delta > 2     ? "text-green-600 dark:text-green-400" :
+                  row.delta < -2    ? "text-red-600 dark:text-red-400"    :
+                  "text-slate-500 dark:text-zinc-400"
+                }`}>
+                  {row.delta === null
+                    ? "—"
+                    : `${row.delta > 0 ? "↑ +" : row.delta < 0 ? "↓ " : "→ "}${row.delta.toFixed(1)}pp`
+                  }
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function SingleMasteryTab({
   entries,
   label,
   emptyMessage,
+  tagTrend,
 }: {
-  entries: MasteryEntry[] | null;
-  label: string;
+  entries:  MasteryEntry[] | null;
+  label:    string;
   emptyMessage: string;
+  tagTrend?: TagTrendResult | null;
 }) {
   if (!entries) {
     return (
@@ -250,6 +361,12 @@ function SingleMasteryTab({
             </div>
           ))}
         </div>
+
+        {tagTrend && (
+          <div className="px-4 pb-3">
+            <YearOnYearSection tagTrend={tagTrend} />
+          </div>
+        )}
       </Card>
     </div>
   );

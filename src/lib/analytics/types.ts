@@ -148,3 +148,35 @@ export type InstitutionTrendsResult = {
   dataPoints:    TrendDataPoint[];  // sorted by startsOn ascending
   yearsWithData: number;            // count of points where activeExamCount > 0
 };
+
+// ── Tag Trends types ──────────────────────────────────────────────────────────
+
+export type TagTrendAnswerRaw = {
+  yearId:       string;
+  yearLabel:    string;
+  startsOn:     Date;
+  isCorrect:    boolean;
+  topic:        string | null;
+  aiDifficulty: string | null;
+  aiCognitive:  string | null;
+};
+
+export type TagTrendDimension = "topic" | "difficulty" | "cognitive";
+
+export type TagTrendYear = {
+  yearLabel: string;
+  startsOn:  Date;
+  entries:   MasteryEntry[];  // sorted by accuracy ascending (worst first)
+};
+
+export type TagTrendResult = {
+  dimension: TagTrendDimension;
+  years:     TagTrendYear[];  // sorted by startsOn ascending
+};
+
+export type TagTrendsResult = {
+  topicTrend:      TagTrendResult | null;  // null when no answers carry topic metadata
+  difficultyTrend: TagTrendResult | null;  // null when no answers carry difficulty metadata
+  cognitiveTrend:  TagTrendResult | null;  // null when no answers carry cognitive metadata
+  yearsWithData:   number;                 // years that had at least one tagged answer
+};

@@ -4,12 +4,14 @@ import { buildStudentRisk } from "./buildStudentRisk";
 import { buildTopicMastery } from "./buildTopicMastery";
 import { buildExamQuality }  from "./buildExamQuality";
 import { buildInstitutionTrends } from "./buildInstitutionTrends";
+import { buildTagTrends } from "./buildTagTrends";
 import type {
   AnalyticsScope,
   DifficultyLevel, CognitiveLevel,
   AnswerRaw, ExamRaw, StudentRaw,
   StudentRiskReport, TopicMasteryResult, ExamQualityResult,
   AcademicYearRaw, TrendExamRaw, InstitutionTrendsResult,
+  TagTrendAnswerRaw, TagTrendsResult,
 } from "./types";
 import type { PublicationStats } from "@/lib/insights/types";
 
@@ -253,6 +255,7 @@ export async function getFacultyTrends(facultyId: string): Promise<InstitutionTr
     startsOn: y.startsOn,
   }));
 
+  // class and academicYear are non-nullable FKs in the schema; filter guards against orphaned records
   const examRaws: TrendExamRaw[] = exams
     .filter((e) => e.class?.academicYear != null)
     .map((e) => ({
@@ -265,4 +268,57 @@ export async function getFacultyTrends(facultyId: string): Promise<InstitutionTr
     }));
 
   return buildInstitutionTrends(yearRaws, examRaws);
+}
+
+export async function getFacultyTagTrends(facultyId: string): Promise<TagTrendsResult> {
+  const rows = await prisma.attemptAnswer.findMany({
+    where: {
+      attempt: {
+        status: "SUBMITTED",
+        exam:   { class: { facultyId } },
+      },
+    },
+    select: {
+      isCorrect: true,
+      question: {
+        select: {
+          topic:            true,
+          aiDifficulty:     true,
+          aiCognitiveLevel: true,
+        },
+      },
+      attempt: {
+        select: {
+          exam: {
+            select: {
+              class: {
+                select: {
+                  academicYear: {
+                    select: { id: true, label: true, startsOn: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const tagRows: TagTrendAnswerRaw[] = rows
+    .filter((r) => r.attempt.exam.class.academicYear != null)
+    .map((r) => {
+      const year = r.attempt.exam.class.academicYear!;
+      return {
+        yearId:       year.id,
+        yearLabel:    year.label,
+        startsOn:     year.startsOn,
+        isCorrect:    r.isCorrect,
+        topic:        r.question?.topic        ?? null,
+        aiDifficulty: normDifficulty(r.question?.aiDifficulty     ?? null),
+        aiCognitive:  normCognitive(r.question?.aiCognitiveLevel  ?? null),
+      };
+    });
+
+  return buildTagTrends(tagRows);
 }
