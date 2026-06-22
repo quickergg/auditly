@@ -219,8 +219,8 @@ REL_DOMINANCE  = 2.0    # winner must be ≥ this × the runner-up
 # enabling OMR_USE_CNN=true in production. Bubbles whose fill_ratio
 # falls in [GRAY_ZONE_LOW, GRAY_ZONE_HIGH] are passed to the CNN;
 # all others are classified by the heuristic only.
-GRAY_ZONE_LOW  = 0.10   # recompute from evaluate.py before production
-GRAY_ZONE_HIGH = 0.50   # recompute from evaluate.py before production
+GRAY_ZONE_LOW  = 0.12   # recompute from evaluate.py before production
+GRAY_ZONE_HIGH = 0.31   # recompute from evaluate.py before production
 
 # Overall OCR confidence below this → flag sheet as low_ocr_confidence.
 CONFIDENCE_ERROR_THRESHOLD = 0.50

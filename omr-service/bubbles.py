@@ -113,16 +113,8 @@ def sample_all_bubbles_hybrid(img: np.ndarray, grid: np.ndarray) -> np.ndarray:
             fill_ratio = compute_fill_ratio(gray, cx, cy, BUBBLE_SAMPLE_RADIUS)
 
             if use_cnn and GRAY_ZONE_LOW <= fill_ratio <= GRAY_ZONE_HIGH:
-                roi = gray[
-                    max(0, cy - 18):min(gray.shape[0], cy + 18),
-                    max(0, cx - 18):min(gray.shape[1], cx + 18),
-                ]
-                if roi.shape != (36, 36):
-                    padded = np.zeros((36, 36), dtype=np.uint8)
-                    y_off = (36 - roi.shape[0]) // 2
-                    x_off = (36 - roi.shape[1]) // 2
-                    padded[y_off:y_off + roi.shape[0], x_off:x_off + roi.shape[1]] = roi
-                    roi = padded
+                from cnn.dataset import extract_roi as _extract_roi
+                roi = _extract_roi(gray, cx, cy)
                 from cnn.inference import classify_gray_zone
                 cnn_prob    = classify_gray_zone(roi)
                 final_score = cnn_prob
