@@ -1,43 +1,19 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { clsx } from "clsx";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
-import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/EmptyState";
 import { AddStudentModal } from "./AddStudentModal";
+import { InviteStudentsModal } from "./InviteStudentsModal";
+import { AddExamModal } from "./AddExamModal";
 import { ArchiveButton } from "./ArchiveButton";
-import { RestoreExamInlineButton } from "./RestoreExamInlineButton";
+import { ClassDetailTabs } from "./ClassDetailTabs";
+import { ExamListItem } from "./ExamListItem";
+import { StudentRoster } from "./StudentRoster";
 import { getStudentRisk } from "@/lib/analytics/getAnalytics";
 import type { StudentRiskEntry } from "@/lib/analytics/types";
-
-type ExamStatus = "DRAFT" | "PUBLISHED" | "CLOSED";
-const statusVariant: Record<ExamStatus, "draft" | "published" | "closed"> = {
-  DRAFT: "draft",
-  PUBLISHED: "published",
-  CLOSED: "closed",
-};
-const STATUS_LABEL: Record<ExamStatus, string> = {
-  DRAFT:     "Draft",
-  PUBLISHED: "Active",
-  CLOSED:    "Closed",
-};
-
-const RISK_VARIANT = {
-  high_risk:   "danger",
-  at_risk:     "warning",
-  declining:   "warning",
-  no_activity: "default",
-} as const;
-
-const RISK_LABEL = {
-  high_risk:   "High Risk",
-  at_risk:     "At Risk",
-  declining:   "Declining",
-  no_activity: "No Activity",
-} as const;
 
 const examInclude = {
   _count: {
@@ -53,7 +29,7 @@ export default async function ClassDetail({
   searchParams,
 }: {
   params: { classId: string };
-  searchParams?: { tab?: string };
+  searchParams?: { tab?: string; exams?: string };
 }) {
   const user = (await getCurrentUser())!;
   const classId = params.classId;
@@ -94,17 +70,30 @@ export default async function ClassDetail({
   }
 
   const enrollments = klass.enrollments;
-
-  const activeTab = searchParams?.tab === "archived" ? "archived" : "active";
-  const exams = activeTab === "archived" ? archivedExams : activeExams;
+  const mainTab = searchParams?.tab === "students" ? "students" : "exams";
+  const examSubFilter =
+    mainTab === "exams" && searchParams?.exams === "archived"
+      ? "archived"
+      : "active";
+  const displayedExams =
+    examSubFilter === "archived" ? archivedExams : activeExams;
 
   return (
     <div className="space-y-6">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-2 text-sm" aria-label="Breadcrumb">
-        <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
-        <span className="text-slate-300">/</span>
-        <span className="text-slate-700 font-medium">{klass.code}</span>
+        <Link
+          href="/faculty/classes"
+          className="text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300 transition-colors"
+        >
+          Classes
+        </Link>
+        <span className="text-slate-300 dark:text-zinc-600" aria-hidden="true">
+          /
+        </span>
+        <span className="text-slate-700 dark:text-zinc-300 font-medium">
+          {klass.code}
+        </span>
       </nav>
 
       {/* Page header */}
@@ -112,201 +101,170 @@ export default async function ClassDetail({
         <div>
           <h1 className="page-title">{klass.name}</h1>
           <p className="body-text mt-1">
-            {enrollments.length} student{enrollments.length !== 1 ? "s" : ""} · {activeExams.length} exam{activeExams.length !== 1 ? "s" : ""}
+            {enrollments.length} student
+            {enrollments.length !== 1 ? "s" : ""} · {activeExams.length} exam
+            {activeExams.length !== 1 ? "s" : ""}
             {klass.academicYear ? ` · ${klass.academicYear.label}` : ""}
           </p>
         </div>
-        <div className="flex gap-2">
-          <ArchiveButton classId={klass.id} />
-          <Link href={`/faculty/classes/${klass.id}/new-exam`}>
-            <Button>New Exam</Button>
-          </Link>
+        <ArchiveButton classId={klass.id} />
+      </div>
+
+      {/* Sticky tab bar */}
+      <ClassDetailTabs classId={klass.id} activeTab={mainTab} />
+
+      {/* ── Exams tab panel ── */}
+      <div
+        id="tabpanel-exams"
+        role="tabpanel"
+        aria-labelledby="tab-exams"
+        hidden={mainTab !== "exams"}
+      >
+        <div>
+          {/* Sub-filter + New Exam action row */}
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-zinc-700">
+            <div className="flex items-center gap-1">
+              <Link
+                href={`/faculty/classes/${klass.id}?tab=exams`}
+                className={clsx(
+                  "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
+                  examSubFilter === "active"
+                    ? "bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400"
+                    : "text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/50"
+                )}
+              >
+                Active{" "}
+                <Badge variant="info" className="ml-1">
+                  {activeExams.length}
+                </Badge>
+              </Link>
+              <Link
+                href={`/faculty/classes/${klass.id}?tab=exams&exams=archived`}
+                className={clsx(
+                  "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
+                  examSubFilter === "archived"
+                    ? "bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400"
+                    : "text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/50"
+                )}
+              >
+                Archived{" "}
+                <Badge variant="default" className="ml-1">
+                  {archivedExams.length}
+                </Badge>
+              </Link>
+            </div>
+            <AddExamModal classId={klass.id} />
+          </div>
+
+          {/* Exam list */}
+          <div className="pt-4">
+            {displayedExams.length === 0 ? (
+              <div>
+                {examSubFilter === "active" ? (
+                  <EmptyState
+                    icon={
+                      <svg
+                        className="w-7 h-7"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.5}
+                          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2"
+                        />
+                      </svg>
+                    }
+                    title="No exams yet"
+                    message="Create the first exam for this class."
+                    action={<AddExamModal classId={klass.id} />}
+                  />
+                ) : (
+                  <EmptyState
+                    icon={
+                      <svg
+                        className="w-7 h-7"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.5}
+                          d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                        />
+                      </svg>
+                    }
+                    title="No archived exams"
+                    message="Archived exams will appear here."
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {displayedExams.map((ex) => (
+                  <ExamListItem
+                    key={ex.id}
+                    exam={{
+                      id: ex.id,
+                      title: ex.title,
+                      status: ex.status,
+                      totalItems: ex.totalItems,
+                      createdAt: ex.createdAt.toISOString(),
+                      _count: ex._count,
+                    }}
+                    enrollmentCount={enrollments.length}
+                    isArchived={examSubFilter === "archived"}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Exams section */}
-      <Card className="mb-4">
-        <CardHeader>
-          <h2 className="card-title">Exams</h2>
-          <Badge variant="info">{activeExams.length}</Badge>
-        </CardHeader>
-        <CardBody className="p-0">
-          {/* Tab strip */}
-          <div className="flex gap-1 border-b border-slate-200 dark:border-zinc-700 px-4">
-            <a
-              href="?tab=active"
-              className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "active"
-                  ? "border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400"
-                  : "border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-700"
-              }`}
-            >
-              Active ({activeExams.length})
-            </a>
-            <a
-              href="?tab=archived"
-              className={`px-3 py-1.5 text-sm font-medium border-b-2 transition-colors ${
-                activeTab === "archived"
-                  ? "border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400"
-                  : "border-transparent text-slate-500 dark:text-zinc-400 hover:text-slate-700"
-              }`}
-            >
-              Archived ({archivedExams.length})
-            </a>
+      {/* ── Students tab panel ── */}
+      <div
+        id="tabpanel-students"
+        role="tabpanel"
+        aria-labelledby="tab-students"
+        hidden={mainTab !== "students"}
+      >
+        <div>
+          {/* Header row */}
+          <div className="flex items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-zinc-700">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                Enrolled Students
+              </h2>
+              <Badge variant="info">{enrollments.length}</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <InviteStudentsModal classId={klass.id} className={klass.name} />
+              <AddStudentModal classId={klass.id} />
+            </div>
           </div>
 
-          {exams.length === 0 ? (
-            <div className="p-5">
-              {activeTab === "active" ? (
-                <EmptyState
-                  icon={
-                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2" />
-                    </svg>
-                  }
-                  title="No exams yet"
-                  message="Create the first exam for this class."
-                  action={
-                    <Link href={`/faculty/classes/${klass.id}/new-exam`}>
-                      <Button size="sm">New Exam</Button>
-                    </Link>
-                  }
-                />
-              ) : (
-                <p className="text-sm text-slate-500 dark:text-zinc-400">No archived exams.</p>
-              )}
-            </div>
-          ) : (
-            <Table density="comfortable">
-              <THead>
-                <TR>
-                  <TH>Title</TH>
-                  <TH>Status</TH>
-                  <TH>Questions</TH>
-                  <TH>Submissions</TH>
-                  <TH></TH>
-                </TR>
-              </THead>
-              <TBody>
-                {exams.map((ex) => {
-                  const qCount = ex._count.questions;
-                  const scoredCount = ex._count.attempts;
-                  return (
-                    <TR key={ex.id}>
-                      <TD>
-                        <Link
-                          href={`/faculty/exams/${ex.id}`}
-                          className="font-medium text-slate-900 dark:text-zinc-100 hover:text-brand-700 dark:hover:text-brand-400 transition-colors"
-                        >
-                          {ex.title}
-                        </Link>
-                      </TD>
-                      <TD>
-                        <Badge
-                          variant={statusVariant[ex.status as ExamStatus] ?? "draft"}
-                          dot
-                        >
-                          {STATUS_LABEL[ex.status as ExamStatus] ?? ex.status}
-                        </Badge>
-                      </TD>
-                      <TD>
-                        <span className="tabular-nums">{qCount}/{ex.totalItems}</span>
-                      </TD>
-                      <TD>
-                        <span className="tabular-nums text-slate-500 dark:text-zinc-400">{scoredCount} of {enrollments.length}</span>
-                      </TD>
-                      <TD>
-                        {activeTab === "archived" ? (
-                          <RestoreExamInlineButton examId={ex.id} />
-                        ) : (
-                          <Link
-                            href={`/faculty/exams/${ex.id}`}
-                            className="text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
-                          >
-                            View →
-                          </Link>
-                        )}
-                      </TD>
-                    </TR>
-                  );
-                })}
-              </TBody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
-
-      {/* Students section */}
-      <Card>
-        <CardHeader>
-          <h2 className="card-title">Enrolled Students</h2>
-          <div className="flex items-center gap-2">
-            <Badge variant="info">{enrollments.length}</Badge>
-            <AddStudentModal classId={klass.id} />
+          {/* Student list */}
+          <div className="pt-4">
+            <StudentRoster
+              classId={klass.id}
+              students={enrollments.map((e) => ({
+                studentId: e.studentId,
+                studentNumber: e.student.studentNumber,
+                firstName: e.student.firstName,
+                lastName: e.student.lastName,
+                yearLevel: e.student.yearLevel,
+                email: e.student.user.email,
+                riskLevel: riskMap.get(e.studentId)?.riskLevel ?? null,
+              }))}
+            />
           </div>
-        </CardHeader>
-        <CardBody className="p-0">
-          {enrollments.length === 0 ? (
-            <div className="p-5">
-              <EmptyState
-                icon={
-                  <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                }
-                title="No students enrolled"
-                message="Add students to this class."
-                action={<AddStudentModal classId={klass.id} />}
-              />
-            </div>
-          ) : (
-            <Table density="compact">
-              <THead>
-                <TR>
-                  <TH>Student #</TH>
-                  <TH>Name</TH>
-                  <TH>Year</TH>
-                  <TH>Email</TH>
-                  <TH>Risk</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {enrollments.map((e) => (
-                  <TR key={e.studentId} className="group">
-                    <TD>
-                      <span className="mono-label text-slate-400">{e.student.studentNumber}</span>
-                    </TD>
-                    <TD>
-                      <span className="font-medium text-slate-800 dark:text-zinc-100">{e.student.lastName}, {e.student.firstName}</span>
-                    </TD>
-                    <TD>
-                      <span className="text-slate-500 dark:text-zinc-400">{e.student.yearLevel}</span>
-                    </TD>
-                    <TD>
-                      <span className="text-slate-500 dark:text-zinc-400">{e.student.user.email}</span>
-                    </TD>
-                    <TD>
-                      {(() => {
-                        const entry = riskMap.get(e.studentId);
-                        if (!entry) {
-                          return (
-                            <Badge variant="success">Good Standing</Badge>
-                          );
-                        }
-                        return (
-                          <Badge variant={RISK_VARIANT[entry.riskLevel]}>
-                            {RISK_LABEL[entry.riskLevel]}
-                          </Badge>
-                        );
-                      })()}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
