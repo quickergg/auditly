@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { clsx } from "clsx";
 import { Card, CardBody, CardFooter } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/EmptyState";
@@ -29,9 +30,10 @@ type Attempt = {
 
 interface ExamsClientProps {
   attempts: Attempt[];
+  emptyMessage?: string;
 }
 
-export function ExamsClient({ attempts }: ExamsClientProps) {
+export function ExamsClient({ attempts, emptyMessage }: ExamsClientProps) {
   const [filter, setFilter] = useState<"All" | "Passed" | "Failed">("All");
 
   const filtered =
@@ -52,12 +54,12 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={[
+            className={clsx(
               "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors",
               filter === f
-                ? "bg-brand-100 text-brand-700"
-                : "text-slate-500 hover:text-slate-800 hover:bg-slate-50",
-            ].join(" ")}
+                ? "bg-brand-100 text-brand-700 dark:bg-brand-900/30 dark:text-brand-400"
+                : "text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-700/50"
+            )}
           >
             {f}
           </button>
@@ -88,19 +90,15 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
           }
           message={
             filter === "All"
-              ? "Your results will appear here after faculty records your scores."
+              ? (emptyMessage ?? "Your results will appear here after faculty records your scores.")
               : `You have no ${filter.toLowerCase()} exams.`
           }
         />
       ) : (
         <div className="space-y-3">
-          {filtered.map((attempt) => (
-            <Card
-              key={attempt.id}
-              className={
-                attempt.exam.resultsPublished && attempt.passed ? "border-l-4 border-l-emerald-300" : ""
-              }
-            >
+          {filtered.map((attempt) => {
+            const borderClass = attempt.exam.resultsPublished && attempt.passed ? "border-l-4 border-l-emerald-300" : "";
+            const cardBody = (
               <CardBody>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -112,11 +110,7 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
                       {attempt.enteredAt
                         ? ` · ${new Date(attempt.enteredAt).toLocaleDateString(
                             "en-PH",
-                            {
-                              year: "numeric",
-                              month: "short",
-                              day: "numeric",
-                            }
+                            { year: "numeric", month: "short", day: "numeric" }
                           )}`
                         : ""}
                     </p>
@@ -124,14 +118,7 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
                   <div className="flex items-center gap-2 shrink-0">
                     {attempt.exam.resultsPublished ? (
                       <>
-                        <span
-                          className={[
-                            "text-2xl font-bold tabular-nums",
-                            (attempt.percent ?? 0) >= 75
-                              ? "text-emerald-600"
-                              : "text-red-500",
-                          ].join(" ")}
-                        >
+                        <span className={["text-2xl font-bold tabular-nums", (attempt.percent ?? 0) >= 75 ? "text-emerald-600" : "text-red-500"].join(" ")}>
                           {attempt.percent?.toFixed(1)}%
                         </span>
                         <Badge variant={attempt.passed ? "success" : "danger"} dot>
@@ -144,20 +131,26 @@ export function ExamsClient({ attempts }: ExamsClientProps) {
                   </div>
                 </div>
               </CardBody>
-              <CardFooter>
-                {attempt.exam.resultsPublished ? (
-                  <Link
-                    href={`/student/exams/${attempt.id}`}
-                    className="text-sm font-medium text-brand-600 hover:text-brand-700 transition-colors"
-                  >
-                    View Result →
-                  </Link>
-                ) : (
+            );
+
+            if (attempt.exam.resultsPublished) {
+              return (
+                <Link key={attempt.id} href={`/student/exams/${attempt.id}`} className="block group focus-visible:outline-none">
+                  <Card hoverable className={borderClass}>
+                    {cardBody}
+                  </Card>
+                </Link>
+              );
+            }
+            return (
+              <Card key={attempt.id} className={borderClass}>
+                {cardBody}
+                <CardFooter>
                   <p className="text-sm text-slate-400">Results pending faculty release</p>
-                )}
-              </CardFooter>
-            </Card>
-          ))}
+                </CardFooter>
+              </Card>
+            );
+          })}
         </div>
       )}
     </div>
