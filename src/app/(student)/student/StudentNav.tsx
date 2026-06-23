@@ -5,6 +5,7 @@ import { clsx } from "clsx";
 
 const links = [
   { href: "/student",               label: "Dashboard", exact: true },
+  { href: "/student/classes",       label: "Classes",   exact: false },
   { href: "/student/exams",         label: "Exams",     exact: false },
   { href: "/student/notifications", label: "Notifications", exact: false },
 ];
