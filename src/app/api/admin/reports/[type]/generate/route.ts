@@ -45,7 +45,6 @@ export async function GET(
   const fmt  = format as OutputFormat;
 
   const entry = REPORT_REGISTRY[type];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let data: any;
   try {
     data = await entry.build(id, meta, prisma);

@@ -180,3 +180,21 @@ export type TagTrendsResult = {
   cognitiveTrend:  TagTrendResult | null;  // null when no answers carry cognitive metadata
   yearsWithData:   number;                 // years that had at least one tagged answer
 };
+
+// ── Cohort Metrics ────────────────────────────────────────────────────────────
+
+export type ScoreBucket = {
+  range:   string;
+  minPct:  number;
+  maxPct:  number;
+  count:   number;
+};
+
+export type CohortMetrics = {
+  totalSubmissions: number;
+  totalExams:       number;
+  avgScore:         number | null;  // 0–100; null when no submissions
+  passRate:         number | null;  // 0–100; null when no submissions
+  scoreSpread:      number | null;  // max−min; null when fewer than 2 scored attempts
+  scoreBuckets:     ScoreBucket[];  // 5 fixed buckets: 0–59, 60–69, 70–79, 80–89, 90–100
+};

@@ -5,6 +5,7 @@ import { buildTopicMastery } from "./buildTopicMastery";
 import { buildExamQuality }  from "./buildExamQuality";
 import { buildInstitutionTrends } from "./buildInstitutionTrends";
 import { buildTagTrends } from "./buildTagTrends";
+import { buildCohortMetrics } from "./buildCohortMetrics";
 import type {
   AnalyticsScope,
   DifficultyLevel, CognitiveLevel,
@@ -12,6 +13,7 @@ import type {
   StudentRiskReport, TopicMasteryResult, ExamQualityResult,
   AcademicYearRaw, TrendExamRaw, InstitutionTrendsResult,
   TagTrendAnswerRaw, TagTrendsResult,
+  CohortMetrics,
 } from "./types";
 import type { PublicationStats } from "@/lib/insights/types";
 
@@ -206,7 +208,7 @@ export async function getPublicationStats(
   scope: AnalyticsScope,
 ): Promise<PublicationStats> {
   const where = {
-    status: { in: ["PUBLISHED", "CLOSED"] as const },
+    status: { in: ["PUBLISHED", "CLOSED"] },
     ...examWhere(scope),
   };
   const [totalActive, published] = await Promise.all([
@@ -268,6 +270,23 @@ export async function getFacultyTrends(facultyId: string): Promise<InstitutionTr
     }));
 
   return buildInstitutionTrends(yearRaws, examRaws);
+}
+
+export async function getCohortMetrics(scope: AnalyticsScope): Promise<CohortMetrics> {
+  const [attempts, totalExams] = await Promise.all([
+    prisma.examAttempt.findMany({
+      where:  attemptWhere(scope),
+      select: { percent: true, passed: true },
+    }),
+    prisma.exam.count({
+      where: { status: { in: ["PUBLISHED", "CLOSED"] }, ...examWhere(scope) },
+    }),
+  ]);
+
+  return buildCohortMetrics(
+    attempts.map((a) => ({ percent: a.percent, passed: a.passed })),
+    totalExams,
+  );
 }
 
 export async function getFacultyTagTrends(facultyId: string): Promise<TagTrendsResult> {
