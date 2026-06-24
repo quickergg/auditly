@@ -240,7 +240,7 @@ function AttemptRow({ attempt }: { attempt: Attempt }) {
                 {attempt.percent?.toFixed(1)}%
               </span>
               <Badge variant={attempt.passed ? "success" : "danger"} dot>
-                {attempt.passed ? "Met Standard" : "Needs Support"}
+                {attempt.passed ? "Passed" : "Needs Support"}
               </Badge>
               {attempt.score != null && (
                 <p className="text-xs text-slate-400 dark:text-zinc-500">
