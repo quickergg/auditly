@@ -53,10 +53,10 @@ const RISK_VARIANT: Record<string, "danger" | "warning" | "default"> = {
 };
 
 const RISK_LABEL: Record<string, string> = {
-  high_risk: "High Risk",
-  at_risk: "At Risk",
-  declining: "Declining",
-  no_activity: "No Activity",
+  high_risk: "Needs Attention",
+  at_risk: "Needs Attention",
+  declining: "Needs Attention",
+  no_activity: "No Recent Activity",
 };
 
 export function StudentInfoModal({ student, classId, onClose }: Props) {
@@ -240,7 +240,7 @@ function AttemptRow({ attempt }: { attempt: Attempt }) {
                 {attempt.percent?.toFixed(1)}%
               </span>
               <Badge variant={attempt.passed ? "success" : "danger"} dot>
-                {attempt.passed ? "Passed" : "Failed"}
+                {attempt.passed ? "Met Standard" : "Needs Support"}
               </Badge>
               {attempt.score != null && (
                 <p className="text-xs text-slate-400 dark:text-zinc-500">
