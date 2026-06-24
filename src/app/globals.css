@@ -125,3 +125,20 @@ body {
     @apply disabled:bg-slate-50 dark:disabled:bg-zinc-700 disabled:text-slate-400 disabled:cursor-not-allowed;
   }
 }
+
+/* ── Landing page ──────────────────────────────────────────── */
+@keyframes scan {
+  0%, 100% { top: 18%; }
+  50%       { top: 82%; }
+}
+
+.landing-scan-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #1A2B4C, transparent);
+  box-shadow: 0 0 16px rgba(26, 43, 76, 0.35);
+  animation: scan 3.2s ease-in-out infinite;
+}
