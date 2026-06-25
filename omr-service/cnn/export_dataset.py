@@ -128,7 +128,11 @@ def export_pseudo_labels(
         print("uploads/ not found — skipping pseudo-labels")
         return []
 
-    images = sorted(uploads_dir.rglob("*.jpg")) + sorted(uploads_dir.rglob("*.JPG"))
+    patterns = ["*.jpg", "*.JPG", "*.jpeg", "*.JPEG", "*.png", "*.PNG"]
+    images = []
+    for pattern in patterns:
+        images.extend(sorted(uploads_dir.rglob(pattern)))
+
     if dry_run:
         images = images[:2]
 

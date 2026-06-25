@@ -381,8 +381,8 @@ export default async function FacultyDashboard() {
                 <span className="text-xs text-slate-500 dark:text-zinc-400">
                   {riskReport.highRisk.length} high risk · {riskReport.atRisk.length} at risk · {riskReport.declining.length} declining
                 </span>
-                <Link href="/faculty/analytics" className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400">
-                  View Analytics →
+                <Link href="/faculty/students" className="text-sm text-brand-600 hover:text-brand-700 dark:text-brand-400">
+                  View all →
                 </Link>
               </div>
             </CardBody>
@@ -588,7 +588,7 @@ export default async function FacultyDashboard() {
 
       {/* Trend Snapshot */}
       <div className="animate-fade-up" style={{ animationDelay: "560ms" }}>
-        <TrendSnapshot trends={facultyTrends} viewHref="/faculty/analytics" />
+        <TrendSnapshot trends={facultyTrends} viewHref="/faculty/trends" />
       </div>
 
       {/* Insights */}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { OmrFixPanel } from "./OmrFixPanel";
+import { OmrReuploadModal } from "./OmrReuploadModal";
 
 // ── Shared types (exported so OmrFixPanel can import them) ────────────────────
 
@@ -94,6 +95,7 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [fixingSheetId, setFixingSheetId] = useState<string | null>(null);
+  const [reuploadSheet, setReuploadSheet] = useState<{ id: string; processingError: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveResult, setSaveResult] = useState<{
     saved: number;
@@ -389,7 +391,15 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
                     </span>
 
                     {/* Action */}
-                    <div className="flex justify-end">
+                    <div className="flex justify-end gap-2">
+                      {sheet.matchStatus === "ERROR" && !sheet.savedAttemptId && (
+                        <button
+                          onClick={() => setReuploadSheet({ id: sheet.id, processingError: sheet.processingError })}
+                          className="text-xs font-medium text-amber-600 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300 transition-colors"
+                        >
+                          Re-upload
+                        </button>
+                      )}
                       <Button
                         size="sm"
                         variant="secondary"
@@ -414,6 +424,19 @@ export function OmrReviewTable({ uploadId, enrolledStudents, onClose }: Props) {
           enrolledStudents={enrolledStudents}
           onSheetUpdated={handleSheetUpdated}
           onClose={() => setFixingSheetId(null)}
+        />
+      )}
+
+      {/* ── Re-upload modal ── */}
+      {reuploadSheet && (
+        <OmrReuploadModal
+          sheetId={reuploadSheet.id}
+          processingError={reuploadSheet.processingError}
+          onSuccess={(updatedSheet) => {
+            setSheets(prev => prev ? prev.map(s => s.id === reuploadSheet.id ? { ...s, ...(updatedSheet as Partial<ReviewSheet>) } : s) : prev);
+            setReuploadSheet(null);
+          }}
+          onClose={() => setReuploadSheet(null)}
         />
       )}
     </div>

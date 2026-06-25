@@ -19,6 +19,7 @@ interface Props {
   passingPercent: number;
   totalItems: number;
   onSubmitted: (attemptId: string, score: number, percent: number, passed: boolean) => void;
+  prefillAnswers?: Record<string, string | null>;
 }
 
 export function InlineAnswerPanel({
@@ -34,6 +35,7 @@ export function InlineAnswerPanel({
   passingPercent,
   totalItems,
   onSubmitted,
+  prefillAnswers,
 }: Props) {
   const [attemptId, setAttemptId] = useState<string | null>(existingAttemptId ?? null);
   const [creating, setCreating] = useState(false);
@@ -56,8 +58,39 @@ export function InlineAnswerPanel({
   const [hasCorrections, setHasCorrections] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Prefill from scan
+  const [pendingPrefill, setPendingPrefill] = useState<Record<string, string | null> | null>(null);
+  const [scanIndicators, setScanIndicators] = useState<Set<string>>(new Set());
+
   const submitted = existingStatus === "SUBMITTED";
   const blankCount = rows.filter((r) => r.chosen === null).length;
+
+  function applyPrefill(fill: Record<string, string | null>) {
+    // fill keys are question numbers (as strings); map to rows by number
+    setRows((prev) =>
+      prev.map((r) => {
+        const key = String(r.number);
+        if (key in fill) return { ...r, chosen: (fill[key] as Choice | null) };
+        return r;
+      })
+    );
+    setScanIndicators(new Set(Object.keys(fill).filter((k) => fill[k] !== null)));
+    setPendingPrefill(null);
+    if (submitted) setHasCorrections(true);
+  }
+
+  // React to incoming prefillAnswers prop
+  useEffect(() => {
+    if (!prefillAnswers || Object.keys(prefillAnswers).length === 0) return;
+
+    const hasExistingAnswers = rows.some((r) => r.chosen !== null);
+
+    if (hasExistingAnswers) {
+      setPendingPrefill(prefillAnswers);
+    } else {
+      applyPrefill(prefillAnswers);
+    }
+  }, [prefillAnswers]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Create attempt on mount if none exists
   useEffect(() => {
@@ -92,7 +125,17 @@ export function InlineAnswerPanel({
   }, [creating]);
 
   function pick(idx: number, c: Choice | null) {
-    setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, chosen: c } : r)));
+    setRows((rs) => {
+      const updated = rs.map((r, i) => (i === idx ? { ...r, chosen: c } : r));
+      const questionNumber = String(rs[idx]?.number);
+      setScanIndicators((prev) => {
+        if (!prev.has(questionNumber)) return prev;
+        const next = new Set(prev);
+        next.delete(questionNumber);
+        return next;
+      });
+      return updated;
+    });
     if (submitted) setHasCorrections(true);
   }
 
@@ -275,6 +318,29 @@ export function InlineAnswerPanel({
           </p>
         )}
 
+        {/* Scan prefill confirmation bar */}
+        {pendingPrefill && (
+          <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2 mb-3 flex items-center justify-between gap-3">
+            <p className="text-xs text-amber-800 dark:text-amber-300">
+              Replace current entries with scan results?
+            </p>
+            <div className="flex gap-2 shrink-0">
+              <button
+                onClick={() => applyPrefill(pendingPrefill)}
+                className="text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 transition-colors"
+              >
+                Replace
+              </button>
+              <button
+                onClick={() => setPendingPrefill(null)}
+                className="text-xs text-slate-400 dark:text-zinc-500 hover:text-slate-600 dark:hover:text-zinc-300 transition-colors"
+              >
+                Keep current
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Answer sheet — ledger-style 3-column grid */}
         {(() => {
           const colSize = Math.ceil(rows.length / 3);
@@ -329,7 +395,7 @@ export function InlineAnswerPanel({
                                   }}
                                   className={`w-6 h-6 rounded-full text-xs font-bold transition-colors shrink-0 ${
                                     r.chosen === c
-                                      ? "bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900"
+                                      ? `bg-slate-800 dark:bg-zinc-100 text-white dark:text-zinc-900${scanIndicators.has(String(r.number)) ? " ring-1 ring-amber-400/60 dark:ring-amber-500/60" : ""}`
                                       : "text-slate-300 dark:text-zinc-600 hover:bg-slate-100 dark:hover:bg-zinc-700 hover:text-slate-700 dark:hover:text-zinc-200"
                                   }`}
                                   aria-label={`Q${r.number} ${c}`}

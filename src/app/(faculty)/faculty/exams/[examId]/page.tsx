@@ -4,6 +4,8 @@ import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { Badge } from "@/components/ui/Badge";
 import { ExamHeader } from "./ExamHeader";
+import { ExamArchiveButton } from "./ExamArchiveButton";
+import { ExamRestoreButton } from "./ExamRestoreButton";
 
 type Status = "DRAFT" | "PUBLISHED" | "CLOSED";
 
@@ -45,6 +47,16 @@ export default async function ExamPage({ params }: { params: { examId: string } 
 
   return (
     <div className="space-y-6">
+      {/* Archived banner */}
+      {exam.archivedAt && (
+        <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-4 py-3 flex items-center justify-between gap-4">
+          <p className="text-sm text-amber-800 dark:text-amber-300">
+            This exam is archived. It is hidden from your active exam list.
+          </p>
+          <ExamRestoreButton examId={exam.id} />
+        </div>
+      )}
+
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm">
         <Link href="/faculty/classes" className="text-slate-400 hover:text-slate-600 transition-colors">Classes</Link>
@@ -69,12 +81,17 @@ export default async function ExamPage({ params }: { params: { examId: string } 
             {exam.totalItems} items · pass at {exam.passingPercent}%
           </p>
         </div>
-        <ExamHeader
-          examId={exam.id}
-          status={exam.status as Status}
-          questionCount={questionCount}
-          totalItems={exam.totalItems}
-        />
+        <div className="flex items-center gap-3">
+          {!exam.archivedAt && (
+            <ExamArchiveButton examId={exam.id} classId={exam.classId} />
+          )}
+          <ExamHeader
+            examId={exam.id}
+            status={exam.status as Status}
+            questionCount={questionCount}
+            totalItems={exam.totalItems}
+          />
+        </div>
       </div>
 
       {/* Stats row */}

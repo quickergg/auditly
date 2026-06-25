@@ -4,12 +4,16 @@ import { buildStudentRisk } from "./buildStudentRisk";
 import { buildTopicMastery } from "./buildTopicMastery";
 import { buildExamQuality }  from "./buildExamQuality";
 import { buildInstitutionTrends } from "./buildInstitutionTrends";
+import { buildTagTrends } from "./buildTagTrends";
+import { buildCohortMetrics } from "./buildCohortMetrics";
 import type {
   AnalyticsScope,
   DifficultyLevel, CognitiveLevel,
   AnswerRaw, ExamRaw, StudentRaw,
   StudentRiskReport, TopicMasteryResult, ExamQualityResult,
   AcademicYearRaw, TrendExamRaw, InstitutionTrendsResult,
+  TagTrendAnswerRaw, TagTrendsResult,
+  CohortMetrics,
 } from "./types";
 import type { PublicationStats } from "@/lib/insights/types";
 
@@ -204,7 +208,7 @@ export async function getPublicationStats(
   scope: AnalyticsScope,
 ): Promise<PublicationStats> {
   const where = {
-    status: { in: ["PUBLISHED", "CLOSED"] as const },
+    status: { in: ["PUBLISHED", "CLOSED"] },
     ...examWhere(scope),
   };
   const [totalActive, published] = await Promise.all([
@@ -253,6 +257,7 @@ export async function getFacultyTrends(facultyId: string): Promise<InstitutionTr
     startsOn: y.startsOn,
   }));
 
+  // class and academicYear are non-nullable FKs in the schema; filter guards against orphaned records
   const examRaws: TrendExamRaw[] = exams
     .filter((e) => e.class?.academicYear != null)
     .map((e) => ({
@@ -265,4 +270,74 @@ export async function getFacultyTrends(facultyId: string): Promise<InstitutionTr
     }));
 
   return buildInstitutionTrends(yearRaws, examRaws);
+}
+
+export async function getCohortMetrics(scope: AnalyticsScope): Promise<CohortMetrics> {
+  const [attempts, totalExams] = await Promise.all([
+    prisma.examAttempt.findMany({
+      where:  attemptWhere(scope),
+      select: { percent: true, passed: true },
+    }),
+    prisma.exam.count({
+      where: { status: { in: ["PUBLISHED", "CLOSED"] }, ...examWhere(scope) },
+    }),
+  ]);
+
+  return buildCohortMetrics(
+    attempts.map((a) => ({ percent: a.percent, passed: a.passed })),
+    totalExams,
+  );
+}
+
+export async function getFacultyTagTrends(facultyId: string): Promise<TagTrendsResult> {
+  const rows = await prisma.attemptAnswer.findMany({
+    where: {
+      attempt: {
+        status: "SUBMITTED",
+        exam:   { class: { facultyId } },
+      },
+    },
+    select: {
+      isCorrect: true,
+      question: {
+        select: {
+          topic:            true,
+          aiDifficulty:     true,
+          aiCognitiveLevel: true,
+        },
+      },
+      attempt: {
+        select: {
+          exam: {
+            select: {
+              class: {
+                select: {
+                  academicYear: {
+                    select: { id: true, label: true, startsOn: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const tagRows: TagTrendAnswerRaw[] = rows
+    .filter((r) => r.attempt.exam.class.academicYear != null)
+    .map((r) => {
+      const year = r.attempt.exam.class.academicYear!;
+      return {
+        yearId:       year.id,
+        yearLabel:    year.label,
+        startsOn:     year.startsOn,
+        isCorrect:    r.isCorrect,
+        topic:        r.question?.topic        ?? null,
+        aiDifficulty: normDifficulty(r.question?.aiDifficulty     ?? null),
+        aiCognitive:  normCognitive(r.question?.aiCognitiveLevel  ?? null),
+      };
+    });
+
+  return buildTagTrends(tagRows);
 }
